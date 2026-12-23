@@ -14,16 +14,16 @@ const ARMS = {
     about: 'Swift: hold the button for a fast run of cuts. Best at cutting arms loose.',
     bonus: { limb: 1.5 }, wear: .6, spare: 15,                     // wear: condition lost per point of damage taken
     finisher: [[0, 1.3], [1, 1.3], [2, 1.3], [3, 1.3], [4, 1.3], [5, 1.3]],
-    idle: { arm: [.25, .2, .42], fore: [-.75] }, run: { arm: [.9, 0, .35], fore: [-.2] },
+    idle: { arm: [-.1, .1, .3], fore: [-.7] }, run: { arm: [.9, 0, .35], fore: [-.2] },
     lesson: { text: 'Hold the teal button for a run of cuts.', step: 4 } // shown until you reach this step of the combo
   },
   breaker: {
-    name: 'Breaker', power: 2, build: (mat, side) => breakerArm(mat, side, .5), moves: 'breaker', icon: 'breaker', color: '#ff7f1f',
+    name: 'Breaker', power: 2, build: breakerWorn, moves: 'breaker', icon: 'breaker', color: '#ff7f1f',
     about: 'Breaker: hold the button to charge, let go to slam. Slow, but hits everything near you.',
     bonus: { body: 1.25 }, wear: .6, spare: 15,
     charge: { min: .24, full: .8, max: 2.4, power: 1.7, walk: 1.9 }, // seconds to start, to fill, to give up; extra damage at full
     finisher: [[0, 3.4]], last: true,                              // last: this arm ends the finisher
-    swing: .55, idle: { arm: [-.3, 0, .32], fore: [-.45], breathes: true },
+    swing: .8, idle: { arm: [-.45, .1, .22], fore: [-.8], breathes: true },
     lesson: { text: 'Hold the orange button to charge, let go to slam.', charge: .6 }
   }
 };

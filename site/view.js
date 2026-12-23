@@ -5,7 +5,7 @@ function updateFly(dt) {
   G.fly = G.fly.filter(f => {
     f.t += dt;
     if (f.v) { f.v.y -= 20 * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w.x * dt; f.o.rotation.y += f.w.y * dt; f.o.rotation.z += f.w.z * dt; if (f.o.position.y < .35) { f.o.position.y = .35; f.v.y *= -.35; f.v.x *= .6; f.v.z *= .6; f.w.multiplyScalar(.5); } if (f.t > 1.7) f.o.scale.setScalar(f.s * Math.max(0, 1 - (f.t - 1.7) / .5)); if (f.t > 2.2) { f.o.visible = false; return false; } return true; }
-    const u = f.t / .95; t1.set(P.p.x, 1.1, P.p.z); f.o.position.lerpVectors(f.from, t1, ease(clamp(u * 1.3 - .3, 0, 1))); f.o.position.y += Math.sin(clamp(u, 0, 1) * Math.PI) * 2.6; f.o.rotation.x += dt * 9; f.o.scale.setScalar(f.s * (u < .6 ? 1 : lerp(1, .25, (u - .6) / .4)));
+    const u = f.t / .95; t1.set(P.p.x, 1.1, P.p.z); f.o.position.lerpVectors(f.from, t1, ease(clamp(u * 1.3 - .3, 0, 1))); f.o.position.y += Math.sin(clamp(u, 0, 1) * Math.PI) * 2.6; f.o.rotation.x += dt * 9; f.o.scale.setScalar(f.s * (u < .6 ? 1 : lerp(1, .38, (u - .6) / .4)));
     if (u >= 1) { f.o.visible = false; fx.star(t1, 'hit', 1.8); Snd.play('fit'); return false; } return true;
   });
 }

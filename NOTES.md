@@ -14,25 +14,43 @@ What works:
 
 Not in yet: legs, head, eyes, ears, the Foreman boss, other robots, survivors, story.
 
-Not tested: a real phone. Frame rate, thumb comfort and difficulty for a person are unknown.
+Seen running on a real Android phone (portrait). Frame rate, thumb comfort and difficulty for a person are still unknown.
+
+## Step 1.1: human-sized arms, data-driven game (24 December 2026)
+
+- Direction: robotic parts the boy wears are human-scaled. Same length as his human arm, elbow and hand in the same places. Robots keep their own big arms; a torn arm shrinks as it flies to him.
+- Only the look and poses changed. Damage, speed, reach and power cost are the same as step 1.
+- Arms, attacks, robots and fights moved into `site/data/`. `test/same.js` compared old and new step by step before the look changed: identical over 224 checkpoints.
 
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
+- `site/data/arms.js`: every arm: power cost, icon, colours, poses, which attacks it uses, which model it builds
+- `site/data/moves.js`: every attack: damage, timing, reach, poses
+- `site/data/robots.js`: every robot: health, limbs, what each limb drops, its attacks
+- `site/data/fights.js`: which robots are in each fight, and tips
 - `site/art.js`: models, colours and the scrapyard, all built in code
 - `site/fx.js`: sparks, sound words, sound and music
-- `site/moves.js`: how each arm attacks. Change damage, speed and weight here
-- `site/game.js`: rules, controls, Loader behaviour, camera and screens
+- `site/core.js`, `robot.js`, `boy.js`, `view.js`, `screens.js`, `game.js`: shared state, robot engine, player, camera, panels, main loop
 - `test/`: scripts that play the game in a headless browser
+
+## Adding things
+
+- New arm: write a model builder in `art.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
+- New robot: write its model in `art.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
+- New fight: add a line in `data/fights.js`.
+- `test/ext.js` adds a robot and an arm from data only, as a working example.
 
 ## Run it
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node same.js <old site> <new site>` (did a refactor change behaviour).
 
 ## Decisions
 
 - Runs in the browser, so there is nothing to install. three.js 0.160.0 comes from a CDN.
 - No downloaded art or sound: everything is made in code.
+- Worn robotic parts are human-scaled (24 December 2026).
+- Mechanics are modular and data-driven, so new parts and robots are mostly data (24 December 2026).
 - Power limit is 3, as in the concept doc: Swift costs 1, Breaker costs 2.

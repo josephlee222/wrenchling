@@ -111,7 +111,7 @@ function updateBoy(dt) {
     } else if (a.kind === 'charge') {
       const c = clamp((a.t - a.c.min) / (a.c.full - a.c.min), 0, 1); pose = toward(CHARGE[a.side], a.from, base, a.t / .16); pose.torso[2] += Math.sin(G.time * 70) * .025 * c; vx = mv.x * a.c.walk; vz = mv.z * a.c.walk; const tg = aimAt(); if (tg) P.yaw += turn(P.yaw, Math.atan2(tg.r.x - P.p.x, tg.r.z - P.p.z)) * Math.min(1, dt * 12);
       if (Math.random() < dt * 26 * c) { J['tip' + a.side].getWorldPosition(t1); fx.sparks(t1, 1, [0xffc928, 0xffffff], 2); }
-      if (c >= 1 && !a.full) { a.full = true; Snd.play('full'); J['tip' + a.side].getWorldPosition(t1); fx.star(t1, 'heavy', 1.9); wordAt('キュイン', t1, '#ffc928', .9); }
+      if (c >= 1 && !a.full) { a.full = true; Snd.play('full'); J['tip' + a.side].getWorldPosition(t1); fx.star(t1, 'heavy', 1.3); wordAt('キュイン', t1, '#ffc928', .9); }
       $('pad' + a.side).firstElementChild?.style.setProperty('--c', c);
       if ((!P.held[a.side] && a.t > a.c.min) || a.t > a.c.max) { $('pad' + a.side).firstElementChild?.style.setProperty('--c', 0); begin(movesOf(a.side), a.side, 0, 1 + c * a.c.power); if (c > (armData(a.side).lesson?.charge ?? 9)) G.hints[armOf(a.side)] = 1; }
     } else if (a.kind === 'dodge') { const u = a.t / .34, f = 1 - u * .55; vx = a.vx * f; vz = a.vz * f; pose = toward(POSE.tuck, a.from, base, a.t / .07); roll = ease(clamp(u, 0, 1)) * Math.PI * 2 * (a.back ? -1 : 1); if (u >= 1) P.act = null; }

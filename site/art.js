@@ -126,7 +126,7 @@ function humanArm(mat, side) {
   const arm = joint(null, 0, 0, 0, up.mesh(mat)), fore = joint(arm, 0, -.29, 0, lo.mesh(mat));
   return { arm, fore, tip: joint(fore, 0, -.34, 0) };
 }
-function breakerArm(mat, side, k) { // blocky, like construction machinery
+function breakerArm(mat, side, k) { // the Loader's own arm: blocky, like construction machinery
   const up = new Builder().rb(.8, .74, .82, .12, COL.orange, side * .06, .02, 0).rb(.3, .5, .86, .06, COL.orangeDark, side * .36, .02, 0)
     .cyl(.2, .2, .62, COL.dark, 0, -.5, 0).cyl(.09, .09, .6, COL.steel, side * -.2, -.52, .16).cyl(.26, .26, .62, COL.black, 0, -.84, 0, 0, 0, Math.PI / 2);
   const lo = new Builder().rb(.8, .86, .82, .1, COL.orange, 0, -.5, 0).box(.84, .1, .86, COL.black, 0, -.3, 0).box(.84, .1, .86, COL.yellow, 0, -.42, 0)
@@ -137,20 +137,30 @@ function breakerArm(mat, side, k) { // blocky, like construction machinery
   const arm = joint(null, 0, 0, 0, up.mesh(mat)), fore = joint(arm, 0, -.84, 0, lo.mesh(mat));
   arm.scale.setScalar(k); return { arm, fore, tip: joint(fore, 0, -1.4, 0) };
 }
-function swiftArm(mat, side) { // thin and curved, like a blade
-  const up = new Builder().sph(.14, COL.white, 0, .02, 0, 0, 0, 0, 1.05, .9, 1.15).cone(.09, .34, COL.white, side * .06, .13, -.14, -1.1, 0, side * -.3)
-    .cyl(.05, .06, .3, COL.dark, 0, -.17, 0).cyl(.07, .07, .16, COL.teal, 0, -.31, 0, 0, 0, Math.PI / 2);
-  const lo = new Builder().cyl(.085, .055, .36, COL.white, 0, -.2, 0).box(.03, .3, .13, COL.teal, side * .07, -.2, 0).sph(.07, COL.dark, 0, -.4, 0);
-  const s = new THREE.Shape(); s.moveTo(-.09, 0); s.quadraticCurveTo(-.2, .62, .16, 1.12); s.quadraticCurveTo(.02, .55, .07, 0);
-  const blade = new THREE.ExtrudeGeometry(s, { depth: .035, bevelEnabled: false, curveSegments: 8 });
-  blade.translate(0, 0, -.017); blade.rotateY(-Math.PI / 2); blade.rotateX(Math.PI);
-  lo.add(blade, COL.white, 0, -.3, .06);
-  const e = new THREE.Shape(); e.moveTo(.07, .05); e.quadraticCurveTo(.02, .55, .16, 1.1); e.quadraticCurveTo(.07, .55, .11, .05);
-  const edge = new THREE.ExtrudeGeometry(e, { depth: .05, bevelEnabled: false, curveSegments: 8 });
-  edge.translate(0, 0, -.025); edge.rotateY(-Math.PI / 2); edge.rotateX(Math.PI);
-  lo.add(edge, COL.teal, 0, -.3, .06);
-  const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, -.31, 0, lo.mesh(mat, inkThin));
-  return { arm, fore, tip: joint(fore, 0, -1.2, .1) };
+// The arms the boy wears are the same length as his human arm, with elbow and hand in the same places.
+const ELBOW = -.29, HAND = -.34;
+function breakerWorn(mat, side) { // the Loader's arm, rebuilt to fit a boy
+  const up = new Builder().rb(.25, .22, .25, .06, COL.orange, side * .025, .02, 0).rb(.08, .14, .262, .025, COL.orangeDark, side * .125, .02, 0)
+    .cyl(.068, .068, .2, COL.dark, 0, -.16, 0).cyl(.026, .026, .18, COL.steel, side * -.07, -.16, .05).cyl(.08, .08, .19, COL.black, 0, ELBOW, 0, 0, 0, Math.PI / 2);
+  const lo = new Builder().rb(.215, .23, .225, .045, COL.orange, 0, -.13, 0).box(.225, .026, .235, COL.black, 0, -.075, 0).box(.225, .026, .235, COL.yellow, 0, -.101, 0).box(.225, .026, .235, COL.black, 0, -.127, 0)
+    .cyl(.026, .026, .16, COL.steel, side * .115, -.14, 0).cyl(.075, .075, .05, COL.dark, 0, -.255, 0).rb(.19, .13, .16, .035, COL.dark, 0, -.33, 0);
+  for (let i = -1; i < 2; i++) lo.rb(.055, .095, .1, .018, COL.steel, i * .061, -.355, .065);
+  lo.rb(.045, .09, .07, .016, COL.steel, side * -.105, -.315, .04);
+  const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, ELBOW, 0, lo.mesh(mat, inkThin));
+  return { arm, fore, tip: joint(fore, 0, HAND, 0) };
+}
+function blade(b, from, to, x, y, z, len) { // curved sword: white blade with a teal edge
+  const cut = (pts, d, color) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); s.quadraticCurveTo(...pts[1]); s.quadraticCurveTo(...pts[2]); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 8 }); g.translate(0, 0, -d / 2); g.rotateY(-Math.PI / 2); g.rotateX(Math.PI); b.add(g, color, x, y, z, 0, 0, 0, 1, len, len); };
+  cut([[-.09, 0], [-.2, .62, .16, 1.12], [.02, .55, .07, 0]], .028, from); cut([[.07, .05], [.02, .55, .16, 1.1], [.07, .55, .11, .05]], .04, to);
+}
+function swiftArm(mat, side) { // slim white plates, with a short blade along the outside of the forearm
+  const up = new Builder().sph(.125, COL.white, 0, .01, 0, 0, 0, 0, 1.05, .95, 1.1).cone(.06, .2, COL.white, side * .05, .1, -.1, -1.0, 0, side * -.3)
+    .cyl(.05, .058, .2, COL.dark, 0, -.16, 0).cyl(.066, .066, .15, COL.teal, 0, ELBOW, 0, 0, 0, Math.PI / 2);
+  const lo = new Builder().cyl(.092, .064, .23, COL.white, 0, -.13, 0).box(.05, .13, .07, COL.teal, side * .085, -.12, .01).cyl(.05, .05, .05, COL.dark, 0, -.25, 0)
+    .rb(.12, .12, .12, .035, COL.dark, 0, -.32, 0).rb(.115, .06, .07, .02, COL.white, 0, -.34, .05);
+  blade(lo, COL.white, COL.teal, side * .118, -.05, .02, .56);
+  const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, ELBOW, 0, lo.mesh(mat, inkThin));
+  return { arm, fore, tip: joint(fore, 0, -.6, .03) };
 }
 function wrenchMesh(mat) { // grip at the origin, head along +z
   const b = new Builder().rb(.09, .11, .78, .03, COL.steel, 0, 0, .34).rb(.12, .14, .34, .04, COL.red, 0, 0, .02)
