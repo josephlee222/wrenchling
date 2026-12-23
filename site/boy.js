@@ -5,7 +5,9 @@ const armOf = s => G.arms[s], armData = s => ARMS[G.arms[s]], isBroken = s => !a
 const wornAt = s => s === 'legs' ? G.legs : G.arms[s], legs = () => LEGS[G.legs].starter || G.cond[G.legs] > 0 ? LEGS[G.legs] : BROKEN_LEGS;
 const movesOf = s => isBroken(s) ? 'broken' : sided(armData(s).moves, s); // which set in moves.js this arm uses
 const robotNear = () => G.robots.filter(r => r.alive && r.st !== 'drop').sort((a, b) => a.dist() - b.dist())[0];
-function aimAt() { if (!G.tgt || !G.tgt.r.alive || (G.tgt.part !== 'body' && G.tgt.r.gone[G.tgt.part])) { const r = G.tgt?.r.alive ? G.tgt.r : robotNear(); G.tgt = r ? { r, part: 'body' } : null; } return G.tgt; }
+const gapTo = (r, n) => { const q = r.at(n); return Math.hypot(P.p.x - q.x, P.p.z - q.z) - q.r; }; // from him to the surface of a part
+const faceTo = t => { const q = t.r.at(t.part); return Math.atan2(q.x - P.p.x, q.z - P.p.z); };
+function aimAt() { if (!G.tgt || !G.tgt.r.alive || (G.tgt.part !== 'body' && G.tgt.r.gone[G.tgt.part])) { const r = G.tgt?.r.alive ? G.tgt.r : robotNear(); G.tgt = r ? { r, part: 'body' } : null; } if (G.tgt) G.tgt.part = G.tgt.r.aimPart(G.tgt.part); return G.tgt; }
 function press(s) {
   if (G.mode !== 'fight' && G.mode !== 'won') return; const now = performance.now() / 1000; P.held[s] = true; P.pressT[s] = now; const o = other(s);
   if (P.combo >= 100 && P.held[o] && now - P.pressT[o] < .28 && P.act?.kind !== 'tear' && G.tgt) return finisher();
@@ -20,32 +22,36 @@ function finisher() {
 }
 function begin(kind, side, step, mult, fin) {
   const set = MOVES[kind], m = set[step % set.length], a = { kind, side, step: step % set.length, m, t: 0, did: false, mult, fin, from: snap(), speed: fin ? 1.35 : 1 }; P.act = a; const tg = aimAt();
-  if (tg) { P.yaw = Math.atan2(tg.r.x - P.p.x, tg.r.z - P.p.z); const gap = tg.r.dist() - tg.r.d.radius - m.reach * .72; const l = clamp(gap, 0, fin ? 6 : m.lunge + 1); a.vx = Math.sin(P.yaw) * l / (m.hit / a.speed); a.vz = Math.cos(P.yaw) * l / (m.hit / a.speed); }
+  if (tg) { P.yaw = faceTo(tg); const gap = gapTo(tg.r, tg.part) - m.reach * .72; const l = clamp(gap, 0, fin ? 6 : m.lunge + 1); a.vx = Math.sin(P.yaw) * l / (m.hit / a.speed); a.vz = Math.cos(P.yaw) * l / (m.hit / a.speed); }
   else { a.vx = Math.sin(P.yaw) * m.lunge / m.hit * .5; a.vz = Math.cos(P.yaw) * m.lunge / m.hit * .5; }
   Snd.play(STYLE[kind].swing);
 }
 const snap = () => { const o = { hipY: boy.J.hips.position.y - .64 }; for (const n of JOINTS) { const r = boy.J[n].rotation; o[n] = [r.x, r.y, r.z]; } return o; };
 function startAttack(s) {
   const k = movesOf(s);
-  if (armData(s).charge && !isBroken(s)) { P.act = { kind: 'charge', side: s, t: 0, from: snap(), c: armData(s).charge }; const tg = aimAt(); if (tg) P.yaw = Math.atan2(tg.r.x - P.p.x, tg.r.z - P.p.z); Snd.play('charge'); return; }
+  if (armData(s).charge && !isBroken(s)) { P.act = { kind: 'charge', side: s, t: 0, from: snap(), c: armData(s).charge }; const tg = aimAt(); if (tg) P.yaw = faceTo(tg); Snd.play('charge'); return; }
   const c = P.chain[s], step = c && c.k === k && G.time - c.t < .6 ? c.n + 1 : 0; begin(k, s, step, 1);
 }
 function land(a) {
   const m = a.m, s = a.side, arm = armOf(s), look = STYLE[a.kind], fxn = Math.sin(P.yaw), fzn = Math.cos(P.yaw); let tg = aimAt();
   if (m.arc !== undefined) fx.slash(t1.set(P.p.x + fxn * .5, 1.0, P.p.z + fzn * .5), P.yaw, (m.arc || 0) * (s === 'L' ? -1 : 1), look.trail, look.trailSize + (m.spin ? .5 : 0));
-  const inReach = r => r.alive && r.st !== 'drop' && r.dist() - r.d.radius < m.reach + .5;
-  const hand = m.zap && boy.J['tip' + s].getWorldPosition(new V3());
+  const inReach = (r, n = r.aimPart('body')) => r.alive && r.st !== 'drop' && gapTo(r, n) < m.reach + .5;
+  const hand = (m.zap || m.pull) && boy.J['tip' + s].getWorldPosition(new V3());
   if (m.slam) { t1.set(P.p.x + fxn * 1.3, 0, P.p.z + fzn * 1.3); fx.ring(t1, 2.4 + a.mult * 1.2, 0xffd9a0, .35); fx.puff(t1, 10, .8, 4 + a.mult); }
-  if (tg && !inReach(tg.r)) { const alt = G.robots.find(inReach); tg = alt ? { r: alt, part: 'body' } : null; }
-  if (!tg) { if (m.zap) { fx.arc(hand, t1.set(P.p.x + fxn * 2.8, .1, P.p.z + fzn * 2.8), .05); Snd.play('zap'); } if (m.slam) { Snd.play('boom'); fx.kick(.2); } if (look.miss) word(look.miss, boy.J.head, '#fff', 1); return; }
+  if (tg && !inReach(tg.r, tg.part)) { const alt = G.robots.find(r => inReach(r)); tg = alt ? { r: alt, part: alt.aimPart('body') } : null; }
+  if (!tg) { if (m.pull) fx.hookshot(boy.J['tip' + s], t1.set(P.p.x + fxn * m.reach, .7, P.p.z + fzn * m.reach)); if (m.zap) { fx.arc(hand, t1.set(P.p.x + fxn * 2.8, .1, P.p.z + fzn * 2.8), .05); Snd.play('zap'); } if (m.slam) { Snd.play('boom'); fx.kick(.2); } if (look.miss) word(look.miss, boy.J.head, '#fff', 1); return; }
   const r = tg.r, part = r.gone[tg.part] ? 'body' : tg.part, dmg = m.dmg * a.mult, heavy = m.slam || m.big;
-  r.part(part, t1); if (m.zap) { fx.arc(hand, t1, m.big ? .2 : .1, m.big ? .3 : .13); if (m.big) for (let i = 0; i < 2; i++) fx.arc(hand, t1, .06, .26, .7); } t1.lerp(t2.set(P.p.x, 1.1, P.p.z), m.zap ? .1 : .32); fx.star(t1, look.star || (heavy ? 'heavy' : 'hit'), look.starSize ? look.starSize * (m.big ? 2.2 : 1) + (m.spin ? 1 : 0) : heavy ? 2.6 + a.mult * .5 : 1.7);
+  r.part(part, t1); if (m.pull) { fx.hookshot(boy.J['tip' + s], t1); grab(a, r, part); } if (m.zap) { fx.arc(hand, t1, m.big ? .2 : .1, m.big ? .3 : .13); if (m.big) for (let i = 0; i < 2; i++) fx.arc(hand, t1, .06, .26, .7); } t1.lerp(t2.set(P.p.x, 1.1, P.p.z), m.zap || m.pull ? .1 : .32); fx.star(t1, look.star || (heavy ? 'heavy' : 'hit'), look.starSize ? look.starSize * (m.big ? 2.2 : 1) + (m.spin ? 1 : 0) : heavy ? 2.6 + a.mult * .5 : 1.7);
   fx.sparks(t1, heavy ? 18 : 6, look.sparks, heavy ? 7 : 4.5); if (m.word) wordAt(m.word, t1, look.word, heavy ? 1.1 + a.mult * .22 : .85);
   Snd.play(look.hit); if (m.big) Snd.play(m.zap ? 'shock' : 'punch');
   G.stop = m.stop * (m.slam ? .7 + a.mult * .45 : 1); fx.kick(m.shake * (m.slam ? .5 + a.mult * .45 : 1)); if (m.slam && a.mult > 1.8) pulse('lines');
   r.kx += fxn * m.poise * .05 * a.mult; r.kz += fzn * m.poise * .05 * a.mult;
-  if (m.slam) for (const q of G.robots) if (q.alive && q.st !== 'drop' && q.dist() - q.d.radius < 1.6 + a.mult) for (const n of ['body', ...q.limbs]) if (!(q === r && n === part) && !q.gone[n] && !q.loose[n]) q.hit(n, dmg * .3, { arm, poise: 0 });
+  if (m.slam) for (const q of G.robots) if (q.alive && q.st !== 'drop' && (q.d.giant || q.dist() - q.d.radius < 1.6 + a.mult)) for (const n of ['body', ...q.limbs]) if (!(q === r && n === part) && !q.gone[n] && !q.loose[n] && !q.shut(n) && gapTo(q, n) < 1.6 + a.mult) q.hit(n, dmg * .3, { arm, poise: 0 });
   r.hit(part, dmg, { arm, poise: m.poise * a.mult }); if (m.stun) { r.shock(m.stun); if (m.chain) jump(r, m, dmg * m.pass, arm); } if (!a.fin) P.combo = Math.min(100, P.combo + m.gain); G.hits = (G.hits || 0) + 1;
+}
+function grab(a, r, part) { // the Magnet arm: light robots come to you, and you fly to heavy ones
+  const q = r.at(part), dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, gap = d - q.r - 1; if (gap < .3) return; Snd.play('hum');
+  if (r.d.giant || r.d.radius > 1.2) a.zip = { vx: dx / d * gap / .17, vz: dz / d * gap / .17, until: a.t + .17 }; else { r.kx = -dx / d * gap * 6; r.kz = -dz / d * gap * 6; r.tug(); }
 }
 function jump(from, m, dmg, arm) { // the shock leaps from robot to robot, always to the closest one left
   const left = G.robots.filter(q => q !== from && q.alive && q.st !== 'drop'); let a = from.part('body', new V3());
@@ -60,7 +66,7 @@ function dodge() {
 }
 function stomp(s) { // Breaker legs land hard
   fx.ring(P.p, s.radius * 1.2, 0xffd9a0, .35); fx.puff(P.p, 9, .7, 4); fx.kick(.22); Snd.play('punch'); word(s.word, boy.J.hips, '#ff9a3a', 1);
-  for (const r of G.robots) if (r.alive && r.st !== 'drop' && r.dist() - r.d.radius < s.radius) { const d = r.dist() || 1; r.kx += (r.x - P.p.x) / d * 3; r.kz += (r.z - P.p.z) / d * 3; r.part('body', t1); fx.star(t1, 'hit', 1.7); r.hit('body', s.dmg, { arm: G.legs, poise: s.poise }); P.combo = Math.min(100, P.combo + 6); G.hints[G.legs] = 1; }
+  for (const r of G.robots) if (r.alive && r.st !== 'drop' && gapTo(r, r.aimPart('body')) < s.radius) { const d = r.dist() || 1, n = r.aimPart('body'); r.kx += (r.x - P.p.x) / d * 3; r.kz += (r.z - P.p.z) / d * 3; r.part(n, t1); fx.star(t1, 'hit', 1.7); r.hit(n, s.dmg, { arm: G.legs, poise: s.poise }); P.combo = Math.min(100, P.combo + 6); G.hints[G.legs] = 1; }
 }
 function hurt(dmg, r, push, numb = 0) { // numb: extra seconds before he can act again
   if (P.hp <= 0 || G.mode !== 'fight') return;
@@ -72,7 +78,8 @@ function hurt(dmg, r, push, numb = 0) { // numb: extra seconds before he can act
   if (L.steady && !hyper) { P.inv = .55; word('ガシッ', boy.J.hips, '#ff9a3a', 1); return; }
   if (!hyper) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz) || 1; P.act = { kind: 'hurt', t: 0, numb, vx: dx / d * 7 * push, vz: dz / d * 7 * push, from: snap() }; P.queue = []; P.inv = .75 + numb; }
 }
-function tearable() { if (G.mode !== 'fight' || P.hp <= 0) return null; let b = null; for (const r of G.robots) if (r.alive && r.st !== 'drop' && r.dist() < 3.9) for (const s of r.limbs) if (r.isLoose(s)) { r.J[r.d.limbs[s].root].getWorldPosition(t1); const d = t1.distanceTo(P.p); if (!b || d < b.d) b = { r, part: s, d }; } return b; }
+const tearReach = () => Math.max(3.9, ...['L', 'R'].map(s => !isBroken(s) && armData(s).tear || 0));
+function tearable() { if (G.mode !== 'fight' || P.hp <= 0) return null; let b = null; for (const r of G.robots) if (r.alive && r.st !== 'drop') for (const s of r.limbs) if (r.isLoose(s) && r.reachTo(s) < tearReach()) { r.J[r.d.limbs[s].root].getWorldPosition(t1); const d = t1.distanceTo(P.p); if (!b || d < b.d) b = { r, part: s, d }; } return b; }
 function tear() {
   const b = tearable(); if (!b || P.act?.kind === 'tear' || P.act?.kind === 'hurt') return; const { r, part } = b, l = r.d.limbs[part], s = l.side, at = l.tearAt || r.d.tearAt; r.cancel(); r.set('held'); P.inv = 9; P.queue = [];
   const fx1 = Math.sin(r.yaw), fz1 = Math.cos(r.yaw), rx = Math.cos(r.yaw) * s, rz = -Math.sin(r.yaw) * s; // the robot's side that the arm hangs on
@@ -80,11 +87,11 @@ function tear() {
 }
 function snapArm(a) {
   a.r.detach(a.part); a.r.flash.body = .15; const p = t1.copy(G.fly[G.fly.length - 1].from); fx.star(p, 'heavy', 5); fx.sparks(p, 34, [0xffc928, 0xffffff, 0xff7f1f], 8); fx.scrap(p, a.r.d.tornScrap); fx.kick(.7); pulse('lines'); pulse('flash'); Snd.play('snap'); wordAt('バキッ！！', p, '#ffc928', 2); G.stop = .16; G.slow = .35; G.slowT = .4; P.combo = Math.min(100, P.combo + 30);
-  a.r.poise = 0; const k = a.r.d.limbs[a.part].drop, A = PARTS[k], S = SLOT_OF[k]; if (G.owned[k]) { G.scrap += A.spare; say(`A spare ${A.name} ${S.one}. Stripped for ${A.spare} scrap.`, 3); } else { G.owned[k] = true; G.got.push(k); say(`You got the ${A.name} ${S.noun}! Now finish the ${a.r.d.name}.`, 4); } G.hints.tear = 1; save();
+  a.r.poise = 0; const k = a.r.d.limbs[a.part].drop, A = PARTS[k], S = SLOT_OF[k]; if (G.owned[k]) { G.scrap += A.spare; say(`A spare ${A.name} ${S.one}. Stripped for ${A.spare} scrap.`, 3); } else { G.owned[k] = true; G.got.push(k); say(`You got the ${A.name} ${S.noun}!${a.r.d.limbs[a.part].last ? '' : ` Now finish the ${a.r.d.name}.`}`, 4); } G.hints.tear = 1; save();
 }
 const moveDir = out => { let x = input.x, y = input.y; const k = input.keys; if (k.a || k.arrowleft) x -= 1; if (k.d || k.arrowright) x += 1; if (k.w || k.arrowup) y -= 1; if (k.s || k.arrowdown) y += 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const c = Math.cos(G.cam.yaw), s = Math.sin(G.cam.yaw); return out.set(x * c + y * s, 0, -x * s + y * c); };
 function loco() { // standing and running poses
-  const sp = Math.min(1, P.run / 5.4), w = P.step, a = Math.sin(w), hv = s => armData(s).swing || 1, b = Math.sin(G.time * 3) * .03, near = G.tgt && G.tgt.r.dist() < 7;
+  const sp = Math.min(1, P.run / 5.4), w = P.step, a = Math.sin(w), hv = s => armData(s).swing || 1, b = Math.sin(G.time * 3) * .03, near = G.tgt && G.tgt.r.dist() < 7 + (G.tgt.r.d.giant ? 2 : 0);
   const idle = near ? { torso: [.14 + b, -.3, 0], head: [-.05, .3, 0], armL: [-.75, .15, .15], foreL: [-1.35], armR: [-.4 + b, -.2, -.28], foreR: [-.75], legL: [-.42, .1, .08], shinL: [.45], legR: [.3, -.1, -.1], shinR: [.35], hipY: -.05 + b * .5 } : { torso: [.03 + b, 0, 0], armL: [-.08, 0, .16], foreL: [-.3], armR: [-.12, 0, -.18], foreR: [-.4], legL: [-.05, 0, .06], shinL: [.05], legR: [.05, 0, -.06], shinR: [.05], hipY: b * .3 };
   for (const s of ['L', 'R']) { const h = armData(s).idle, o = s === 'L' ? 1 : -1; if (!h) continue; idle['arm' + s] = [h.arm[0] + (h.breathes ? b : 0), h.arm[1] * o, h.arm[2] * o]; idle['fore' + s] = h.fore; }
   const run = { torso: [.38 * legs().lean, a * .16, 0], head: [-.25, -a * .1, 0], armL: [a * 1.0 * hv('L') + .1, 0, .18], foreL: [-1.1 * hv('L')], armR: [-a * 1.0 * hv('R') + .1, 0, -.18], foreR: [-1.0 * hv('R')], legL: [-a * 1.05 - .15], legR: [a * 1.05 - .15], shinL: [Math.max(0, Math.cos(w)) * 1.4 + .15], shinR: [Math.max(0, -Math.cos(w)) * 1.4 + .15], hipY: Math.abs(Math.cos(w)) * .07 - .03 };
@@ -117,11 +124,11 @@ function updateBoy(dt) {
   if (a) {
     a.t += dt;
     if (a.m) {
-      const t = a.t * a.speed; if (t < a.m.hit) { vx = a.vx; vz = a.vz; } else if (a.m.walk && !a.fin) { vx = mv.x * a.m.walk; vz = mv.z * a.m.walk; } if (!a.did && t >= a.m.hit) { a.did = true; land(a); }
+      const t = a.t * a.speed; if (t < a.m.hit) { vx = a.vx; vz = a.vz; } else if (a.m.walk && !a.fin) { vx = mv.x * a.m.walk; vz = mv.z * a.m.walk; } if (a.zip && a.t < a.zip.until) { vx = a.zip.vx; vz = a.zip.vz; } if (!a.did && t >= a.m.hit) { a.did = true; land(a); }
       pose = keyed(a.m['keys' + a.side], t, a.from, base); if (a.m.spin) spin = ease(clamp(t / .3, 0, 1)) * Math.PI * 2 * (a.side === 'L' ? -1 : 1); if (a === P.act && t >= a.m.d) { P.chain[a.side] = { k: a.kind, n: a.step, t: G.time }; P.act = null; if (a.fin) P.inv = .3; }
       if (t > a.m.go && mv.lengthSq() > .1 && !a.fin && !P.held[a.side]) P.act = null;
     } else if (a.kind === 'charge') {
-      const c = clamp((a.t - a.c.min) / (a.c.full - a.c.min), 0, 1); pose = toward(CHARGE[a.side], a.from, base, a.t / .16); pose.torso[2] += Math.sin(G.time * 70) * .025 * c; vx = mv.x * a.c.walk; vz = mv.z * a.c.walk; const tg = aimAt(); if (tg) P.yaw += turn(P.yaw, Math.atan2(tg.r.x - P.p.x, tg.r.z - P.p.z)) * Math.min(1, dt * 12);
+      const c = clamp((a.t - a.c.min) / (a.c.full - a.c.min), 0, 1); pose = toward(CHARGE[a.side], a.from, base, a.t / .16); pose.torso[2] += Math.sin(G.time * 70) * .025 * c; vx = mv.x * a.c.walk; vz = mv.z * a.c.walk; const tg = aimAt(); if (tg) P.yaw += turn(P.yaw, faceTo(tg)) * Math.min(1, dt * 12);
       if (Math.random() < dt * 26 * c) { J['tip' + a.side].getWorldPosition(t1); fx.sparks(t1, 1, [0xffc928, 0xffffff], 2); }
       if (c >= 1 && !a.full) { a.full = true; Snd.play('full'); J['tip' + a.side].getWorldPosition(t1); fx.star(t1, 'heavy', 1.3); wordAt('キュイン', t1, '#ffc928', .9); }
       $('pad' + a.side).firstElementChild?.style.setProperty('--c', c);
@@ -132,13 +139,13 @@ function updateBoy(dt) {
       const u = ease(clamp(a.t / .2, 0, 1)); P.p.x = lerp(a.sx, a.ex, u); P.p.z = lerp(a.sz, a.ez, u); a.r.J[a.r.d.limbs[a.part].root].getWorldPosition(t1); if (!a.did) P.yaw += turn(P.yaw, Math.atan2(t1.x - P.p.x, t1.z - P.p.z)) * Math.min(1, dt * 14);
       if (!a.did) { pose = toward(a.r.d.limbs[a.part].leg ? POSE.pullLow : POSE.pull, a.from, base, a.t / .16); pose.torso[0] -= clamp((a.t - .25) * 1.3, 0, .5); pose.torso[2] += Math.sin(G.time * 55) * .05; if (Math.random() < dt * 30) fx.sparks(t1, 1, [0xffc928, 0xffffff], 3.5); a.r.J[a.r.d.limbs[a.part].root].rotation.z += a.r.d.limbs[a.part].side * dt * .7; a.r.kx = a.r.kz = 0; }
       if (a.t > .8 && !a.did) { a.did = true; snapArm(a); a.from = snap(); } if (a.did) pose = toward(POSE.yank, a.from, base, (a.t - .8) / .08);
-      if (a.t > 1.35) { P.act = null; P.inv = .6; if (a.r.d.limbs[a.part].leg) a.r.fall(a.r.d.limbs[a.part]); else a.r.set('stagger'); G.tgt = { r: a.r, part: 'body' }; }
+      if (a.t > 1.35) { P.act = null; P.inv = .6; if (a.r.d.limbs[a.part].last) P.inv = 3; else if (a.r.d.limbs[a.part].leg) a.r.fall(a.r.d.limbs[a.part]); else a.r.set('stagger'); if (a.r.alive) G.tgt = { r: a.r, part: 'body' }; }
     } else if (a.kind === 'ko') pose = toward(POSE.down, a.from, base, a.t / .5);
   } else if (can && mv.lengthSq() > .02) { const s = legs().run; vx = mv.x * s; vz = mv.z * s; P.yaw += turn(P.yaw, Math.atan2(vx, vz)) * Math.min(1, dt * 14); G.moved = (G.moved || 0) + dt; }
-  else if (G.tgt && can && G.tgt.r.dist() < 7) P.yaw += turn(P.yaw, Math.atan2(G.tgt.r.x - P.p.x, G.tgt.r.z - P.p.z)) * Math.min(1, dt * 8);
+  else if (G.tgt && can && G.tgt.r.dist() < 7) P.yaw += turn(P.yaw, faceTo(G.tgt)) * Math.min(1, dt * 8);
   const want = a ? 0 : Math.hypot(vx, vz); P.run = damp(P.run, want, 14, dt); const s0 = P.step; P.step += dt * P.run * 2.5; if (P.run > 3 && Math.floor(s0 / Math.PI) !== Math.floor(P.step / Math.PI)) { const f = legs().step; fx.puff(P.p, f.dust, .1, .6); if (f.shake) fx.kick(f.shake); }
   P.p.x += vx * dt; P.p.z += vz * dt;
-  for (const r of G.robots) if (r.alive && r.st !== 'drop' && a?.kind !== 'tear') { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz) || 1, m = P.act?.kind === 'dodge' ? r.d.block * .73 : r.d.block; if (d < m) { P.p.x = r.x + dx / d * m; P.p.z = r.z + dz / d * m; } }
+  for (const r of G.robots) if (r.alive && r.st !== 'drop' && a?.kind !== 'tear') for (const o of r.solids()) { const dx = P.p.x - o.x, dz = P.p.z - o.z, d = Math.hypot(dx, dz) || 1, m = P.act?.kind === 'dodge' ? o.m * .73 : o.m; if (d < m) { P.p.x = o.x + dx / d * m; P.p.z = o.z + dz / d * m; } }
   const d = Math.hypot(P.p.x, P.p.z); if (d > 12.6) { P.p.x *= 12.6 / d; P.p.z *= 12.6 / d; }
   applyPose(pose || base, pose ? 60 : 16, dt); boy.spinner.rotation.set(roll, spin, 0); boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw;
 }

@@ -12,7 +12,7 @@ What works:
 - Dodge, slow motion on a last-moment dodge, a finisher on both arm buttons, repairs, scrap, saved progress.
 - The run of fights is in `site/data/fights.js`.
 
-Not in yet: head, eyes, ears, the Foreman boss, other robots, survivors, story.
+Not in yet: head, eyes, ears, survivors, story.
 
 Seen running on a real Android phone (portrait). Frame rate, thumb comfort and difficulty for a person are still unknown.
 
@@ -58,6 +58,20 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - Fixed: the red strip that warns of the Loader's charge and the Courier's dash was drawn behind them. It now points at you.
 - Loader and Courier fights are otherwise unchanged: identical over 224 checkpoints, apart from a rounding fix of half a centimetre in how far a hit pushes you.
 
+## Step 5: the Foreman and the Magnet arm (24 December 2026)
+
+- Fight 8 is the first boss: a crane on four legs. Until then it sleeps in the sea behind the yard, and it walks in from there.
+- Its cab is too high to hit. Break a front leg and it crashes down for up to 7 seconds with the cab in reach. It gets up again on three legs, or sooner if the cab loses half its health. Break the other front leg and it stays down.
+- When the cab gives out, tear off the magnet to finish it. That always gives you the Magnet arm.
+- Attacks: throws a wreck at you (three in a row on three legs), stamps where you stand, swings the magnet (safe right under it), and slams it down. During the slam the magnet drags you in by your robotic parts, faster for each one. A human body feels nothing. On the ground it spins the magnet all the way round.
+- A stamped foot sticks for a moment: hits on that leg do 40% more.
+- Magnet arm (2 power, human-sized): pulls light robots to you and pulls you to heavy ones, then two heavy punches. Tears loose limbs from 7.5 metres instead of 3.9.
+- After the boss, fights repeat from number 4 and keep getting tougher. `REPEAT_FROM` in `data/fights.js`.
+- Pause has "Skip to the boss" for testing. A save already past fight 8 meets the Foreman first.
+- The workbench now has five arms, so the cards swipe sideways.
+- A scripted player that steps out of most red ground wins in 33 to 62 seconds, depending on the arm.
+- Loader, Courier and Welder fights are unchanged: identical over 224 checkpoints.
+
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
@@ -66,8 +80,11 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - `site/data/parts.js`: the places on his body that take a part, the power limit and repairs
 - `site/data/moves.js`: every attack: damage, timing, reach, poses
 - `site/data/robots.js`: every robot: health, limbs, what each limb drops, its attacks
+- `site/data/foreman.js`: the boss, with its feet, crane, phases and attacks
 - `site/data/fights.js`: which robots are in each fight, and tips
 - `site/art.js`: models, colours and the scrapyard, all built in code
+- `site/art-foreman.js`: the model of the boss
+- `site/giant.js`: the engine for giant robots: feet that stay planted, legs that break, a crane that reaches anywhere
 - `site/fx.js`: sparks, sound words, sound and music
 - `site/core.js`, `robot.js`, `boy.js`, `view.js`, `screens.js`, `game.js`: shared state, robot engine, player, camera, panels, main loop
 - `test/`: scripts that play the game in a headless browser
@@ -78,6 +95,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - New legs: a model builder in `art.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
 - New place on the body, such as the head: its own list of parts, then a line in `SLOTS` in `data/parts.js`, which also says where its tag goes on the workbench (up to four a side) and how he poses for it. The workbench, saves, repairs and power limit follow. What the part does still needs code.
 - New robot: write its model in `art.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
+- New giant: like a robot, with `giant: true` and the extra entries explained at the top of `data/foreman.js`.
 - New fight: add a line in `data/fights.js`.
 - `test/ext.js` adds a robot and an arm from data only, as a working example.
 
@@ -85,7 +103,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
 
 ## Decisions
 

@@ -33,6 +33,14 @@ const ARMS = {
     finisher: [[0, 2], [1, 2], [2, 2], [3, 3]], last: true,
     idle: { arm: [-.5, .1, .2], fore: [-.95], breathes: true }, run: { arm: [.35, 0, .3], fore: [-.75] },
     lesson: { text: 'Hold the yellow button. The fourth zap freezes them.', step: 3 }
+  },
+  magnet: {
+    name: 'Magnet', power: 2, build: magnetArm, moves: 'magnet', icon: 'magnet', color: '#ff7d6e',
+    pro: 'Pulls light robots to you, and you to heavy ones. You can tear loose limbs from far away.', con: 'Slow between pulls, and takes 2 power.',
+    wear: .6, spare: 15, tear: 7.5,                                // tear: how far away a loose limb can be
+    finisher: [[0, 1.5], [1, 2], [2, 2.6]], last: true,
+    idle: { arm: [-.4, .1, .2], fore: [-.8], breathes: true }, run: { arm: [.3, 0, .3], fore: [-.8] },
+    lesson: { text: 'Hold the red button: a pull, then two heavy punches.', step: 2 }
   }
 };
-const FINISHERS = { 'breaker,swift': 'Cyclone Crusher', 'swift': 'Thousand Cuts', 'breaker': 'Yard Breaker', 'volt': 'Thunder Rush', 'swift,volt': 'Storm Blades', 'breaker,volt': 'Thunder Breaker', '': 'Wrench Rush' }; // by the robotic arms worn, in alphabetical order
+const FINISHERS = { 'breaker,swift': 'Cyclone Crusher', 'swift': 'Thousand Cuts', 'breaker': 'Yard Breaker', 'volt': 'Thunder Rush', 'swift,volt': 'Storm Blades', 'breaker,volt': 'Thunder Breaker', 'magnet': 'Scrap Magnet', 'magnet,swift': 'Blade Magnet', 'magnet,volt': 'Electromagnet', 'breaker,magnet': 'Wrecking Yard', '': 'Wrench Rush' }; // by the robotic arms worn, in alphabetical order

@@ -18,11 +18,11 @@ function updateCamera(dt, cut) {
   else if (G.mode === 'bench') { // stand him in the free space beside or above the cards
     fov = 40; const q = G.stage, d = H * 2.05 / (2 * Math.tan(fov * Math.PI / 360) * q.h), a = -.28 + Math.sin(G.time * .5) * .03; t1.set(BENCH.x + Math.sin(a) * d, 1.15, BENCH.z + Math.cos(a) * d); t2.set(BENCH.x, .92, BENCH.z); k = 5; }
   else {
-    const tg = P.act?.kind === 'tear' ? { r: P.act.r } : G.tgt, r = tg?.r; let want = c.yaw, dist = wide ? 6.2 : 7.6, h = wide ? 2.7 : 3.6, mid = .42;
-    if (r) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz); if (d > 1) want = Math.atan2(dx, dz) - .3; dist += clamp((d - 3) * .32, 0, 3); if (P.act?.kind === 'tear') { dist = wide ? 4.6 : 5.8; h = 1.9; want += .5; k = 9; } }
+    const tg = P.act?.kind === 'tear' ? { r: P.act.r } : G.tgt, r = tg?.r, big = wide && r?.d.cam?.wide || r?.d.cam; let want = c.yaw, dist = wide ? 6.2 : 7.6, h = wide ? 2.7 : 3.6, mid = .42;
+    if (r) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz); if (d > 1) want = Math.atan2(dx, dz) - .3; if (big) { dist += big.dist * (P.act?.kind === 'tear' ? .5 : 1); h += big.h; mid = big.mid; } dist += clamp((d - 3) * .32, 0, 3); if (P.act?.kind === 'tear') { dist = wide ? 4.6 : 5.8; h = 1.9; want += .5; k = 9; } }
     else mid = 0; if (P.act?.fin) { dist *= .86; } if (G.mode === 'ko') { dist = 4.4; h = 1.7; }
     c.yaw += turn(c.yaw, want) * (cut ? 1 : 1 - Math.exp(-2.6 * dt)); c.d = cut ? dist : damp(c.d, dist, 4, dt); c.h = cut ? h : damp(c.h, h, 4, dt);
-    t2.set(P.p.x, 1.25, P.p.z); if (r) { t2.x = lerp(P.p.x, r.x, mid); t2.z = lerp(P.p.z, r.z, mid); t2.y = 1.45 + Math.min(1.5, r.y * .15); }
+    t2.set(P.p.x, 1.25, P.p.z); if (r) { t2.x = lerp(P.p.x, r.x, mid); t2.z = lerp(P.p.z, r.z, mid); t2.y = 1.45 + Math.min(1.5, r.y * .15) + (big ? big.look * (r.low() ? .3 : 1) : 0); }
     t1.set(P.p.x + Math.sin(c.yaw) * c.d, c.h, P.p.z + Math.cos(c.yaw) * c.d); const q = Math.hypot(t1.x, t1.z); if (q > 16.5) { t1.x *= 16.5 / q; t1.z *= 16.5 / q; t1.y += (q - 16.5) * .35; }
   }
   if (cut) { camP.copy(t1); camL.copy(t2); } else { camP.lerp(t1, 1 - Math.exp(-k * dt)); camL.lerp(t2, 1 - Math.exp(-(k + 2) * dt)); }
@@ -52,10 +52,10 @@ function pads() {
   for (const s of ['L', 'R']) { const e = $('pad' + s); e.classList.toggle('broke', isBroken(s)); e.style.setProperty('--arm', armData(s).color); e.innerHTML = '<em></em>' + icon(sided(armData(s).icon, s)) + (armData(s).starter ? '' : '<small></small>'); delete seen['cond' + s]; }
   const e = $('padD'), L = LEGS[G.legs]; e.classList.toggle('broke', !L.starter && G.cond[G.legs] <= 0); e.style.setProperty('--arm', L.color); e.innerHTML = icon('dodge') + (L.starter ? '' : '<small></small>'); delete seen.condD;
 }
-const partLabel = (r, n) => n === 'body' ? 'Body' : r.d.limbs[n].label;
+const partLabel = (r, n) => n === 'body' ? r.shut(n) ? r.d.shutLabel : r.d.bodyLabel || 'Body' : r.d.limbs[n].label;
 function foePanel(r) { // one button per part, in the order you see them when it faces you, coloured like the arm you would get
-  const L = r.d.limbs, order = [...r.arms.filter(n => L[n].side < 0), 'body', ...r.limbs.filter(n => L[n].leg), ...r.arms.filter(n => L[n].side >= 0)];
-  $('foe').innerHTML = order.map(n => `<button data-part="${n}"${n === 'body' ? '' : ` style="--arm:${PARTS[L[n].drop].color}"`}><i></i><span>${partLabel(r, n)}</span></button>`).join(''); for (const n of order) delete seen['foe-' + n];
+  const L = r.d.limbs, order = r.d.panel || [...r.arms.filter(n => L[n].side < 0), 'body', ...r.limbs.filter(n => L[n].leg), ...r.arms.filter(n => L[n].side >= 0)];
+  $('foe').innerHTML = order.map(n => `<button data-part="${n}"${n === 'body' ? '' : ` style="--arm:${PARTS[L[n].drop]?.color || '#f0ab2c'}"`}><i></i><span>${partLabel(r, n)}</span></button>`).join(''); for (const n of order) delete seen['foe-' + n];
 }
 const setIf = (k, v, f) => { if (seen[k] !== v) { seen[k] = v; f(v); } };
 function updateHud(dt) {
@@ -63,13 +63,14 @@ function updateHud(dt) {
   setIf('meta', `Fight ${G.round}, scrap ${G.scrap}`, v => { $('meta').innerText = v; });
   for (const [s, id] of [['L', 'L'], ['R', 'R'], ['legs', 'D']]) if (!PARTS[wornAt(s)].starter) setIf('cond' + id, Math.ceil(G.cond[wornAt(s)]) + '%', v => { $('pad' + id).lastElementChild.textContent = v; }); // how worn each part is, on the button that uses it
   const tg = G.tgt, r = tg?.r; if (r) setIf('foeType', r.type, () => foePanel(r)); setIf('foe', !!r && r.st !== 'drop', v => $('foe').style.visibility = v ? 'visible' : 'hidden');
-  if (r) for (const e of $('foe').children) { const n = e.dataset.part, id = 'foe-' + n, gone = !!r.gone[n], loose = !gone && r.loose[n] > 0; setIf(id, `${gone}|${loose}|${tg.part === n}|${Math.ceil(r.hp[n] / r.max[n] * 100)}`, () => { e.className = (gone ? 'gone ' : '') + (loose ? 'loose ' : '') + (tg.part === n ? 'aim' : ''); e.firstElementChild.style.transform = `scaleX(${Math.max(0, r.hp[n] / r.max[n])})`; e.lastElementChild.textContent = gone ? 'Gone' : loose ? 'Loose' : partLabel(r, n); }); }
+  if (r) for (const e of $('foe').children) { const n = e.dataset.part, id = 'foe-' + n, gone = !!r.gone[n], loose = !gone && r.loose[n] > 0; setIf(id, `${gone}|${loose}|${r.shut(n)}|${tg.part === n}|${Math.ceil(r.hp[n] / r.max[n] * 100)}`, () => { e.className = (gone ? 'gone ' : '') + (loose ? 'loose ' : '') + (r.shut(n) ? 'shut ' : '') + (tg.part === n ? 'aim' : ''); e.firstElementChild.style.transform = `scaleX(${Math.max(0, r.hp[n] / r.max[n])})`; e.lastElementChild.textContent = gone ? r.d.limbs[n].breaks ? 'Broken' : 'Gone' : loose ? 'Loose' : partLabel(r, n); }); }
   const aim = $('aim'); if (r && r.st !== 'drop' && P.act?.kind !== 'tear') { r.part(tg.part, t1); project(t1, t2); aim.style.transform = `translate(${t2.x.toFixed(1)}px,${t2.y.toFixed(1)}px)`; setIf('aimv', true, () => aim.style.visibility = 'visible'); setIf('aiml', r.loose[tg.part] > 0, v => aim.classList.toggle('loose', v)); } else setIf('aimv', false, () => aim.style.visibility = 'hidden');
   setIf('tear', !!tearable() && P.act?.kind !== 'tear', v => $('tear').hidden = !v);
   // teaching, one step at a time
   sayT -= dt; if (sayT <= 0 && G.mode === 'fight') {
     let h = ''; const H1 = G.hints, k = touch;
-    if (!H1.move) { h = k ? 'Drag anywhere on the left to move.' : 'Move with W A S D.'; if ((G.moved || 0) > .5) H1.move = 1; }
+    if (r?.d.giant) h = r.st === 'drop' ? '' : r.guide();
+    else if (!H1.move) { h = k ? 'Drag anywhere on the left to move.' : 'Move with W A S D.'; if ((G.moved || 0) > .5) H1.move = 1; }
     else if (!H1.aim && r) { const what = r.arms.length < r.limbs.length ? 'arm or leg' : 'arm'; h = k ? `Tap the ${r.d.name}'s ${what} to aim at it.` : `Click the ${r.d.name}'s ${what} to aim at it, or press T.`; if (tg.part !== 'body') H1.aim = 1; }
     else if (!H1.loose) h = 'Hit one limb until it comes loose. Dodge when the ground turns red.';
     else if (!H1.tear && G.robots.some(q => q.alive && q.limbs.some(n => q.isLoose(n)))) h = 'A limb is loose. Get close and press Tear!';

@@ -100,6 +100,11 @@ class FX {
   }
   sparks(p, n, color, sp = 6) { for (let i = 0; i < n; i++) this.bits.add(p, _v.set(Math.random() - .5, Math.random() * .8, Math.random() - .5).multiplyScalar(sp * 2 * (.4 + Math.random())), Array.isArray(color) ? color[i % color.length] : color, .05 + Math.random() * .07, .3 + Math.random() * .4); }
   puff(p, n, r, sp = 3) { for (let i = 0; i < n; i++) { const a = i / n * 6.28 + Math.random(); this.dust.add(_v.set(p.x + Math.cos(a) * r, .2, p.z + Math.sin(a) * r).clone(), new V3(Math.cos(a) * sp, .8 + Math.random(), Math.sin(a) * sp), 0xf5dcc0, .35 + Math.random() * .4, .45 + Math.random() * .25, 0); } }
+  hookshot(from, to) { // the magnet hand on its cable, out and back
+    if (!this.cable) { const g = new THREE.CylinderGeometry(.022, .022, 1, 5); g.translate(0, .5, 0); g.rotateX(Math.PI / 2); this.cable = [new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x1c1a2b })), new THREE.Mesh(horseshoe(new Builder(), .1, 1.7).geo(), new THREE.MeshBasicMaterial({ vertexColors: true }))]; }
+    const [line, head] = this.cable, end = to.clone(), a = new V3(), b = new V3(), o = new THREE.Group(); o.add(line, head);
+    this.play(o, .3, (_, u) => { from.getWorldPosition(a); b.copy(a).lerp(end, u < .3 ? u / .3 : 1 - (u - .3) / .7); line.position.copy(a); line.lookAt(b); line.scale.z = Math.max(.01, a.distanceTo(b)); head.position.copy(b); head.quaternion.setFromUnitVectors(_a.set(0, -1, 0), _b.copy(end).sub(a).normalize()); });
+  }
   steam(p) { this.dust.add(_v.set(p.x + (Math.random() - .5) * .7, p.y + .3, p.z + (Math.random() - .5) * .7).clone(), new V3((Math.random() - .5) * .8, 2.4 + Math.random(), (Math.random() - .5) * .8), 0xffffff, .2 + Math.random() * .22, .5 + Math.random() * .3, 0); }
   scrap(p, n) { for (let i = 0; i < n; i++) this.bits.add(p, _v.set(Math.random() - .5, .7 + Math.random() * .6, Math.random() - .5).multiplyScalar(8), [0xffc928, 0xff7f1f, 0xa9b4c0][i % 3], .16, 5, 16, true); }
   word(text, x, y, color, size = 1) { // manga sound word, so every sound is also seen
@@ -150,6 +155,9 @@ const Snd = {
       buzz: () => this.tone(t, .07, 95, 150, .1, 'sawtooth'),
       zap: () => { this.noise(t, .07, 5200, .8, .32, 'highpass'); this.tone(t, .08, 1500, 260, .13, 'square'); this.tone(t, .1, 120, 90, .16, 'sawtooth'); },
       shock: () => { this.noise(t, .4, 3800, .6, .5, 'bandpass', 1100); for (const f of [98, 103.500]) this.tone(t, .42, f, f * .7, .24, 'sawtooth'); this.tone(t, .2, 2100, 160, .16, 'square'); },
+      step: () => { this.tone(t, .22, 82, 34, .5); this.noise(t, .08, 420, .7, .25, 'lowpass'); },
+      hum: () => { this.tone(t, .3, 62, 88, .2, 'sawtooth'); this.tone(t, .3, 124, 176, .1, 'square'); },
+      horn: () => { for (const f of [87.3, 110, 130.8]) { this.tone(t, 1.3, f, f * .94, .22, 'sawtooth'); this.tone(t, 1.3, f * 2, f * 1.88, .06, 'square'); } this.noise(t, .9, 300, .5, .2, 'lowpass'); },
       charge: () => this.tone(t, .8, 90, 420, .14, 'sawtooth'),
       full: () => { this.tone(t, .12, 880, 0, .2, 'square'); this.tone(t + .07, .16, 1320, 0, .2, 'square'); },
       warn: () => { this.tone(t, .13, 440, 0, .13, 'square'); this.tone(t + .16, .13, 440, 0, .13, 'square'); },
@@ -165,17 +173,18 @@ const Snd = {
       tap: () => this.tone(t, .05, 900, 0, .1, 'square')
     })[n]?.();
   },
-  music(live) { // taiko and plucked strings on a Japanese hirajoshi scale
-    const c = this.ctx; if (!c || !this.on || c.state !== 'running') return; const beat = .148;
+  music(live, boss) { // taiko and plucked strings on a Japanese hirajoshi scale
+    const c = this.ctx; if (!c || !this.on || c.state !== 'running') return; const beat = boss ? .132 : .148;
     if (this.next < c.currentTime) this.next = c.currentTime + .05;
     while (this.next < c.currentTime + .25) {
       const s = this.step++ % 64, t = this.next, k = s % 16; this.next += beat;
       if (live) {
         if ([0, 3, 6, 10, 12].includes(k)) { this.tone(t, .26, 105, 42, k ? .3 : .5); this.noise(t, .05, 700, .6, .12); }
         if (k % 4 === 2) this.noise(t, .03, 7000, 1, .07);
-        if (k % 2 === 0) this.tone(t, .13, [73.4, 73.4, 87.3, 65.4][s >> 4] * (k % 8 === 6 ? 1.5 : 1), 0, .13, 'sawtooth');
+        if (boss && (k === 8 || k === 14)) { this.tone(t, .4, 70, 30, .5); this.noise(t, .12, 300, .5, .2, 'lowpass'); }
+        if (k % 2 === 0) this.tone(t, .13, (boss ? [55, 55, 58.27, 51.9] : [73.4, 73.4, 87.3, 65.4])[s >> 4] * (k % 8 === 6 ? 1.5 : 1), 0, .13, 'sawtooth');
       }
-      const mel = live ? '0..3..4.2...4..3' + '5..4..3.2.0.....' + '0..3..4.5...7..5' + '4.3.2.3.0.......' : '0.......3.......' + '4...2...........' + '5.......4...3...' + '2...............';
+      const mel = live && boss ? '5.5.6.5.4...3.4.' + '3.3.4.3.0.......' + '5.5.6.7.6...5.4.' + '3...4...0.0.0...' : live ? '0..3..4.2...4..3' + '5..4..3.2.0.....' + '0..3..4.5...7..5' + '4.3.2.3.0.......' : '0.......3.......' + '4...2...........' + '5.......4...3...' + '2...............';
       const m = mel[s]; if (m !== '.') { const st = [0, 2, 3, 7, 8, 12, 14, 15][+m], f = 293.7 * Math.pow(2, st / 12); this.tone(t, .42, f, 0, live ? .07 : .06, 'triangle'); this.tone(t, .14, f * 2, 0, .03, 'square'); }
     }
   }

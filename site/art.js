@@ -178,6 +178,14 @@ function voltArm(mat, side) { // bare copper coils and cables, with a two-pronge
   return { arm, fore, tip: joint(fore, 0, -.38, 0) };
 }
 
+const horseshoe = (b, y, k = 1) => { b.rb(.19 * k, .07 * k, .1 * k, .025 * k, COL.red, 0, y, 0); for (const s of [-1, 1]) b.rb(.058 * k, .12 * k, .096 * k, .015 * k, COL.red, s * .066 * k, y - .07 * k, 0).rb(.06 * k, .055 * k, .1 * k, .012 * k, COL.white, s * .066 * k, y - .145 * k, 0); return b; };
+function magnetArm(mat, side) { // the Foreman's magnet, rebuilt to fit a boy: a cable drum on the forearm and a horseshoe for a hand
+  const up = new Builder().sph(.122, COL.red, 0, .01, 0, 0, 0, 0, 1.06, .9, 1.08).rb(.1, .05, .2, .02, COL.steel, side * .05, .105, 0, 0, 0, side * -.35).cyl(.055, .055, .24, COL.dark, 0, -.15, 0).cyl(.022, .022, .2, COL.steel, side * .07, -.16, .03).cyl(.022, .022, .2, COL.steel, side * -.07, -.16, .03).cyl(.074, .074, .18, COL.black, 0, ELBOW, 0, 0, 0, Math.PI / 2);
+  const lo = new Builder().cyl(.105, .105, .1, COL.black, 0, -.1, -.01, 0, 0, Math.PI / 2).tor(.085, .024, COL.steel, .058, -.1, -.01, 0, Math.PI / 2).tor(.085, .024, COL.steel, -.058, -.1, -.01, 0, Math.PI / 2).rb(.13, .11, .13, .03, COL.red, 0, -.2, 0).cyl(.05, .05, .04, COL.steel, 0, -.262, 0);
+  horseshoe(lo, -.295); const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, ELBOW, 0, lo.mesh(mat, inkThin));
+  return { arm, fore, tip: joint(fore, 0, -.38, 0) };
+}
+
 // ---------- legs ----------
 // The hip is at the origin, the knee at -.29 and the ground at -.59, whatever he wears.
 function humanLeg(mat) {
@@ -463,9 +471,6 @@ function buildWorld(scene) {
   // power poles
   const poles = [[-24, -10], [-22, 10], [-6, 24], [14, 22], [25, 4]];
   for (const [x, z] of poles) b.cyl(.16, .22, 11, 0x6d5648, x, 5.5, z).box(3, .16, .16, 0x6d5648, x, 10, z, 0, Math.atan2(x, z), 0).box(2.2, .14, .14, 0x6d5648, x, 9.2, z, 0, Math.atan2(x, z), 0).cyl(.28, .28, .8, 0x9aa3ab, x + .3, 8.2, z);
-  // sleeping crane: the Foreman, waiting for a later level
-  const cx = -30, cz = -22; for (const [dx, dz] of [[-2.4, -2], [2.4, -2], [-2.4, 2], [2.4, 2]]) b.box(.7, 9, .7, 0xd9a13b, cx + dx, 4, cz + dz, dz * .03, 0, -dx * .03).rb(1.8, .8, 2.4, .1, COL.dark, cx + dx * 1.15, .2, cz + dz * 1.15);
-  b.rb(6, 3, 5, .3, 0xd9a13b, cx, 9.4, cz).rb(2.6, 2, .4, .1, 0x39405a, cx + 1.4, 9.8, cz + 2.5).box(1.2, 1.2, 22, 0xd9a13b, cx + 5, 15.5, cz + 6, -.5, .7, 0).box(.12, 11, .12, COL.black, cx + 11.4, 14.5, cz + 13.5).rb(1.3, 1.3, 1.3, .2, COL.dark, cx + 11.4, 8.6, cz + 13.5);
   // little town on the far shore
   for (let i = 0; i < 26; i++) { const a = rr(1.0, 2.5) + (i % 2 ? .4 : -.4), d = rr(38, 58), x = Math.cos(a) * d, z = Math.sin(a) * d, w = rr(3, 6), h = rr(2.5, 6); b.box(w, h, w, [0xe9d8c0, 0xd7b9a0, 0xc9c3cf, 0xb98d7a][i % 4], x, h / 2 - .5, z, 0, a, 0).add(new THREE.ConeGeometry(w * .82, 1.8, 4), [0x4a5a86, 0x8b4a3e, 0x3f6f74][i % 3], x, h + .3, z, 0, a + .78, 0); }
   b.cyl(3.4, 3.4, 3, 0xd7e0e2, 34, 12, 26).cyl(.4, .5, 11, 0x8d97a3, 34, 5.5, 26);

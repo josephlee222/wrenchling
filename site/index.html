@@ -50,6 +50,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #foe span{position:relative;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
 #foe .aim{outline:4px solid var(--red);outline-offset:1px}
 #foe .loose i{background:var(--yellow);transform:none!important;animation:blink .26s steps(2) infinite}
+#foe .shut i{opacity:.25}#foe .shut span{opacity:.85;font-size:13px}
 #foe .gone{background:#3c4152}#foe .gone i{display:none}
 @media(orientation:landscape){#foe{top:12px;width:min(300px,38vw)}#me{width:min(27vw,230px)}}
 #hint{position:absolute;left:50%;top:132px;transform:translateX(-50%);width:max-content;max-width:min(88vw,430px);background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:7px 14px;text-align:center;font-size:16px;transition:opacity .2s}
@@ -110,8 +111,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #sheet h3{margin:0;font:400 21px/1.1 var(--show)}
 #power{display:flex;align-items:center;gap:1px;font-size:15px}
 .bolt{display:inline-block;color:var(--ink)}.bolt svg{width:21px;fill:#fff;stroke-width:2}.bolt.on svg{fill:var(--yellow)}
-#cards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);gap:7px;margin:0 -14px;padding:11px 14px 4px;overflow-x:auto;touch-action:pan-x}
-.card{position:relative;border:3px solid var(--ink);border-radius:14px;background:#fff;padding:7px 6px;min-height:127px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;line-height:1.1;text-align:center;box-shadow:0 3px 0 var(--ink)}
+#cards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(var(--w,76px),1fr);gap:7px;scrollbar-width:none;margin:0 -14px;padding:11px 14px 4px;overflow-x:auto;touch-action:pan-x}
+.card{position:relative;border:3px solid var(--ink);border-radius:14px;background:#fff;padding:7px 4px;min-height:127px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;line-height:1.1;text-align:center;box-shadow:0 3px 0 var(--ink)}
 .card>svg{width:31px;height:31px;flex:none}
 .card .cost{font-size:13px;min-height:18px;display:flex;align-items:center}.card .bolt svg{width:18px}
 .card u{width:80%}
@@ -191,7 +192,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 
   <section id="pause" class="panel mid" hidden><h2>Paused</h2>
     <ul id="how"></ul>
-    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="skip">Skip this fight</button><button class="plain" id="full">Full screen</button></div></section>
+    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="skip">Skip this fight</button><button class="plain" id="toBoss">Skip to the boss</button><button class="plain" id="full">Full screen</button></div></section>
 </div>
 <script>
   // Shown if the 3D library cannot load, so the page never sits on "Loading" for good.
@@ -205,9 +206,12 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 <script src="data/parts.js"></script>
 <script src="data/moves.js"></script>
 <script src="data/robots.js"></script>
+<script src="art-foreman.js"></script>
+<script src="data/foreman.js"></script>
 <script src="data/fights.js"></script>
 <script src="core.js"></script>
 <script src="robot.js"></script>
+<script src="giant.js"></script>
 <script src="boy.js"></script>
 <script src="view.js"></script>
 <script src="screens.js"></script>
