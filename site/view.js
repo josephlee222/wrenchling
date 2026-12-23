@@ -1,0 +1,72 @@
+// Flying pieces, camera and the on-screen readouts.
+'use strict';
+// ---------- pieces in flight ----------
+function updateFly(dt) {
+  G.fly = G.fly.filter(f => {
+    f.t += dt;
+    if (f.v) { f.v.y -= 20 * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w.x * dt; f.o.rotation.y += f.w.y * dt; f.o.rotation.z += f.w.z * dt; if (f.o.position.y < .35) { f.o.position.y = .35; f.v.y *= -.35; f.v.x *= .6; f.v.z *= .6; f.w.multiplyScalar(.5); } if (f.t > 1.7) f.o.scale.setScalar(f.s * Math.max(0, 1 - (f.t - 1.7) / .5)); if (f.t > 2.2) { f.o.visible = false; return false; } return true; }
+    const u = f.t / .95; t1.set(P.p.x, 1.1, P.p.z); f.o.position.lerpVectors(f.from, t1, ease(clamp(u * 1.3 - .3, 0, 1))); f.o.position.y += Math.sin(clamp(u, 0, 1) * Math.PI) * 2.6; f.o.rotation.x += dt * 9; f.o.scale.setScalar(f.s * (u < .6 ? 1 : lerp(1, .25, (u - .6) / .4)));
+    if (u >= 1) { f.o.visible = false; fx.star(t1, 'hit', 1.8); Snd.play('fit'); return false; } return true;
+  });
+}
+
+// ---------- camera ----------
+const camP = new V3(), camL = new V3(), BENCH = new V3(8.4, 0, -8.2);
+function updateCamera(dt, cut) {
+  const wide = W > H; let k = 7, off = 0, fov = wide ? 46 : 58; const c = G.cam;
+  if (G.mode === 'title') { const s = Math.sin(G.time * .35) * .25; if (wide) { t1.set(1.35 + s, 1.0, 8.6); t2.set(-1.0, 1.75, 0); } else { t1.set(1.0 + s, 1.1, 9.4); t2.set(-.1, 1.75, 0); } fov = wide ? 40 : 52; }
+  else if (G.mode === 'bench') { const s = Math.sin(G.time * .5) * .16; t1.set(BENCH.x - 1.6 + s, 1.3, BENCH.z + (wide ? 3.5 : 5.4)); t2.set(BENCH.x, .95, BENCH.z); fov = wide ? 42 : 46; k = 5; }
+  else {
+    const tg = P.act?.kind === 'tear' ? { r: P.act.r } : G.tgt, r = tg?.r; let want = c.yaw, dist = wide ? 6.2 : 7.6, h = wide ? 2.7 : 3.6, mid = .42;
+    if (r) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz); if (d > 1) want = Math.atan2(dx, dz) - .3; dist += clamp((d - 3) * .32, 0, 3); if (P.act?.kind === 'tear') { dist = wide ? 4.6 : 5.8; h = 1.9; want += .5; k = 9; } }
+    else mid = 0; if (P.act?.fin) { dist *= .86; } if (G.mode === 'ko') { dist = 4.4; h = 1.7; }
+    c.yaw += turn(c.yaw, want) * (cut ? 1 : 1 - Math.exp(-2.6 * dt)); c.d = cut ? dist : damp(c.d, dist, 4, dt); c.h = cut ? h : damp(c.h, h, 4, dt);
+    t2.set(P.p.x, 1.25, P.p.z); if (r) { t2.x = lerp(P.p.x, r.x, mid); t2.z = lerp(P.p.z, r.z, mid); t2.y = 1.45 + Math.min(1.5, r.y * .15); }
+    t1.set(P.p.x + Math.sin(c.yaw) * c.d, c.h, P.p.z + Math.cos(c.yaw) * c.d); const q = Math.hypot(t1.x, t1.z); if (q > 16.5) { t1.x *= 16.5 / q; t1.z *= 16.5 / q; t1.y += (q - 16.5) * .35; }
+  }
+  if (cut) { camP.copy(t1); camL.copy(t2); } else { camP.lerp(t1, 1 - Math.exp(-k * dt)); camL.lerp(t2, 1 - Math.exp(-(k + 2) * dt)); }
+  camera.position.copy(camP); camera.lookAt(camL); if (Math.abs(camera.fov - fov) > .1) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  if (fx.shake > .003) { const s = fx.shake; camera.position.x += (Math.random() - .5) * s * .7; camera.position.y += (Math.random() - .5) * s * .7; camera.rotation.z += (Math.random() - .5) * s * .06; fx.shake *= Math.exp(-9 * dt); }
+  const b = G.mode === 'bench', key = b + '|' + W + '|' + H; if (G.view !== key) { G.view = key; if (b) camera.setViewOffset(W, H, wide ? W * .25 : 0, wide ? 0 : H * .285, W, H); else camera.clearViewOffset(); }
+}
+const project = (v, out) => { out.copy(v).project(camera); out.x = (out.x * .5 + .5) * W; out.y = (-out.y * .5 + .5) * H; return out; };
+const wp = new V3(); const wordAt = (text, v, color, size) => { project(v, wp); if (wp.z < 1) fx.word(text, wp.x, wp.y, color, size); };
+const w0 = new V3(); const word = (text, o, color, size) => { o.getWorldPosition(w0); wordAt(text, w0, color, size); };
+
+// ---------- on-screen readouts ----------
+const pulse = id => { const e = $(id); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); };
+const banner = t => { $('banner').textContent = t; pulse('banner'); };
+let sayT = 0; const say = (t, s) => { $('hint').textContent = t; sayT = s; };
+const tell = (key, t, s) => { if (!G.hints[key]) { G.hints[key] = 1; say(t, s); } };
+const lesson = () => { for (const s of ['L', 'R']) { const k = armOf(s), l = armData(s).lesson; if (l && !G.hints[k] && !isBroken(s)) return [k, l]; } return null; }; // how to use an arm you haven't mastered yet
+function pads() {
+  for (const s of ['L', 'R']) { const e = $('pad' + s); e.classList.toggle('broke', isBroken(s)); e.style.setProperty('--arm', armData(s).color); e.innerHTML = '<em></em>' + icon(sided(armData(s).icon, s)); }
+  $('padD').innerHTML = icon('dodge');
+}
+const partLabel = (r, n) => n === 'body' ? 'Body' : r.d.limbs[n].label;
+function foePanel(r) { // one button per part, in the order you see them when it faces you
+  const order = [...r.limbs.filter(n => r.d.limbs[n].side < 0), 'body', ...r.limbs.filter(n => r.d.limbs[n].side >= 0)];
+  $('foe').innerHTML = order.map(n => `<button data-part="${n}"><i></i><span>${partLabel(r, n)}</span></button>`).join(''); for (const n of order) delete seen['foe-' + n];
+}
+const seen = {}; const setIf = (k, v, f) => { if (seen[k] !== v) { seen[k] = v; f(v); } };
+function updateHud(dt) {
+  setIf('hp', Math.round(P.hp), v => $('hp').firstElementChild.style.transform = `scaleX(${v / 100})`); setIf('cb', Math.round(P.combo), v => { $('combo').firstElementChild.style.transform = `scaleX(${v / 100})`; $('combo').classList.toggle('full', v >= 100); $('both').hidden = v < 100; $('padL').classList.toggle('full', v >= 100); $('padR').classList.toggle('full', v >= 100); });
+  const cond = EXTRA.filter(a => G.arms.L === a || G.arms.R === a).map(a => `${ARMS[a].name} ${Math.ceil(G.cond[a])}%`).join('  '); setIf('meta', `Fight ${G.round}, scrap ${G.scrap}${cond ? '\n' + cond : ''}`, v => { $('meta').innerText = v; });
+  const tg = G.tgt, r = tg?.r; if (r) setIf('foeType', r.type, () => foePanel(r)); setIf('foe', !!r && r.st !== 'drop', v => $('foe').style.visibility = v ? 'visible' : 'hidden');
+  if (r) for (const e of $('foe').children) { const n = e.dataset.part, id = 'foe-' + n, gone = !!r.gone[n], loose = !gone && r.loose[n] > 0; setIf(id, `${gone}|${loose}|${tg.part === n}|${Math.ceil(r.hp[n] / r.max[n] * 100)}`, () => { e.className = (gone ? 'gone ' : '') + (loose ? 'loose ' : '') + (tg.part === n ? 'aim' : ''); e.firstElementChild.style.transform = `scaleX(${Math.max(0, r.hp[n] / r.max[n])})`; e.lastElementChild.textContent = gone ? 'Gone' : loose ? 'Loose' : partLabel(r, n); }); }
+  const aim = $('aim'); if (r && r.st !== 'drop' && P.act?.kind !== 'tear') { r.part(tg.part, t1); project(t1, t2); aim.style.transform = `translate(${t2.x.toFixed(1)}px,${t2.y.toFixed(1)}px)`; setIf('aimv', true, () => aim.style.visibility = 'visible'); setIf('aiml', r.loose[tg.part] > 0, v => aim.classList.toggle('loose', v)); } else setIf('aimv', false, () => aim.style.visibility = 'hidden');
+  setIf('tear', !!tearable() && P.act?.kind !== 'tear', v => $('tear').hidden = !v);
+  // teaching, one step at a time
+  sayT -= dt; if (sayT <= 0 && G.mode === 'fight') {
+    let h = ''; const H1 = G.hints, k = touch;
+    if (!H1.move) { h = k ? 'Drag anywhere on the left to move.' : 'Move with W A S D.'; if ((G.moved || 0) > .5) H1.move = 1; }
+    else if (!H1.aim && r) { h = k ? `Tap the ${r.d.name}'s arm to aim at it.` : `Click the ${r.d.name}'s arm to aim at it, or press T.`; if (tg.part !== 'body') H1.aim = 1; }
+    else if (!H1.loose) h = 'Hit the arm until it comes loose. Dodge when the ground turns red.';
+    else if (!H1.tear && G.robots.some(q => q.alive && q.limbs.some(n => q.isLoose(n)))) h = 'The arm is loose. Get close and press Tear!';
+    else if (P.combo >= 100 && !H1.both) h = 'Finisher ready. Press both arm buttons together!';
+    else if (lesson()) { const [a, l] = lesson(); h = l.text; if (l.step && P.act?.kind === a && P.act.step >= l.step) H1[a] = 1; }
+    else if (G.round === 1 && H1.tear && r) h = `Now finish the ${r.d.name}.`;
+    setIf('hint', h, v => $('hint').textContent = v); seen.hint = $('hint').textContent;
+  } else if (sayT <= 0) { if ($('hint').textContent) $('hint').textContent = ''; seen.hint = ''; } else seen.hint = null;
+}
+

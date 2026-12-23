@@ -44,9 +44,9 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #corner button{width:46px;height:46px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);padding:8px}
 #foe{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;gap:5px;width:min(300px,86vw)}
 #foe button{flex:1;border:3px solid var(--ink);border-radius:9px;padding:0;height:44px;position:relative;overflow:hidden;background:#5a4b5c;color:#fff;font-size:14px}
-#foe button:nth-child(2){flex:1.7}
+#foe [data-part=body]{flex:1.7}
 #foe i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(#ff9a4a 50%,var(--orange) 50%)}
-#foe button:nth-child(2) i{background:linear-gradient(#a9bdb3 50%,#84998f 50%)}
+#foe [data-part=body] i{background:linear-gradient(#a9bdb3 50%,#84998f 50%)}
 #foe span{position:relative;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
 #foe .aim{outline:4px solid var(--red);outline-offset:1px}
 #foe .loose i{background:var(--yellow);transform:none!important;animation:blink .26s steps(2) infinite}
@@ -65,7 +65,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #padL,#padR{width:86px;height:86px;bottom:0}
 #padL{right:104px}#padR{right:4px;bottom:30px!important}
 #padD{width:66px;height:66px;right:86px;bottom:104px;background:#c9d6f2!important}
-#pads .breaker{background:var(--orange)}#pads .swift{background:#7fe6da}#pads .broke{background:#8c8794;color:#4c4756}
+#padL,#padR{background:var(--arm)!important}#pads .broke{background:#8c8794!important;color:#4c4756}
 #pads .full{animation:glow .3s steps(2) infinite}
 #pads em{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--red) calc(var(--c,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 86%,#000 87%);mask:radial-gradient(closest-side,transparent 86%,#000 87%)}
 #tear{position:absolute;right:16px;bottom:236px;border:4px solid var(--ink);background:var(--yellow);border-radius:16px;font:400 25px/1 var(--show);padding:15px 20px;box-shadow:0 5px 0 var(--ink);animation:pulse .5s infinite alternate}
@@ -98,7 +98,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 .opts button{border:3px solid var(--ink);border-radius:12px;background:#fff;padding:4px 4px;min-height:60px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:14px;line-height:1.15}
 .opts svg{width:25px}
 .opts button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--ink)}
-.opts .human[aria-pressed=true]{background:#ffd9b3}.opts .swift[aria-pressed=true]{background:#7fe6da}.opts .breaker[aria-pressed=true]{background:var(--orange)}
+.opts [aria-pressed=true]{background:var(--arm)}
 .opts button:disabled{color:#8c8794;background:#eadfcb;border-color:#a79e94;cursor:default}
 #power{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:15px}
 #power b{width:30px;height:17px;border:3px solid var(--ink);border-radius:5px;transform:skewX(-12deg);background:#fff}#power b.on{background:var(--yellow)}
@@ -129,7 +129,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
   <div id="hud" hidden>
     <div id="aim"><svg viewBox="0 0 48 48"><path d="M24 4v9M24 35v9M4 24h9M35 24h9"/><circle cx="24" cy="24" r="14"/></svg></div>
     <div id="me"><div class="bar" id="hp" aria-label="Health"><i></i></div><div class="bar" id="combo" aria-label="Finisher"><i></i></div><div id="meta"></div></div>
-    <div id="foe"><button id="fR"><i></i><span>Arm</span></button><button id="fB"><i></i><span>Body</span></button><button id="fL"><i></i><span>Arm</span></button></div>
+    <div id="foe"></div>
     <div id="hint" aria-live="polite"></div>
     <div id="corner"><button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button></div>
     <div id="stick"><i></i></div>
@@ -169,7 +169,15 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="art.js"></script>
 <script src="fx.js"></script>
-<script src="moves.js"></script>
+<script src="data/arms.js"></script>
+<script src="data/moves.js"></script>
+<script src="data/robots.js"></script>
+<script src="data/fights.js"></script>
+<script src="core.js"></script>
+<script src="robot.js"></script>
+<script src="boy.js"></script>
+<script src="view.js"></script>
+<script src="screens.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

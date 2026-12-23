@@ -209,17 +209,17 @@ function makeBoy() {
   const parts = {};
   for (const [n, s] of [['L', 1], ['R', -1]]) {
     const socket = joint(J.torso, s * .27, .34, 0);
-    parts[n] = { socket, human: humanArm(mat, s), breaker: breakerArm(mat, s, .5), swift: swiftArm(mat, s) };
-    for (const k of ['human', 'breaker', 'swift']) socket.add(parts[n][k].arm);
+    parts[n] = { socket };
+    for (const k in ARMS) { parts[n][k] = ARMS[k].build(mat, s); socket.add(parts[n][k].arm); } // every arm in data/arms.js
   }
   const inHand = wrenchMesh(mat); inHand.position.set(0, 0, .03); inHand.rotation.x = .5; parts.R.human.tip.add(inHand);
   const onBack = wrenchMesh(mat); onBack.position.set(-.2, .0, -.27); onBack.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(.62, .78, 0).normalize()); J.torso.add(onBack);
   const B = {
     root, J, mat, parts, spinner: hips, face, open, shut, worn: {},
     wear(side, kind) {
-      for (const k of ['human', 'breaker', 'swift']) parts[side][k].arm.visible = k === kind;
+      for (const k in ARMS) parts[side][k].arm.visible = k === kind;
       B.worn[side] = kind; J['arm' + side] = parts[side][kind].arm; J['fore' + side] = parts[side][kind].fore; J['tip' + side] = parts[side][kind].tip;
-      if (side === 'R') { inHand.visible = kind === 'human'; onBack.visible = kind !== 'human'; }
+      if (side === 'R') { inHand.visible = !!ARMS[kind].holdsTool; onBack.visible = !ARMS[kind].holdsTool; }
     }
   };
   B.wear('L', 'human'); B.wear('R', 'human');

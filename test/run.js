@@ -1,7 +1,7 @@
 const { chromium } = require('playwright-core'); const http = require('http'), fs = require('fs'), path = require('path');
 const S = path.join(__dirname, '../site'), O = path.join(__dirname, 'shots'); fs.mkdirSync(O, { recursive: true });
 module.exports = async (opts, fn) => {
-  const srv = http.createServer((q, r) => { const f = path.join(S, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : 'text/html'); r.end(fs.readFileSync(f)); }).listen(0);
+  const root = opts.site || S; const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : 'text/html'); r.end(fs.readFileSync(f)); }).listen(0);
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: opts.w, height: opts.h }, hasTouch: true, isMobile: true, deviceScaleFactor: opts.dpr || 1 });
   p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log('[' + m.type() + ']', m.text().slice(0, 600)); }); p.on('pageerror', e => console.log('PAGEERROR', e.stack.slice(0, 800)));

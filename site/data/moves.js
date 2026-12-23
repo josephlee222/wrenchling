@@ -1,14 +1,7 @@
-// Wrenchling prototype: how each arm fights. This is the file to edit when tuning the feel.
+// Every attack the boy can make. This is the file to edit when tuning the feel.
 // Poses are written for the RIGHT arm; mirror() flips them for the left.
 // Angles are [pitch, yaw, roll]. An arm at pitch 0 hangs down, -1.57 points forward, -3 points up.
 'use strict';
-const ARMS = {
-  human: { name: 'Human', power: 0, about: 'Costs no power, and helps you heal during a fight.' },
-  swift: { name: 'Swift', power: 1, about: 'Swift: hold the button for a fast run of cuts. Best at cutting arms loose.' },
-  breaker: { name: 'Breaker', power: 2, about: 'Breaker: hold the button to charge, let go to slam. Slow, but hits everything near you.' }
-};
-const POWER = 3; // what the human torso can supply
-
 const mirrorKey = k => k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k;
 const mirror = pose => {
   if (!pose) return null; const o = {};
@@ -37,8 +30,15 @@ const MOVES = {
   breaker: [both({ d: .62, hit: .09, go: .46, dmg: 24, reach: 1.9, lunge: 1.6, stop: .1, shake: .36, poise: 34, gain: 15, word: 'ドン', slam: true, keys: [[.09, { torso: [.75, .5, 0], armR: [-.75, .25, 0], foreR: [0], hipY: -.14, legL: [-.8], shinL: [.8], legR: [.6], shinR: [.3] }], [.38, { torso: [.75, .5, 0], armR: [-.65, .25, 0], foreR: [0], hipY: -.14, legL: [-.8], shinL: [.8], legR: [.6], shinR: [.3] }], [.62, null]] })],
   broken: [both({ d: .5, hit: .16, go: .4, dmg: 2, reach: 1.1, lunge: .4, stop: .02, shake: .02, poise: 1, gain: 1, word: 'スカッ', keys: [[.1, { armR: [-1.0, -.3, 0] }], [.2, { armR: [-.9, .4, 0], torso: [.2, .4, 0] }], [.5, null]] })]
 };
-const CHARGE = { pose: { torso: [-.3, -.75, 0], armR: [-2.75, -.35, -.25], foreR: [-.75], armL: [-1.1, .3, .2], foreL: [-.9], legL: [-.55], shinL: [.5], legR: [.5], shinR: [.5], hipY: -.08 }, min: .24, full: .8 };
-CHARGE.R = CHARGE.pose; CHARGE.L = mirror(CHARGE.pose);
+const CHARGE = { R: { torso: [-.3, -.75, 0], armR: [-2.75, -.35, -.25], foreR: [-.75], armL: [-1.1, .3, .2], foreL: [-.9], legL: [-.55], shinL: [.5], legR: [.5], shinR: [.5], hipY: -.08 } };
+CHARGE.L = mirror(CHARGE.R);
+// how each set of moves looks and sounds
+const STYLE = {
+  fist: { hit: 'punch' }, wrench: { hit: 'clang' }, broken: { hit: 'clang' },
+  swift: { trail: 0x8ffff0, trailSize: 2, star: 'cut', starSize: 1.5, sparks: [0xffffff, 0x8ffff0], word: '#8ffff0', swing: 'cutair', hit: 'cut' },
+  breaker: { trail: 0xffb13d, word: '#ff9a3a', hit: 'boom', miss: 'スカッ' }
+};
+for (const k in STYLE) STYLE[k] = { trail: 0xffffff, trailSize: 1.7, sparks: [0xffc928, 0xff7f1f, 0xffffff], word: '#fff', swing: 'swing', ...STYLE[k] };
 const POSE = {
   pull: { torso: [.35, 0, 0], armL: [-1.5, 0, -.1], armR: [-1.5, 0, .1], foreL: [-.2], foreR: [-.2], legL: [-.7], shinL: [.9], legR: [.5], shinR: [.4], hipY: -.1 },
   yank: { torso: [-.65, .3, 0], armL: [-2.2, 0, .2], armR: [-2.4, 0, -.2], foreL: [-1.1], foreR: [-.9], legL: [-.9], shinL: [.7], legR: [.5], shinR: [.2], hipY: -.06 },

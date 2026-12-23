@@ -9,7 +9,7 @@ const tapEl = async (p, s) => { const b = await p.locator(s).boundingBox(); awai
     const bot = `const r=G.robots.find(r=>r.alive); if(!r||P.hp<=0){release('L');release('R');return;} const d=r.dist(); const dx=r.x-P.p.x,dz=r.z-P.p.z;
       if(r.st==='windup'&&r.t>.72*r.fast&&d<5&&P.dodgeCd<=0){release('R');const c=Math.cos(G.cam.yaw),s=Math.sin(G.cam.yaw);const wx=dz/d,wz=-dx/d;input.x=wx*c-wz*s;input.y=wx*s+wz*c;dodge();return;}
       if(d>3){const c=Math.cos(G.cam.yaw),s=Math.sin(G.cam.yaw);const wx=dx/d,wz=dz/d;input.x=wx*c-wz*s;input.y=wx*s+wz*c;}else{input.x=input.y=0;} if(d<3.6&&!P.held.R)press('R');`;
-    let i = 0, shotSwing = 0; for (; i < 60; i++) { await go(.5, bot); const s = await p.evaluate(() => ({ st: G.robots[0].st, loose: G.robots[0].loose.armR > 0 || G.robots[0].loose.armL > 0, act: P.act?.kind, atk: G.robots[0].atk, mode: G.mode })); if (s.st === 'windup' && !shotSwing) { shotSwing = 1; await shot('f-windup'); } if (s.loose) break; if (s.mode !== 'fight') break; }
+    let i = 0, shotSwing = 0; for (; i < 60; i++) { await go(.5, bot); const s = await p.evaluate(() => ({ st: G.robots[0].st, loose: G.robots[0].limbs.some(n => G.robots[0].isLoose(n)), act: P.act?.kind, atk: G.robots[0].atk, mode: G.mode })); if (s.st === 'windup' && !shotSwing) { shotSwing = 1; await shot('f-windup'); } if (s.loose) break; if (s.mode !== 'fight') break; }
     await log('loose at ' + i * .5); await shot('f-loose');
     for (let k = 0; k < 20; k++) { if (await p.isVisible('#tear')) break; await go(.2, bot); }
     await p.evaluate(() => { release('R'); input.x = input.y = 0; }); await tapEl(p,'#tear'); await go(.6); await shot('f-pull'); await go(.42); await shot('f-snap'); await go(.5); await shot('f-arm'); await log('torn');

@@ -1,0 +1,127 @@
+// The robot engine. It runs any robot described in data/robots.js and knows nothing about a particular one.
+'use strict';
+const flip = (v, o) => v && [v[0], (v[1] || 0) * o, (v[2] || 0) * o];
+const other = s => s === 'L' ? 'R' : 'L';
+class Robot {
+  constructor(type, i) {
+    this.type = type; this.d = ROBOTS[type]; this.m = this.d.build(i); this.root = this.m.root; this.J = this.m.J; this.limbs = Object.keys(this.d.limbs); this.rest = [];
+    this.root.traverse(o => { if (o.isGroup && o !== this.root) this.rest.push({ o, parent: o.parent, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }); });
+    const mat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide });
+    this.tele = {}; // the red warning on the ground, one per attack
+    for (const [n, a] of Object.entries(this.d.attacks)) {
+      const g = a.shape === 'circle' ? new THREE.CircleGeometry(1, 40) : a.shape === 'fan' ? new THREE.CircleGeometry(1, 30, -Math.PI / 2 - a.angle + .05, a.angle * 2 - .1) : new THREE.PlaneGeometry(a.width, 1).translate(0, -.5, 0);
+      const o = new THREE.Group(), base = new THREE.Mesh(g, mat(0xe5323b)), fill = new THREE.Mesh(g, mat(0xff3b1f)); base.rotation.x = fill.rotation.x = -Math.PI / 2; fill.position.y = .01; o.add(base, fill); o.visible = false; scene.add(o); this.tele[n] = { o, fill };
+    }
+  }
+  reset(round, x, z, wait) {
+    for (const r of this.rest) { r.parent.add(r.o); r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); r.o.visible = true; }
+    const n = round - 1, g = this.d.grow; this.max = {}; for (const k in this.d.hp) this.max[k] = Math.round(this.d.hp[k] * (1 + n * g.hp)); this.hp = { ...this.max };
+    this.loose = {}; this.gone = {}; this.flash = {}; for (const k in this.hp) this.flash[k] = 0; this.fast = Math.max(g.fastest, 1 - n * g.haste); this.pw = 1 + n * g.power;
+    this.x = x; this.z = z; this.y = 13; this.vy = 0; this.yaw = Math.atan2(P.p.x - x, P.p.z - z); this.st = 'drop'; this.t = 0; this.wait = wait; this.cool = .8; this.poise = 0; this.walk = 0; this.alive = true; this.kx = this.kz = 0; this.atk = null; this.a = null; this.hitP = null;
+    this.root.visible = true; scene.add(this.root); this.hide(); this.place();
+  }
+  hide() { for (const k in this.tele) this.tele[k].o.visible = false; }
+  place() { this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.yaw; }
+  set(st) { this.st = st; this.t = 0; }
+  dist() { return Math.hypot(P.p.x - this.x, P.p.z - this.z); }
+  part(n, out) { return this.J[n === 'body' ? this.d.core : this.d.limbs[n].tip].getWorldPosition(out); }
+  isLoose(n) { return this.loose[n] > 0 && !this.gone[n]; }
+  choose() { // pick an attack that suits the distance, then the limb to use
+    const have = this.limbs.filter(n => !this.gone[n]), dist = this.dist(), ok = Object.entries(this.d.attacks).filter(([, a]) => a.when.some(w => (w.limbs === undefined || w.limbs === have.length > 0) && dist >= (w.min || 0) && dist < (w.max || 99)));
+    if (!ok.length) return; let roll = ok.length > 1 ? Math.random() * ok.reduce((n, [, a]) => n + a.weight, 0) : 0; const [name, a] = ok.find(([, a]) => (roll -= a.weight) < 0) || ok[ok.length - 1];
+    this.atk = name; this.a = a; const sides = ['L', 'R'].filter(s => have.some(n => (this.d.limbs[n].side > 0) === (s === 'L'))); this.side = sides.length ? sides[Math.floor(Math.random() * sides.length)] : 'L';
+    this.set('windup'); Snd.play('warn'); word('！', this.J.head, '#ffc928', 1.4);
+  }
+  pose(name) { // a pose from the data, turned round if the right side is attacking
+    let p = this.a.poses[name]; if (!p) return {}; if (Array.isArray(p)) p = p.find(([until]) => this.t < until)[1];
+    const o = this.side === 'L' ? 1 : -1, S = this.side, out = {};
+    for (const k in p) if (k === 'arm') out['arm' + S] = flip(p[k], o); else if (k === 'fore') out['fore' + S] = flip(p[k], o); else if (k === 'other') out['arm' + other(S)] = flip(p[k], o); else out[k] = k === 'body' ? flip(p[k], o) : p[k];
+    return out;
+  }
+  aim(u, near) { // place and fill the warning on the ground; it stops following you at 62%
+    const a = this.a, te = this.tele[this.atk], fxn = Math.sin(this.yaw), fzn = Math.cos(this.yaw), o = te.o;
+    if (a.shape === 'circle') {
+      if (a.aim === 'self') this.hitP = { x: this.x, z: this.z }; else if (u <= .62 || !this.hitP) { const r = clamp(near, a.aim[0], a.aim[1]); this.hitP = { x: this.x + fxn * r, z: this.z + fzn * r }; }
+      o.position.set(this.hitP.x, .05, this.hitP.z); o.scale.setScalar(a.radius);
+    } else { o.position.set(this.x, .05, this.z); o.rotation.y = this.yaw + (a.shape === 'line' ? Math.PI : 0); if (a.shape === 'line') o.scale.set(1, 1, a.length); else o.scale.setScalar(a.radius); }
+    o.visible = true; if (a.shape === 'line') te.fill.scale.set(1, u, 1); else te.fill.scale.setScalar(u);
+  }
+  strike(near, want) {
+    const a = this.a; fx.kick(.32); Snd.play('boom');
+    if (a.shape === 'fan') { if (near < a.reach && Math.abs(turn(this.yaw, want)) < a.angle) hurt(a.dmg * this.pw, this, a.push); Snd.play('swing'); fx.slash(t1.set(this.x, 1.3, this.z), this.yaw, 0, 0xffffff, 4, .2); word(a.word, this.J.core, '#fff', 1.2); }
+    else { const d = Math.hypot(P.p.x - this.hitP.x, P.p.z - this.hitP.z); fx.puff(t1.set(this.hitP.x, 0, this.hitP.z), 12, a.radius * .5, 4); fx.ring(t1, a.radius * 1.25, 0xfff0d0); word(a.word, this.J.core, '#ff7f1f', 1.4); if (d < a.radius + .25) hurt(a.dmg * this.pw, this, a.push); }
+    this.end(a.rest);
+  }
+  update(dt) {
+    this.t += dt; const J = this.J, D = this.d, T = this.t;
+    for (const k in this.flash) { this.flash[k] = Math.max(0, this.flash[k] - dt); const m = this.m.mats[k], lit = this.flash[k] > 0; m.emissive.setHex(lit ? 0xffffff : this.isLoose(k) && Math.sin(G.time * 22) > .2 ? 0x8a5a00 : 0); m.emissiveIntensity = lit ? .55 : 1; }
+    if (!this.alive) { if (T > 2.6) this.root.visible = false; return; }
+    const near = this.dist(), want = Math.atan2(P.p.x - this.x, P.p.z - this.z), fighting = G.mode === 'fight' && P.hp > 0; let pz = {}, k = 9, speed = 0;
+    this.poise = Math.max(0, this.poise - dt * 14); this.cool -= dt;
+    this.kx = damp(this.kx, 0, 6, dt); this.kz = damp(this.kz, 0, 6, dt); this.x += this.kx * dt; this.z += this.kz * dt;
+    if (this.st === 'drop') {
+      if (T > this.wait) { this.vy -= 34 * dt; this.y += this.vy * dt; }
+      if (this.y <= 0) { this.y = 0; this.set('idle'); this.cool = 1; fx.puff(t1.set(this.x, 0, this.z), 14, 1.4, 5); fx.kick(.5); Snd.play('boom'); word('ドーン', this.J.core, '#ff7f1f', 1.5); }
+      pz = { ...D.poses.drop }; k = 20;
+    } else if (this.st === 'idle') {
+      this.yaw += turn(this.yaw, want) * Math.min(1, dt * D.turn);
+      if (near > D.stop && fighting) speed = D.speed + G.round * D.grow.speed;
+      if (this.cool <= 0 && fighting && P.act?.kind !== 'tear' && !G.robots.some(r => r !== this && r.alive && (r.st === 'windup' || r.st === 'strike')) && (near < D.engage[0] || near > D.engage[1])) this.choose();
+      pz = { ...D.poses.idle };
+    } else if (this.st === 'windup') {
+      const a = this.a, u = Math.min(1, T / (a.windup * this.fast)); if (u <= .62) this.yaw += turn(this.yaw, want) * Math.min(1, dt * 5);
+      this.aim(u, near); pz = this.pose('windup'); if (pz.body) pz.body[2] = Math.sin(G.time * 60) * .03 * u;
+      if (a.smoke && Math.random() < dt * 20) fx.puff(t1.set(this.x - Math.sin(this.yaw), 0, this.z - Math.cos(this.yaw)), 1, .4, 1);
+      if (u >= 1) { this.set('strike'); this.did = false; this.hitP ||= { x: this.x, z: this.z }; }
+    } else if (this.st === 'strike') {
+      const a = this.a; k = 30; pz = this.pose('strike');
+      if (a.shape === 'line') {
+        speed = a.speed * this.pw; if (!this.did && near < a.reach) { this.did = true; hurt(a.dmg * this.pw, this, a.push); }
+        if (Math.random() < dt * 30) fx.puff(t1.set(this.x, 0, this.z), 1, .5, 1);
+        const wall = Math.hypot(this.x, this.z) > 11.9; if (T > a.time || wall) { if (wall) { fx.kick(.4); Snd.play('boom'); word(a.wallWord, this.J.core, '#ff7f1f', 1.3); } this.end(wall ? a.wallRest : a.rest); }
+      } else if (T >= a.at && !this.did) { this.did = true; this.strike(near, want); }
+    } else if (this.st === 'recover') {
+      pz = this.pose('rest'); if (this.a.dizzy) { pz.body = [.3, 0, Math.sin(G.time * 5) * .12]; pz.head = [.2, Math.sin(G.time * 6) * .5, 0]; }
+      if (T / this.restT >= 1) { this.set('idle'); this.cool = (D.rest[0] + Math.random() * D.rest[1]) * this.fast; }
+    } else if (this.st === 'stagger') { pz = { ...D.poses.stagger }; if (T > D.stagger) { this.set('idle'); this.cool = .5; } }
+    else if (this.st === 'held') { pz.body = [-.1, 0, Math.sin(G.time * 45) * .05]; k = 20; }
+    if (speed) { // walking, or running when it charges
+      this.x += Math.sin(this.yaw) * speed * dt; this.z += Math.cos(this.yaw) * speed * dt; const a = this.walk; this.walk += dt * (speed > 5 ? 17 : 6.2); const s = Math.sin(this.walk), c = Math.cos(this.walk);
+      pz.legL = [s * .6]; pz.legR = [-s * .6]; pz.shinL = [Math.max(0, c) * .6]; pz.shinR = [Math.max(0, -c) * .6]; pz.hipY = Math.abs(s) * .1 - .05; pz.body ||= [.08, 0, s * .05];
+      if (speed < 5 && Math.floor(a / Math.PI) !== Math.floor(this.walk / Math.PI)) { fx.puff(t1.set(this.x, 0, this.z), 3, .7, 1.2); if (near < 7) fx.kick(.04); }
+    }
+    const out = Math.hypot(this.x, this.z); if (out > 12) { this.x *= 12 / out; this.z *= 12 / out; }
+    for (const r of G.robots) if (r !== this && r.alive) { const dx = this.x - r.x, dz = this.z - r.z, d = Math.hypot(dx, dz) || 1, m = (D.spacing + r.d.spacing) / 2; if (d < m) { this.x += dx / d * (m - d) * .5; this.z += dz / d * (m - d) * .5; } }
+    for (const n of D.joints) {
+      const g = pz[n] || (n === 'body' ? [Math.sin(G.time * 2) * .02] : [0]), j = J[n], q = this.gone[n] ? 0 : k, jit = this.loose[n] ? Math.sin(G.time * 40) * .07 : 0;
+      j.rotation.x = damp(j.rotation.x, g[0], q, dt); j.rotation.y = damp(j.rotation.y, g[1] || 0, q, dt); j.rotation.z = damp(j.rotation.z, (g[2] || 0) + jit, q, dt);
+    }
+    J.hips.position.y = damp(J.hips.position.y, D.stand + (pz.hipY || 0), k * 1.3, dt);
+    this.m.eye.material.color.setHex(this.st === 'windup' || this.st === 'strike' ? 0xff2a1f : this.st === 'recover' || this.st === 'stagger' ? 0x9fb8c8 : 0xffe08a);
+    for (const n of this.limbs) if (this.isLoose(n) && Math.random() < dt * 14) { this.J[D.limbs[n].root].getWorldPosition(t1); fx.sparks(t1, 2, [0xffc928, 0xffffff], 2.4); }
+    this.place();
+  }
+  end(rest) { this.hide(); this.hitP = null; this.restT = rest; this.set('recover'); }
+  cancel() { this.hide(); this.hitP = null; }
+  hit(part, dmg, o) { // o.arm: which of your arms landed it
+    if (!this.alive) return; if (this.gone[part]) part = 'body'; const bonus = ARMS[o.arm].bonus || {};
+    this.poise += o.poise; this.flash[part] = .07;
+    if (part === 'body') { this.hp.body -= dmg * (bonus.body || 1); if (this.hp.body <= 0) return this.die(); }
+    else {
+      const L = this.d.limbs[part]; dmg *= (bonus.limb || 1) * (this.st === 'recover' && this.a.stuck && (L.side > 0) === (this.side === 'L') ? this.a.stuck : 1);
+      if (this.loose[part]) { this.loose[part] -= dmg; if (this.loose[part] <= 0) this.smash(part); }
+      else if ((this.hp[part] -= dmg) <= 0) { this.hp[part] = 0; this.loose[part] = this.d.looseHp; Snd.play('loose'); word('ガタガタ', this.J[L.tip], '#ffc928', 1.1); fx.sparks(this.part(part, t1), 16, [0xffc928, 0xffffff], 5); if (G.tgt?.r === this && G.tgt.part === part) G.tgt.part = 'body'; tell('loose', `The ${L.label.toLowerCase()} is loose. Get close and press Tear!`, 6); }
+    }
+    if (this.poise > this.d.poise && this.st !== 'held') { this.poise = 0; this.cancel(); this.set('stagger'); word('グラッ', this.J.head, '#fff', 1.1); }
+  }
+  smash(part) { // hit a loose limb too hard and all you get is scrap
+    const L = this.d.limbs[part]; this.gone[part] = true; this.loose[part] = 0; this.part(part, t1); this.J[L.root].visible = false; fx.sparks(t1, 26, [0xff7f1f, 0x3c4152, 0xffc928], 7); fx.scrap(t1, this.d.smashedScrap); fx.star(t1, 'heavy', 3); Snd.play('boom'); word('グシャッ', this.J.core, '#fff', 1.4); G.smashed = true; say(`Smashed! That ${L.label.toLowerCase()} is only scrap now.`, 3);
+  }
+  detach(part) { this.gone[part] = true; this.loose[part] = 0; const a = this.J[this.d.limbs[part].root]; scene.attach(a); G.fly.push({ o: a, t: 0, from: a.position.clone(), s: a.scale.x }); }
+  die() {
+    this.alive = false; this.cancel(); this.set('dead'); this.part('body', t1); fx.star(t1, 'heavy', 6.5); fx.puff(t1, 18, 1, 6); fx.ring(t1, 5.5, 0xffe0a0, .5); fx.sparks(t1, 40, [0xff7f1f, 0xffc928, 0xffffff], 9); fx.scrap(t1, this.d.scrap); fx.kick(.8); Snd.play('boom'); Snd.play('snap'); pulse('lines'); pulse('flash'); word('ドカーン', this.J.core, '#ff7f1f', 1.8);
+    for (const n of this.d.debris) { const j = this.J[n]; if (this.gone[n]) continue; scene.attach(j); G.fly.push({ o: j, t: 0, v: new V3((Math.random() - .5) * 9, 4 + Math.random() * 6, (Math.random() - .5) * 9), w: new V3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3), s: j.scale.x }); }
+    G.slowT = .55; G.slow = .22; if (G.tgt?.r === this) G.tgt = null;
+    if (!G.robots.some(r => r.alive)) { G.mode = 'won'; G.endT = 0; }
+  }
+}
