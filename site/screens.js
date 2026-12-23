@@ -37,7 +37,8 @@ function drawBench() {
   $('points').innerHTML = `<p class="pro">${sided(PARTS[worn].pro, s)}</p><p class="con">${sided(PARTS[worn].con, s)}</p>`;
   const need = EXTRA.reduce((n, a) => n + (G.owned[a] ? Math.ceil((100 - G.cond[a]) / REPAIR) : 0), 0), f = $('fix'); f.disabled = !need || !G.scrap; $('purse').textContent = G.scrap + ' scrap'; f.innerHTML = !need ? 'All repaired' : G.scrap ? `Repair all<small>${Math.min(need, G.scrap)} scrap</small>` : 'Repair all<small>needs scrap</small>';
   const foes = {}; for (const t of nextFight().robots) foes[t] = (foes[t] || 0) + 1; $('next').innerHTML = `Start fight ${G.round}<small>${ROBOTS[nextFight().robots[0]].giant ? 'Boss: ' : ''}${Object.entries(foes).map(([t, n]) => n > 1 ? `${n} ${ROBOTS[t].plural}` : ROBOTS[t].name).join(', ').replace(/, ([^,]*)$/, ' and $1')}</small>`;
-  const many = Object.keys(S.list).length > 4; $('cards').style.setProperty('--w', many ? 'min(20.5%, 90px)' : '76px'); const c = $('o' + s + (G.fresh.find(k => k in S.list) || worn)); $('cards').scrollLeft = c.offsetLeft - ($('cards').clientWidth - c.offsetWidth) / 2; // more than four: swipe sideways
+  const e = $('cards'), c = $('o' + s + (G.fresh.find(k => k in S.list) || worn)); // when they don't all fit you can swipe sideways
+  if (G.listed !== s) e.scrollLeft = c.offsetLeft - (e.clientWidth - c.offsetWidth) / 2; else { const w = $('o' + s + worn); e.scrollLeft = clamp(e.scrollLeft, w.offsetLeft + w.offsetWidth + 14 - e.clientWidth, w.offsetLeft - 14); } G.listed = s; // a new list opens on the part that matters, and after a tap it only moves if it has to
   measureStage();
 }
 function pickSlot(s) { if (G.slot === s) return; G.slot = s; Snd.play('tap'); drawBench(); }

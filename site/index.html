@@ -87,6 +87,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 
 /* workbench, pause and knocked-out panels */
 .panel{position:absolute;background:var(--paper);border:4px solid var(--ink);overflow:auto;touch-action:pan-y}
+.panel button{touch-action:pan-x pan-y}/* a swipe that starts on a button must still scroll */
 #bench{position:absolute;inset:0;pointer-events:none}
 #bench button,#sheet{pointer-events:auto}
 #wires{position:absolute;inset:0;width:100%;height:100%}
@@ -111,7 +112,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #sheet h3{margin:0;font:400 21px/1.1 var(--show)}
 #power{display:flex;align-items:center;gap:1px;font-size:15px}
 .bolt{display:inline-block;color:var(--ink)}.bolt svg{width:21px;fill:#fff;stroke-width:2}.bolt.on svg{fill:var(--yellow)}
-#cards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(var(--w,76px),1fr);gap:7px;scrollbar-width:none;margin:0 -14px;padding:11px 14px 4px;overflow-x:auto;touch-action:pan-x}
+#cards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(70px,1fr);gap:7px;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -14px;padding:11px 14px 4px;overflow-x:auto;touch-action:pan-x}
 .card{position:relative;border:3px solid var(--ink);border-radius:14px;background:#fff;padding:7px 4px;min-height:127px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;line-height:1.1;text-align:center;box-shadow:0 3px 0 var(--ink)}
 .card>svg{width:31px;height:31px;flex:none}
 .card .cost{font-size:13px;min-height:18px;display:flex;align-items:center}.card .bolt svg{width:18px}

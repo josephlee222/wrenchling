@@ -68,7 +68,8 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - Magnet arm (2 power, human-sized): pulls light robots to you and pulls you to heavy ones, then two heavy punches. Tears loose limbs from 7.5 metres instead of 3.9.
 - After the boss, fights repeat from number 4 and keep getting tougher. `REPEAT_FROM` in `data/fights.js`.
 - Pause has "Skip to the boss" for testing. A save already past fight 8 meets the Foreman first.
-- The workbench now has five arms, so the cards swipe sideways.
+- The workbench now has five arms. They all fit on phones about 400 pixels wide or more. On narrower ones the cards swipe sideways.
+- Fixed after a phone test: the cards would not swipe, because buttons blocked touch scrolling. `test/swipe.js` now checks this with real touches.
 - A scripted player that steps out of most red ground wins in 33 to 62 seconds, depending on the arm.
 - Loader, Courier and Welder fights are unchanged: identical over 224 checkpoints.
 
@@ -103,7 +104,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
 
 ## Decisions
 
