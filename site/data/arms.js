@@ -6,12 +6,12 @@ const ARMS = {
     name: 'Human', power: 0, starter: true, heals: 2.2,            // heals: health per second when out of trouble
     build: humanArm, holdsTool: true,                              // carries the wrench in the right hand
     moves: { L: 'fist', R: 'wrench' }, icon: { L: 'fist', R: 'wrench' }, label: { L: 'Human', R: 'Wrench' }, color: '#fff7e6', pick: '#ffd9b3',
-    about: { L: 'Costs no power, and helps you heal during a fight.', R: 'Human, with your wrench. Three swings, the last one is heavy.' },
+    pro: { L: 'Free, and heals you a little during fights.', R: 'Free, heals you a little, and every third swing is heavy.' }, con: { L: 'Light punches.', R: 'Slower than Swift, lighter than Breaker.' },
     finisher: { L: [[0, 2.2], [1, 2.2]], R: [[0, 1.7], [2, 2]] }   // [step in moves.js, damage multiplier]
   },
   swift: {
     name: 'Swift', power: 1, build: swiftArm, moves: 'swift', icon: 'swift', color: '#7fe6da', snap: 'cut',
-    about: 'Swift: hold the button for a fast run of cuts. Best at cutting arms loose.',
+    pro: 'Hold for a run of fast cuts. Best at cutting limbs loose.', con: 'Each cut is weak against the body.',
     bonus: { limb: 1.5 }, wear: .6, spare: 15,                     // wear: condition lost per point of damage taken
     finisher: [[0, 1.3], [1, 1.3], [2, 1.3], [3, 1.3], [4, 1.3], [5, 1.3]],
     idle: { arm: [-.1, .1, .3], fore: [-.7] }, run: { arm: [.9, 0, .35], fore: [-.2] },
@@ -19,7 +19,7 @@ const ARMS = {
   },
   breaker: {
     name: 'Breaker', power: 2, build: breakerWorn, moves: 'breaker', icon: 'breaker', color: '#ff7f1f',
-    about: 'Breaker: hold the button to charge, let go to slam. Slow, but hits everything near you.',
+    pro: 'Hold to charge, let go to slam everything near you.', con: 'Slow, and takes 2 power.',
     bonus: { body: 1.25 }, wear: .6, spare: 15,
     charge: { min: .24, full: .8, max: 2.4, power: 1.7, walk: 1.9 }, // seconds to start, to fill, to give up; extra damage at full
     finisher: [[0, 3.4]], last: true,                              // last: this arm ends the finisher

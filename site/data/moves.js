@@ -49,3 +49,7 @@ const POSE = {
   show: { torso: [0, .1, 0], head: [0, -.05, 0], armL: [-.35, .1, .4], armR: [-.35, -.1, -.4], foreL: [-.5], foreR: [-.5], legL: [-.05, 0, .1], legR: [.05, 0, -.1] },
   hero: { torso: [0, -.25, 0], head: [-.05, .25, 0], armL: [-.15, 0, .3], foreL: [-1.1], armR: [-2.55, -.25, -.35], foreR: [-.9], legL: [-.15, 0, .16], shinL: [.1], legR: [.15, 0, -.16], shinR: [.1] }
 };
+// on the workbench, showing off the part you are choosing
+POSE.showR = { ...POSE.show, head: [.12, -.5, 0], armR: [-.85, -.2, -.4], foreR: [-1.0] };
+POSE.showL = mirror(POSE.showR);
+POSE.showLegs = { ...POSE.show, head: [.3, 0, 0], legL: [-.75, 0, .1], shinL: [.45], armL: [-.2, 0, .5], armR: [-.2, 0, -.5] };

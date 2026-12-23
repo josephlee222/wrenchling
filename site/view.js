@@ -15,7 +15,8 @@ const camP = new V3(), camL = new V3(), BENCH = new V3(8.4, 0, -8.2);
 function updateCamera(dt, cut) {
   const wide = W > H; let k = 7, off = 0, fov = wide ? 46 : 58; const c = G.cam;
   if (G.mode === 'title') { const s = Math.sin(G.time * .35) * .25; if (wide) { t1.set(1.35 + s, 1.0, 8.6); t2.set(-1.0, 1.75, 0); } else { t1.set(1.0 + s, 1.1, 9.4); t2.set(-.1, 1.75, 0); } fov = wide ? 40 : 52; }
-  else if (G.mode === 'bench') { const s = Math.sin(G.time * .5) * .16; t1.set(BENCH.x - 1.6 + s, 1.3, BENCH.z + (wide ? 3.7 : 5.8)); t2.set(BENCH.x, .9, BENCH.z); fov = wide ? 42 : 46; k = 5; }
+  else if (G.mode === 'bench') { // stand him in the free space beside or above the cards
+    fov = 40; const q = G.stage, d = H * 2.05 / (2 * Math.tan(fov * Math.PI / 360) * q.h), a = -.28 + Math.sin(G.time * .5) * .03; t1.set(BENCH.x + Math.sin(a) * d, 1.15, BENCH.z + Math.cos(a) * d); t2.set(BENCH.x, .92, BENCH.z); k = 5; }
   else {
     const tg = P.act?.kind === 'tear' ? { r: P.act.r } : G.tgt, r = tg?.r; let want = c.yaw, dist = wide ? 6.2 : 7.6, h = wide ? 2.7 : 3.6, mid = .42;
     if (r) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz); if (d > 1) want = Math.atan2(dx, dz) - .3; dist += clamp((d - 3) * .32, 0, 3); if (P.act?.kind === 'tear') { dist = wide ? 4.6 : 5.8; h = 1.9; want += .5; k = 9; } }
@@ -27,7 +28,14 @@ function updateCamera(dt, cut) {
   if (cut) { camP.copy(t1); camL.copy(t2); } else { camP.lerp(t1, 1 - Math.exp(-k * dt)); camL.lerp(t2, 1 - Math.exp(-(k + 2) * dt)); }
   camera.position.copy(camP); camera.lookAt(camL); if (Math.abs(camera.fov - fov) > .1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (fx.shake > .003) { const s = fx.shake; camera.position.x += (Math.random() - .5) * s * .7; camera.position.y += (Math.random() - .5) * s * .7; camera.rotation.z += (Math.random() - .5) * s * .06; fx.shake *= Math.exp(-9 * dt); }
-  const b = G.mode === 'bench', key = b + '|' + W + '|' + H; if (G.view !== key) { G.view = key; if (b) camera.setViewOffset(W, H, wide ? W * .25 : 0, wide ? 0 : H * .3, W, H); else camera.clearViewOffset(); }
+  const b = G.mode === 'bench', q = G.stage, key = b ? [W, H, q.x, q.y, q.w, q.h].join() : 'full' + W + H; if (G.view !== key) { G.view = key; if (b) camera.setViewOffset(W, H, W / 2 - q.x - q.w / 2, H / 2 - q.y - q.h / 2, W, H); else camera.clearViewOffset(); }
+}
+function measureStage() { // the part of the screen the cards leave free
+  const s = $('sheet'), l = $('loot'); $('bench').style.setProperty('--sheet', s.offsetHeight + 'px'); const top = l.offsetTop + l.offsetHeight + 4, wide = W > H; G.stage = wide ? { x: 0, y: top, w: s.offsetLeft, h: H - top - 10 } : { x: 0, y: top, w: W, h: Math.max(120, s.offsetTop - top - 8) };
+}
+function updateWires() { // lines from each tag to his body
+  for (const s in SLOTS) { const e = $('slot' + s), g = $('wire' + s); if (!e || !g) continue; const left = SLOTS[s].side === 'left', p = e.offsetParent, x = p.offsetLeft + e.offsetLeft + (left ? e.offsetWidth : 0), y = p.offsetTop + e.offsetTop + e.offsetHeight / 2; boy.J[SLOTS[s].at].getWorldPosition(t1); project(t1, t2);
+    const d = `M${x} ${y.toFixed(1)}H${(x + (left ? 9 : -9))}L${t2.x.toFixed(1)} ${t2.y.toFixed(1)}`; for (const q of g.children) if (q.tagName === 'path') q.setAttribute('d', d); else { q.setAttribute('cx', t2.x.toFixed(1)); q.setAttribute('cy', t2.y.toFixed(1)); } }
 }
 const project = (v, out) => { out.copy(v).project(camera); out.x = (out.x * .5 + .5) * W; out.y = (-out.y * .5 + .5) * H; return out; };
 const wp = new V3(); const wordAt = (text, v, color, size) => { project(v, wp); if (wp.z < 1) fx.word(text, wp.x, wp.y, color, size); };

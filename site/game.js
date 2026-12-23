@@ -1,7 +1,7 @@
 // Start-up and the main loop.
 'use strict';
 // ---------- loop ----------
-function resize() { const e = $('game'); W = e.clientWidth || 1; H = e.clientHeight || 1; R3.setPixelRatio(G.pr); R3.setSize(W, H, false); camera.aspect = W / H; G.view = null; camera.updateProjectionMatrix(); if (G.mode === 'title' || G.mode === 'bench') updateCamera(0, true); }
+function resize() { const e = $('game'); W = e.clientWidth || 1; H = e.clientHeight || 1; R3.setPixelRatio(G.pr); R3.setSize(W, H, false); camera.aspect = W / H; G.view = null; camera.updateProjectionMatrix(); if (G.mode === 'bench') measureStage(); if (G.mode === 'title' || G.mode === 'bench') updateCamera(0, true); }
 const neck = out => { boy.J.head.getWorldPosition(out); out.x -= Math.sin(P.yaw) * .17; out.z -= Math.cos(P.yaw) * .17; out.y -= .02; return out; };
 function step(real) {
   let dt = Math.min(real, .05); if (G.mode === 'pause') return;
@@ -9,14 +9,14 @@ function step(real) {
   G.time += dt;
   if (dt > 0) {
     if (G.mode === 'title') { applyPose(POSE.hero, 8, dt); boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw; const r = G.robots[0]; if (r) { r.J.body.rotation.x = Math.sin(G.time * 1.5) * .02; r.J.head.rotation.y = Math.sin(G.time * .6) * .25; } }
-    else if (G.mode === 'bench') { boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw + Math.sin(G.time * .6) * .12; boy.spinner.rotation.set(0, 0, 0); applyPose(POSE.show, 8, dt); }
+    else if (G.mode === 'bench') { boy.root.position.copy(P.p); const S = SLOTS[G.slot]; G.turn = damp(G.turn, S.turn, 6, dt); boy.root.rotation.y = P.yaw + G.turn + Math.sin(G.time * .6) * .06; boy.spinner.rotation.set(0, 0, 0); applyPose(POSE[S.look], 8, dt); }
     else { for (const r of G.robots) r.update(dt); updateBoy(dt); updateFly(dt); }
     world.sea.offset.y += dt * .012; fx.update(dt, t1.set(P.p.x, .9, P.p.z), () => { G.scrap++; Snd.play('pick'); });
     boy.root.updateMatrixWorld(true); neck(t1); t2.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); if (G.mode === 'title' || G.mode === 'bench') t2.set(.75, 0, -.3); scarves.forEach(s => s.update(dt, t1, t2));
   }
   if (G.mode === 'won') { G.endT += real; if (G.endT > .5 && !G.cheer) { G.cheer = true; banner(new Set(G.robots.map(r => r.type)).size > 1 ? 'Robots down' : G.robots.length > 1 ? G.robots[0].d.plural + ' down' : G.robots[0].d.name + ' down'); } if (G.endT > 2.7) { G.cheer = false; win(); } }
   if (G.mode === 'ko') { G.endT += real; if (G.endT > 1.5) { G.mode = 'down'; $('tip').textContent = TIPS[(G.tipN = (G.tipN || 0) + 1) % TIPS.length]; only('down'); } }
-  updateCamera(Math.min(real, .05)); if (!$('hud').hidden) updateHud(Math.min(real, .05)); Snd.music(G.mode === 'fight');
+  updateCamera(Math.min(real, .05)); if (G.mode === 'bench') updateWires(); if (!$('hud').hidden) updateHud(Math.min(real, .05)); Snd.music(G.mode === 'fight');
 }
 let last = 0, slowN = 0, frames = 0;
 function loop(now) {

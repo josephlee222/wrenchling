@@ -12,6 +12,8 @@ const ICON = {
   boot: '<path d="M8 3h7v10l5 3.500V20H6v-4l2-3zM6 17.500h14M8 7h7"/>',
   runner: '<path d="M9 3l5 2-1 6M13 11c-5 2-6 5-3 7.500 2 1.500 5 1.500 9 1.500M8.500 8l5 1.500"/>',
   stomper: '<path d="M7 3h9v8H7zM7 6h9M7 8.500h9M9.500 11v3M13.500 11v3M4.500 14H17l3 3v4H4.500z"/>',
+  bolt: '<path d="M13 2 5 14h6l-1 8 9-12h-6.500z"/>',
+  lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
   dodge: '<path d="M3 7h7M2 12h9M3 17h7M13.500 5.500 20 12l-6.500 6.500"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24">${ICON[n]}</svg>`;
@@ -19,7 +21,7 @@ const touch = matchMedia('(pointer:coarse)').matches;
 
 // what a new game starts with
 const freshArms = () => ({ arms: { L: 'human', R: 'human' }, legs: 'humanLegs', owned: Object.fromEntries(EXTRA.map(k => [k, false])), cond: Object.fromEntries(EXTRA.map(k => [k, 100])) });
-const G = { mode: 'title', auto: true, round: 1, scrap: 0, best: 0, ...freshArms(),
+const G = { slot: 'R', fresh: [], turn: 0, mode: 'title', auto: true, round: 1, scrap: 0, best: 0, ...freshArms(),
   robots: [], pool: [], tgt: null, time: 0, stop: 0, slow: 1, slowT: 0, cam: { yaw: 0, d: 7, h: 3 }, fly: [], hints: {}, endT: 0, got: [], smashed: false };
 const P = { p: new V3(0, 0, 5), v: new V3(), yaw: Math.PI, hp: 100, combo: 0, act: null, buf: null, bufT: 0, held: { L: false, R: false }, pressT: { L: -9, R: -9 }, chain: { L: null, R: null }, inv: 0, dodgeCd: 0, extra: 0, calm: 0, queue: [], run: 0, step: 0, pose: {}, spin: 0, roll: 0, blink: 2, fit: { L: 0, R: 0, legs: 0 }, flash: 0, perfect: false };
 let R3, scene, camera, sun, fx, boy, scarves, world, W = 1, H = 1;

@@ -10,26 +10,49 @@ function startFight() {
   G.robots.forEach((r, i) => r.reset(G.round, (i - (n - 1) / 2) * 5, -2.5 - (i % 2) * 2, .35 + i * .5)); G.tgt = { r: G.robots[0], part: 'body' };
   wearAll(); banner('Fight ' + G.round); boy.root.position.copy(P.p); boy.root.updateMatrixWorld(true); neck(t1); scarves.forEach(s => s.reset(t1)); updateCamera(0, true); updateHud(0);
 }
+// ---------- the workbench ----------
 function openBench(loot) {
   only('bench'); $('hud').hidden = true; G.mode = 'bench'; for (const r of G.pool) { r.root.visible = false; r.hide(); } G.robots = []; G.tgt = null; G.fly.forEach(f => f.o.visible = false); G.fly = []; $('hint').textContent = '';
-  Object.assign(P, { act: null, queue: [], hp: 100 }); P.p.copy(BENCH); P.yaw = -.35; wearAll(); $('loot').textContent = loot; $('about').textContent = 'Tap a part to fit it. Your human arms and legs are kept safe on the bench.'; drawBench(); updateCamera(0, true); boy.root.position.copy(P.p); boy.root.updateMatrixWorld(true); neck(t1); scarves.forEach(s => s.reset(t1)); save();
+  G.fresh = [...new Set([...G.fresh, ...G.got])].filter(k => !Object.keys(SLOTS).some(s => wornAt(s) === k)); if (G.got.length) G.slot = Object.keys(SLOTS).find(s => G.got[G.got.length - 1] in SLOTS[s].list); // start with what you just took
+  Object.assign(P, { act: null, queue: [], hp: 100 }); P.p.copy(BENCH); P.yaw = -.35; wearAll(); tellBench(loot, false); drawBench(); updateCamera(0, true); boy.root.position.copy(P.p); boy.root.updateMatrixWorld(true); neck(t1); scarves.forEach(s => s.reset(t1)); save();
 }
+const tellBench = (t, alert = true) => { const e = $('loot'); e.textContent = t; e.classList.toggle('alert', alert); }; // the bubble at the top
+const partTitle = (s, k) => PARTS[k].starter ? sided(PARTS[k].label, s) || PARTS[k].name : PARTS[k].name;
+const bar = k => PARTS[k].starter ? '' : `<u class="${G.cond[k] < 35 ? 'low' : ''}"><i style="width:${Math.ceil(G.cond[k])}%"></i></u>`; // condition
+const bolts = (n, on = n) => Array.from({ length: n }, (_, i) => `<span class="bolt${i < on ? ' on' : ''}">${icon('bolt')}</span>`).join('');
+const droppers = k => Object.values(ROBOTS).filter(r => Object.values(r.limbs).some(l => l.drop === k)).map(r => r.name); // robots that carry this part
 function drawBench() {
-  $('slots').innerHTML = Object.entries(SLOTS).map(([s, S]) => `<div class="slot"><h3>${S.name}</h3><div class="opts">${Object.entries(S.list).map(([k, A]) => { const own = A.starter || G.owned[k]; return `<button id="o${s}${k}" style="--arm:${A.pick || A.color}" data-s="${s}" data-k="${k}" aria-pressed="${wornAt(s) === k}" ${own ? '' : 'disabled'}>${icon(sided(A.icon, s))}<span>${A.starter ? sided(A.label, s) || A.name : A.name}${own && !A.starter ? '<br>' + Math.ceil(G.cond[k]) + '%' : ''}${own ? '' : '<br>Not yet'}</span></button>`; }).join('')}</div></div>`).join('');
-  const used = powerUsed(); $('power').innerHTML = 'Power ' + Array.from({ length: POWER }, (_, i) => `<b class="${i < used ? 'on' : ''}"></b>`).join('') + ` ${used} of ${POWER} used`;
-  const need = EXTRA.reduce((n, a) => n + (G.owned[a] ? Math.ceil((100 - G.cond[a]) / REPAIR) : 0), 0), f = $('fix'); f.disabled = !need || !G.scrap; $('purse').textContent = G.scrap + ' scrap'; f.textContent = !need ? 'All repaired' : G.scrap ? `Repair, ${Math.min(need, G.scrap)} scrap` : 'Repair needs scrap'; f.style.opacity = f.disabled ? .6 : 1; $('next').textContent = 'Start fight ' + G.round;
+  const s = G.slot, S = SLOTS[s], worn = wornAt(s), used = powerUsed();
+  for (const side of ['left', 'right']) $('tags-' + side).innerHTML = Object.keys(SLOTS).filter(o => SLOTS[o].side === side).map(o => { const k = wornAt(o), isNew = o !== s && G.fresh.some(f => f in SLOTS[o].list); return `<button id="slot${o}" class="tag" data-slot="${o}" aria-pressed="${o === s}" style="--arm:${PARTS[k].pick || PARTS[k].color}"><small>${SLOTS[o].name}</small><span>${icon(sided(PARTS[k].icon, o))}<b>${partTitle(o, k)}</b></span>${bar(k)}${isNew ? '<em>New</em>' : ''}</button>`; }).join('');
+  $('wires').innerHTML = Object.keys(SLOTS).map(o => `<g id="wire${o}" class="${o === s ? 'on' : ''}"><path class="under"/><path/><circle r="5"/></g>`).join('');
+  $('slotName').textContent = S.name; $('power').innerHTML = 'Power ' + bolts(POWER, used); $('power').setAttribute('aria-label', `Power, ${used} of ${POWER} used`);
+  $('cards').innerHTML = Object.entries(S.list).map(([k, A]) => {
+    const own = A.starter || G.owned[k], on = worn === k, p = own && !on ? plan(s, k) : null, note = !p ? '' : p.moved ? `Moves from ${SLOTS[p.moved].name.toLowerCase()}` : p.off.length ? `Takes off ${p.off.join(' and ')}` : '';
+    return `<button id="o${s}${k}" class="card${own ? '' : ' locked'}" style="--arm:${A.pick || A.color}" data-s="${s}" data-k="${k}" aria-pressed="${on}">${on ? '<em>On</em>' : G.fresh.includes(k) ? '<em class="new">New</em>' : ''}${icon(own ? sided(A.icon, s) : 'lock')}<b>${partTitle(s, k)}</b>${own ? `<span class="cost">${A.power ? bolts(A.power) : 'Free'}</span>${bar(k)}${!A.starter && G.cond[k] <= 0 ? '<i class="note">Broken</i>' : note ? `<i class="note">${note}</i>` : ''}` : `<span class="from">From the ${droppers(k).join(' or ') || 'next area'}</span>`}</button>`;
+  }).join('');
+  $('points').innerHTML = `<p class="pro">${sided(PARTS[worn].pro, s)}</p><p class="con">${sided(PARTS[worn].con, s)}</p>`;
+  const need = EXTRA.reduce((n, a) => n + (G.owned[a] ? Math.ceil((100 - G.cond[a]) / REPAIR) : 0), 0), f = $('fix'); f.disabled = !need || !G.scrap; $('purse').textContent = G.scrap + ' scrap'; f.innerHTML = !need ? 'All repaired' : G.scrap ? `Repair all<small>${Math.min(need, G.scrap)} scrap</small>` : 'Repair all<small>needs scrap</small>';
+  const foes = {}; for (const t of FIGHTS[Math.min(G.round, FIGHTS.length) - 1].robots) foes[t] = (foes[t] || 0) + 1; $('next').innerHTML = `Start fight ${G.round}<small>${Object.entries(foes).map(([t, n]) => n > 1 ? `${n} ${ROBOTS[t].plural}` : ROBOTS[t].name).join(' and ')}</small>`;
+  measureStage();
 }
-const powerUsed = () => Object.keys(SLOTS).reduce((n, s) => n + PARTS[wornAt(s)].power, 0);
+function pickSlot(s) { if (G.slot === s) return; G.slot = s; Snd.play('tap'); drawBench(); }
+const powerUsed = (w = null) => Object.keys(SLOTS).reduce((n, s) => n + PARTS[w ? w[s] : wornAt(s)].power, 0);
 const setWorn = (s, k) => { if (s === 'legs') G.legs = k; else G.arms[s] = k; boy.wear(s, k); P.fit[s] = 1; };
-function fit(s, k) {
-  const A = PARTS[k]; if (wornAt(s) === k) return; const off = [];
-  for (const o in SLOTS) if (o !== s && !A.starter && wornAt(o) === k) setWorn(o, starterFor(o)); // you only have one of each
-  setWorn(s, k);
-  while (powerUsed() > POWER) { // take off as little as possible to get back under the limit
-    const over = powerUsed() - POWER, on = Object.keys(SLOTS).filter(o => o !== s && PARTS[wornAt(o)].power).sort((a, b) => PARTS[wornAt(a)].power - PARTS[wornAt(b)].power), o = on.find(o => PARTS[wornAt(o)].power >= over) || on[on.length - 1];
-    if (!o) break; off.push(`${PARTS[wornAt(o)].name} ${SLOTS[o].noun}`); setWorn(o, starterFor(o));
+function plan(s, k) { // what he would wear if you picked k, and what has to come off for it
+  const w = Object.fromEntries(Object.keys(SLOTS).map(o => [o, wornAt(o)])), off = []; let moved = null;
+  if (!PARTS[k].starter) for (const o in w) if (o !== s && w[o] === k) { w[o] = starterFor(o); moved = o; } // you only have one of each
+  w[s] = k;
+  while (powerUsed(w) > POWER) { // take off as little as possible to get back under the limit
+    const over = powerUsed(w) - POWER, on = Object.keys(w).filter(o => o !== s && PARTS[w[o]].power).sort((a, b) => PARTS[w[a]].power - PARTS[w[b]].power), o = on.find(o => PARTS[w[o]].power >= over) || on[on.length - 1];
+    if (!o) break; off.push(`${PARTS[w[o]].name} ${SLOTS[o].noun}`); w[o] = starterFor(o);
   }
-  Snd.play('swing'); $('about').textContent = sided(A.about, s) + (off.length ? ` Not enough power, so the ${off.join(' and ')} came off.` : ''); pads(); drawBench(); save();
+  return { w, off, moved };
+}
+function fit(s, k) {
+  const A = PARTS[k]; if (wornAt(s) === k) return;
+  if (!A.starter && !G.owned[k]) { const from = droppers(k)[0]; Snd.play('tap'); return tellBench(from ? `Tear ${SLOTS[s].one === 'arm' ? 'an arm' : 'a ' + SLOTS[s].one} off the ${from} to get ${SLOTS[s].pair ? 'these' : 'this'}.` : 'You have not found this yet.'); }
+  const { w, off } = plan(s, k); for (const o in w) if (w[o] !== wornAt(o)) setWorn(o, w[o]); G.fresh = G.fresh.filter(f => f !== k);
+  Snd.play('swing'); if (off.length) tellBench(`Not enough power for both, so the ${off.join(' and ')} came off.`); else if ($('loot').classList.contains('alert')) tellBench('Ready when you are.', false); pads(); drawBench(); save();
 }
 function win() {
   const f = FIGHTS[Math.min(G.round, FIGHTS.length) - 1], miss = G.robots.flatMap(r => r.limbs.map(n => ({ r, l: r.d.limbs[n] }))).find(m => !G.owned[m.l.drop]), r = (miss?.r || G.robots[0]).d; G.round++; G.best = Math.max(G.best, G.round - 1);
@@ -67,11 +90,12 @@ function bind() {
   $('sound').onclick = () => { Snd.mute(Snd.on); $('sound').textContent = Snd.on ? 'Sound is on' : 'Sound is off'; };
   $('full').hidden = !document.fullscreenEnabled; $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await screen.orientation?.lock?.('landscape'); } } catch (_) { } };
   $('fix').onclick = () => { for (const a of EXTRA) if (G.owned[a]) { const n = Math.min(G.scrap, Math.ceil((100 - G.cond[a]) / REPAIR)); G.scrap -= n; G.cond[a] = Math.min(100, G.cond[a] + n * REPAIR); } Snd.play('fit'); word('トンテン', boy.J.torso, '#ffc928', 1.1); wearAll(); drawBench(); save(); };
-  $('bench').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) fit(b.dataset.s, b.dataset.k); });
+  $('bench').addEventListener('click', e => { const b = e.target.closest('[data-k]'), t = e.target.closest('[data-slot]'); if (b) fit(b.dataset.s, b.dataset.k); else if (t) pickSlot(t.dataset.slot); });
   $('game').addEventListener('scroll', () => { $('game').scrollTop = $('game').scrollLeft = 0; });
   new ResizeObserver(resize).observe($('game')); $('keys').hidden = touch; $('stick').hidden = !touch;
 }
 function pickPart(x, y) { // a tap picks the closest limb on screen, with generous room for thumbs
+  if (G.mode === 'bench') { let b = null; for (const s in SLOTS) { boy.J[SLOTS[s].at].getWorldPosition(t1); project(t1, t2); const d = Math.hypot(t2.x - x, t2.y - y); if (d < 70 && (!b || d < b.d)) b = { s, d }; } if (b) pickSlot(b.s); return; }
   if (G.mode !== 'fight') return; let b = null; for (const r of G.robots) if (r.alive && r.st !== 'drop') for (const n of ['body', ...r.limbs]) if (!r.gone[n]) { r.part(n, t1); project(t1, t2); let d = Math.hypot(t2.x - x, t2.y - y); if (n !== 'body') { r.J[r.d.limbs[n].mid].getWorldPosition(t1); project(t1, t2); d = Math.min(d, Math.hypot(t2.x - x, t2.y - y)); } if (d < 95 && (!b || d < b.d)) b = { r, part: n, d }; }
   if (b) { G.tgt = { r: b.r, part: b.part }; Snd.play('tap'); }
 }

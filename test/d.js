@@ -1,4 +1,4 @@
-const run = require('./run'), bot = require('./bot'); const bench = async (p, go) => { await p.evaluate(() => { G.owned = { swift: true, breaker: true }; G.cond.swift = 55; G.scrap = 21; G.round = 2; openBench('You tore off a Breaker arm in one piece. Try it on. There was a Swift arm on the bench too.'); }); await go(.5); await p.tap('#oRbreaker'); await go(1); await p.tap('#oLswift'); await go(1); await p.waitForTimeout(700); };
+const run = require('./run'), bot = require('./bot'); const bench = async (p, go) => { await p.evaluate(() => { G.owned = { swift: true, breaker: true }; G.cond.swift = 55; G.scrap = 21; G.round = 2; openBench('You tore off a Breaker arm in one piece. Try it on. There was a Swift arm on the bench too.'); }); await go(.5); await p.tap('#slotR'); await p.tap('#oRbreaker'); await go(1); await p.tap('#slotL'); await p.tap('#oLswift'); await go(1); await p.waitForTimeout(700); };
 (async () => { await Promise.all([
   run({ w: 412, h: 720 }, async (p, go, shot) => { await bench(p, go); await shot('d-p'); }),
   run({ w: 360, h: 600 }, async (p, go, shot) => { await bench(p, go); await shot('d-s'); }),

@@ -1,0 +1,9 @@
+// the workbench in every screen shape: tags, cards, swaps, locked parts and what the power limit takes off
+const run = require('./run'); const own = `G.owned={swift:true,breaker:true,swiftLegs:true,breakerLegs:false};G.scrap=25;G.cond.swift=55;G.cond.breaker=20;`; (async () => { await Promise.all([[412, 780], [360, 600], [780, 340], [915, 412]].map(([w, h]) => run({ w, h, dpr: 1.5 }, async (p, go, shot) => {
+  const n = 'n' + w, settle = async () => { await go(.9); await p.waitForTimeout(350); };
+  await p.evaluate(o => { eval(o); G.round = 3; G.got = ['swiftLegs']; openBench('You tore off a Swift leg and built its twin. Try them on.'); }, own); await settle(); await shot(n + '-1');
+  console.log(w, 'inside the screen:', await p.evaluate(() => [...document.querySelectorAll('#bench button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; })), 'opens on', await p.evaluate(() => G.slot));
+  await p.tap('#olegsswiftLegs'); await settle(); await p.tap('#slotR'); await p.tap('#oRbreaker'); await settle(); await shot(n + '-2'); await p.tap('#slotL'); await settle(); await shot(n + '-3'); const note = await p.textContent('#oLswift .note'); await p.tap('#oLswift'); await settle(); await shot(n + '-4'); console.log(w, 'card said:', note, '| after:', await p.evaluate(() => JSON.stringify([G.arms, G.legs, powerUsed(), document.getElementById('loot').textContent])));
+  await p.tap('#slotlegs'); await p.tap('#olegsbreakerLegs'); await go(.3); console.log(w, 'locked:', await p.evaluate(() => [G.legs, document.getElementById('loot').textContent].join(' | '))); if (w === 412) await shot(n + '-5');
+  const at = await p.evaluate(() => { boy.J.foreR.getWorldPosition(t1); project(t1, t2); return [t2.x, t2.y]; }); await p.touchscreen.tap(...at); console.log(w, 'tapping his right arm picks', await p.evaluate(() => G.slot));
+}))); })();

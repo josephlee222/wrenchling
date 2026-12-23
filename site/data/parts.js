@@ -1,10 +1,12 @@
 // The places on the boy's body that take a part, and everything arms and legs have in common.
 // To add a new place, such as the head: make its list of parts in its own file, then add a line to SLOTS.
+// On the workbench each place gets a tag. side: which edge of the screen (his right arm is on your left), at: the joint its
+// line points to, look: the pose from moves.js that shows it off, turn: how far he turns. There is room for four tags a side.
 'use strict';
 const SLOTS = {
-  L: { name: 'Left arm', list: ARMS, noun: 'arm', one: 'arm' },
-  R: { name: 'Right arm', list: ARMS, noun: 'arm', one: 'arm' },
-  legs: { name: 'Legs', list: LEGS, noun: 'legs', one: 'leg', pair: true } // pair: tear off one, and he builds its twin
+  L: { name: 'Left arm', list: ARMS, noun: 'arm', one: 'arm', side: 'right', at: 'foreL', look: 'showL', turn: -.35 },
+  R: { name: 'Right arm', list: ARMS, noun: 'arm', one: 'arm', side: 'left', at: 'foreR', look: 'showR', turn: .5 },
+  legs: { name: 'Legs', list: LEGS, noun: 'legs', one: 'leg', pair: true, side: 'right', at: 'shinL', look: 'showLegs', turn: 0 } // pair: tear off one, and he builds its twin
 };
 const POWER = 3;    // what the human torso can supply
 const REPAIR = 8;   // condition restored per scrap

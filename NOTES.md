@@ -37,8 +37,16 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - The Loader drops Breaker legs, the Courier drops Swift legs. He tears off one and builds its twin, so legs are worn as a pair.
 - Swift legs: run 6.9 instead of 5.4, longer dodge, two dodges in a row. Breaker legs: run 4.7, 15% less damage, never knocked back, each dodge ends in a stomp. Each pair costs 1 power, out of the same 3 as the arms.
 - Legs wear out and need repair like arms. Broken legs are slow and lose their extras.
-- The workbench has a legs row. The dodge button takes the colour of his legs and shows their condition.
+- The dodge button takes the colour of his legs and shows their condition.
 - With human legs, nothing about earlier fights changed: identical over 224 checkpoints.
+
+## Step 3.1: new workbench (24 December 2026)
+
+- The workbench is built around the boy. Each place on his body has a tag with a line to the limb. Tap the tag or the limb to see the parts for that place only.
+- He turns and shows off the chosen limb. The bench opens on the part he just tore off.
+- Each part is a card with its power cost and condition. Below the cards: one good point and one bad point about the part he has on.
+- A card warns you before you tap it when another part would come off or move over. Parts he doesn't have yet name the robot that drops them.
+- Fights are unchanged: identical to step 3 over 224 checkpoints.
 
 ## Files
 
@@ -58,7 +66,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 - New arm: write a model builder in `art.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
 - New legs: a model builder in `art.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
-- New place on the body, such as the head: its own list of parts, then a line in `SLOTS` in `data/parts.js`. The workbench, saves, repairs and power limit follow. What the part does still needs code.
+- New place on the body, such as the head: its own list of parts, then a line in `SLOTS` in `data/parts.js`, which also says where its tag goes on the workbench (up to four a side) and how he poses for it. The workbench, saves, repairs and power limit follow. What the part does still needs code.
 - New robot: write its model in `art.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
 - New fight: add a line in `data/fights.js`.
 - `test/ext.js` adds a robot and an arm from data only, as a working example.
@@ -67,7 +75,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
 
 ## Decisions
 
