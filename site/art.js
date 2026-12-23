@@ -163,6 +163,25 @@ function swiftArm(mat, side, len) { // slim white plates, with a blade along the
   const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, ELBOW, 0, lo.mesh(mat, inkThin));
   return { arm, fore, tip: joint(fore, 0, -.6, .03) };
 }
+
+// ---------- legs ----------
+// The hip is at the origin, the knee at -.29 and the ground at -.59, whatever he wears.
+function humanLeg(mat) {
+  return { leg: new Builder().cyl(.095, .1, .24, COL.shorts, 0, -.1, 0).cyl(.06, .055, .12, COL.skin, 0, -.24, 0).mesh(mat),
+    shin: new Builder().cyl(.075, .09, .16, COL.boot, 0, -.13, 0).rb(.18, .13, .3, .055, COL.boot, 0, -.21, .045).rb(.19, .05, .32, .02, COL.sole, 0, -.275, .045).mesh(mat) };
+}
+function breakerLeg(mat, side) { // the Loader's leg, rebuilt to fit a boy
+  const up = new Builder().cyl(.095, .1, .14, COL.shorts, 0, -.05, 0).rb(.19, .15, .2, .04, COL.orange, side * .01, -.17, 0).rb(.05, .11, .15, .02, COL.orangeDark, side * .1, -.17, 0).cyl(.07, .07, .19, COL.black, 0, -.275, 0, 0, 0, Math.PI / 2);
+  const lo = new Builder().rb(.2, .17, .2, .04, COL.orange, 0, -.11, 0).box(.21, .024, .21, COL.black, 0, -.075, 0).box(.21, .024, .21, COL.yellow, 0, -.099, 0).box(.21, .024, .21, COL.black, 0, -.123, 0)
+    .rb(.215, .1, .33, .035, COL.dark, 0, -.225, .045).rb(.2, .085, .1, .03, COL.steel, 0, -.228, .19).rb(.23, .04, .36, .014, COL.black, 0, -.28, .05).cyl(.024, .024, .15, COL.steel, side * .1, -.12, -.06);
+  return { leg: up.mesh(mat, inkThin), shin: lo.mesh(mat, inkThin) };
+}
+const SPRING = new THREE.CatmullRomCurve3([[0, 0], [-.05, -.12], [-.13, -.26], [-.1, -.42], [.05, -.505], [.2, -.5]].map(([z, y]) => new V3(0, y, z)));
+const runner = (b, k) => b.add(new THREE.TubeGeometry(SPRING, 14, .032, 6), COL.tealDark, 0, 0, 0, 0, 0, 0, 2 * k, k, k).rb(.13 * k, .035 * k, .16 * k, .012 * k, COL.black, 0, -.535 * k, .13 * k); // springy running blade
+function swiftLeg(mat) { // the Courier's running blade, cut down to fit a boy
+  return { leg: new Builder().cyl(.095, .1, .14, COL.shorts, 0, -.05, 0).cyl(.045, .045, .2, COL.dark, 0, -.17, 0).rb(.135, .16, .15, .045, COL.white, 0, -.175, .005).cyl(.055, .055, .13, COL.teal, 0, -.285, 0, 0, 0, Math.PI / 2).mesh(mat, inkThin),
+    shin: runner(new Builder().rb(.1, .12, .105, .03, COL.white, 0, -.065, -.005), .555).mesh(mat, inkThin) };
+}
 function wrenchMesh(mat) { // grip at the origin, head along +z
   const b = new Builder().rb(.09, .11, .78, .03, COL.steel, 0, 0, .34).rb(.12, .14, .34, .04, COL.red, 0, 0, .02)
     .tor(.1, .045, COL.steel, 0, 0, -.2, Math.PI / 2, 0, 0);
@@ -213,9 +232,11 @@ function makeBoy() {
   const face = new THREE.Mesh(new THREE.SphereGeometry(.2735, 20, 14, Math.PI * .22, Math.PI * .56, Math.PI * .34, Math.PI * .42),
     new THREE.MeshToonMaterial({ map: open, transparent: true, gradientMap: ramp }));
   face.position.y = .25; face.scale.set(1, .95, .96); J.head.add(face);
+  const legs = {}; // every pair in data/legs.js, only one of them showing
+  for (const k in LEGS) legs[k] = [];
   for (const [n, s] of [['L', 1], ['R', -1]]) {
-    J['leg' + n] = joint(hips, s * .1, -.05, 0, new Builder().cyl(.095, .1, .24, COL.shorts, 0, -.1, 0).cyl(.06, .055, .12, COL.skin, 0, -.24, 0).mesh(mat));
-    J['shin' + n] = joint(J['leg' + n], 0, -.29, 0, new Builder().cyl(.075, .09, .16, COL.boot, 0, -.13, 0).rb(.18, .13, .3, .055, COL.boot, 0, -.21, .045).rb(.19, .05, .32, .02, COL.sole, 0, -.275, .045).mesh(mat));
+    J['leg' + n] = joint(hips, s * .1, -.05, 0); J['shin' + n] = joint(J['leg' + n], 0, -.29, 0);
+    for (const k in LEGS) { const l = LEGS[k].build(mat, s); J['leg' + n].add(l.leg); J['shin' + n].add(l.shin); legs[k].push(l.leg, l.shin); }
   }
   const parts = {};
   for (const [n, s] of [['L', 1], ['R', -1]]) {
@@ -228,12 +249,13 @@ function makeBoy() {
   const B = {
     root, J, mat, parts, spinner: hips, face, open, shut, worn: {},
     wear(side, kind) {
+      if (side === 'legs') { for (const k in legs) legs[k].forEach(m => m.visible = k === kind); return; }
       for (const k in ARMS) parts[side][k].arm.visible = k === kind;
       B.worn[side] = kind; J['arm' + side] = parts[side][kind].arm; J['fore' + side] = parts[side][kind].fore; J['tip' + side] = parts[side][kind].tip;
       if (side === 'R') { inHand.visible = !!ARMS[kind].holdsTool; onBack.visible = !ARMS[kind].holdsTool; }
     }
   };
-  B.wear('L', 'human'); B.wear('R', 'human');
+  B.wear('L', 'human'); B.wear('R', 'human'); B.wear('legs', 'humanLegs');
   return B;
 }
 class Scarf { // two tails that trail behind the boy
@@ -264,7 +286,7 @@ class Scarf { // two tails that trail behind the boy
 
 // ---------- the Loader ----------
 function makeLoader(num) {
-  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat() }, hips = joint(root, 0, 1.12, 0), J = { hips };
+  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat(), leg: toonMat() }, hips = joint(root, 0, 1.12, 0), J = { hips };
   hips.add(new Builder().rb(1.15, .4, .9, .12, COL.dark, 0, 0, 0).cyl(.3, .36, .3, COL.black, 0, .25, 0).mesh(mats.body));
   J.body = joint(hips, 0, .3, 0);
   const b = new Builder().rb(2.0, 1.5, 1.5, .2, COL.loader, 0, .75, 0).rb(2.06, .3, 1.56, .08, COL.loaderDark, 0, .2, 0)
@@ -280,8 +302,8 @@ function makeLoader(num) {
   J.head.add(new Builder().rb(.92, .5, .72, .16, COL.loader, 0, .2, 0).rb(.78, .26, .12, .06, COL.black, 0, .2, .35).cyl(.03, .03, .4, COL.steel, .34, .6, -.1).sph(.07, COL.red, .34, .82, -.1).mesh(mats.body));
   const eye = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe08a })); eye.position.set(0, .2, .4); eye.scale.z = .5; J.head.add(eye);
   for (const [n, s] of [['L', 1], ['R', -1]]) {
-    J['leg' + n] = joint(hips, s * .48, -.05, 0, new Builder().cyl(.2, .2, .5, COL.dark, 0, -.25, 0).rb(.5, .5, .56, .1, COL.loaderDark, 0, -.52, 0).mesh(mats.body));
-    J['shin' + n] = joint(J['leg' + n], 0, -.55, 0, new Builder().cyl(.16, .2, .34, COL.black, 0, -.2, 0).rb(.66, .26, .95, .1, COL.loader, 0, -.4, .08).mesh(mats.body));
+    J['leg' + n] = joint(hips, s * .48, -.05, 0, new Builder().cyl(.2, .2, .5, COL.dark, 0, -.25, 0).rb(.5, .5, .56, .1, COL.orangeDark, 0, -.52, 0).mesh(mats.leg));
+    J['shin' + n] = joint(J['leg' + n], 0, -.55, 0, new Builder().cyl(.16, .2, .34, COL.black, 0, -.2, 0).rb(.66, .26, .95, .1, COL.orange, 0, -.4, .08).rb(.6, .2, .24, .08, COL.steel, 0, -.41, .5).mesh(mats.leg));
     const a = breakerArm(mats['arm' + n], s, 1); a.arm.position.set(s * 1.5, 1.14, 0); J.body.add(a.arm);
     J['arm' + n] = a.arm; J['fore' + n] = a.fore; J['tip' + n] = a.tip;
   }
@@ -290,7 +312,7 @@ function makeLoader(num) {
 }
 
 function makeCourier(num) { // slim delivery robot on running blades, with a parcel box on its back
-  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat() }, hips = joint(root, 0, 1.0, 0), J = { hips };
+  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat(), leg: toonMat() }, hips = joint(root, 0, 1.0, 0), J = { hips };
   hips.add(new Builder().rb(.34, .2, .28, .08, COL.dark).rb(.17, .24, .33, .05, COL.white, 0, -.02, 0).cyl(.1, .12, .24, COL.black, 0, .16, 0).mesh(mats.body, inkThin));
   J.body = joint(hips, 0, .22, 0);
   const b = new Builder().cyl(.35, .16, .5, COL.white, 0, .3, 0, 0, 0, 0, 1, 1, .7).rb(.62, .16, .4, .07, COL.white, 0, .52, 0).cyl(.13, .15, .12, COL.black, 0, .64, 0)
@@ -306,10 +328,9 @@ function makeCourier(num) { // slim delivery robot on running blades, with a par
   for (const s of [-1, 1]) h.cyl(.075, .075, .05, COL.tealDark, s * .235, .16, -.02, 0, 0, Math.PI / 2).cone(.05, .46, COL.teal, s * .25, .33, -.17, -.85, 0, s * -.12);
   J.head.add(h.mesh(mats.body, inkThin));
   const eye = new THREE.Mesh(new THREE.BoxGeometry(.27, .045, .05), new THREE.MeshBasicMaterial({ color: 0x8ffff0 })); eye.position.set(0, .16, .275); J.head.add(eye);
-  const spring = new THREE.CatmullRomCurve3([[0, 0], [-.05, -.12], [-.13, -.26], [-.1, -.42], [.05, -.505], [.2, -.5]].map(([z, y]) => new V3(0, y, z)));
   for (const [n, s] of [['L', 1], ['R', -1]]) {
-    J['leg' + n] = joint(hips, s * .16, -.05, 0, new Builder().cyl(.05, .05, .4, COL.dark, 0, -.2, 0).rb(.17, .32, .21, .06, COL.white, 0, -.17, .01).cyl(.068, .068, .16, COL.teal, 0, -.42, 0, 0, 0, Math.PI / 2).mesh(mats.body, inkThin));
-    J['shin' + n] = joint(J['leg' + n], 0, -.42, 0, new Builder().rb(.12, .2, .12, .035, COL.white, 0, -.1, -.01).add(new THREE.TubeGeometry(spring, 14, .032, 6), COL.tealDark, 0, 0, 0, 0, 0, 0, 2, 1, 1).rb(.13, .035, .16, .012, COL.black, 0, -.535, .13).mesh(mats.body, inkThin));
+    J['leg' + n] = joint(hips, s * .16, -.05, 0, new Builder().cyl(.05, .05, .4, COL.dark, 0, -.2, 0).rb(.17, .32, .21, .06, COL.white, 0, -.17, .01).cyl(.068, .068, .16, COL.teal, 0, -.42, 0, 0, 0, Math.PI / 2).mesh(mats.leg, inkThin));
+    J['shin' + n] = joint(J['leg' + n], 0, -.42, 0, runner(new Builder().rb(.12, .2, .12, .035, COL.white, 0, -.1, -.01), 1).mesh(mats.leg, inkThin));
     const a = swiftArm(mats['arm' + n], s, .9); a.arm.position.set(s * .43, .5, 0); a.arm.scale.setScalar(1.3); J.body.add(a.arm);
     J['arm' + n] = a.arm; J['fore' + n] = a.fore; J['tip' + n] = a.tip;
   }

@@ -27,8 +27,4 @@ const ARMS = {
     lesson: { text: 'Hold the orange button to charge, let go to slam.', charge: .6 }
   }
 };
-const POWER = 3;    // what the human torso can supply
-const REPAIR = 8;   // condition restored per scrap
 const FINISHERS = { 'breaker,swift': 'Cyclone Crusher', 'swift': 'Thousand Cuts', 'breaker': 'Yard Breaker', '': 'Wrench Rush' }; // by the robotic arms worn, in alphabetical order
-const EXTRA = Object.keys(ARMS).filter(k => !ARMS[k].starter);  // every arm that has to be earned
-const sided = (v, s) => v && typeof v === 'object' && !Array.isArray(v) && ('L' in v) ? v[s] : v;

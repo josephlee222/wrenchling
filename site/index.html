@@ -44,7 +44,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #corner button{width:46px;height:46px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);padding:8px}
 #foe{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;gap:5px;width:min(300px,86vw)}
 #foe button{flex:1;border:3px solid var(--ink);border-radius:9px;padding:0;height:44px;position:relative;overflow:hidden;background:#5a4b5c;color:#fff;font-size:14px}
-#foe [data-part=body]{flex:1.7}
+#foe [data-part=body]{flex:1.5}
 #foe i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(#ffffff40 50%,#fff0 50%) var(--arm,var(--orange))}
 #foe [data-part=body] i{background:linear-gradient(#a9bdb3 50%,#84998f 50%)}
 #foe span{position:relative;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
@@ -64,7 +64,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #pads button.down{transform:translateY(3px);box-shadow:0 1px 0 var(--ink);filter:brightness(1.12)}
 #padL,#padR{width:86px;height:86px;bottom:0}
 #padL{right:104px}#padR{right:4px;bottom:30px!important}
-#padD{width:66px;height:66px;right:86px;bottom:104px;background:#c9d6f2!important}
+#padD{width:66px;height:66px;right:86px;bottom:104px;background:var(--arm,#c9d6f2)!important}
 #padL,#padR{background:var(--arm)!important}#pads .broke{background:#8c8794!important;color:#4c4756}
 #pads .full{animation:glow .3s steps(2) infinite}
 #pads em{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--red) calc(var(--c,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 86%,#000 87%);mask:radial-gradient(closest-side,transparent 86%,#000 87%)}
@@ -92,11 +92,11 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 @media(orientation:landscape){#bench{left:auto;top:0;width:min(50%,520px);max-height:none;border-width:0 0 0 4px;border-radius:0;padding:12px 16px 0}}
 .panel h2{margin:0;font:400 25px/1.1 var(--show)}
 .panel p{margin:5px 0 0}
-.slot{margin-top:8px}
-.slot h3{margin:0 0 3px;font-size:15px;font-weight:800}
+.slot{margin-top:7px;display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;align-items:center}
+.slot h3{margin:0;font-size:14px;line-height:1.15;font-weight:800}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.opts button{border:3px solid var(--ink);border-radius:12px;background:#fff;padding:4px 4px;min-height:60px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:14px;line-height:1.15}
-.opts svg{width:25px}
+.opts button{border:3px solid var(--ink);border-radius:12px;background:#fff;padding:3px 4px;min-height:46px;display:flex;justify-content:center;align-items:center;gap:5px;font-size:14px;line-height:1.1;text-align:left}
+.opts svg{width:24px;flex:none}
 .opts button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--ink)}
 .opts [aria-pressed=true]{background:var(--arm)}
 .opts button:disabled{color:#8c8794;background:#eadfcb;border-color:#a79e94;cursor:default}
@@ -105,13 +105,13 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #about{min-height:2.6em}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:11px}
 .acts .big{flex:1 1 170px}
-#bench .acts{flex-wrap:nowrap}#bench .acts .big{flex:1 1 auto}#bench .plain{padding:9px 12px}#bench .acts button{white-space:nowrap}@media(max-width:380px){#bench .big{font-size:17px;padding:12px}#bench .plain,.opts button{font-size:13px}}
+#bench .acts{flex-wrap:nowrap}#bench .acts .big{flex:1 1 auto}#bench .plain{padding:9px 12px}#bench .acts button{white-space:nowrap}@media(max-width:380px){#bench .big{font-size:17px;padding:12px}#bench .plain,.opts button{font-size:13px}.opts button{gap:3px;padding:3px 2px}.opts svg{width:20px}.slot{grid-template-columns:38px minmax(0,1fr);gap:6px}.opts{gap:5px}}
 #purse{float:right;font:800 15px/1.7 "M PLUS Rounded 1c",sans-serif}
-@media(max-height:460px){.opts button{min-height:50px;padding:2px 4px}.opts svg{width:21px}#bench .slot{margin-top:5px}#power{margin-top:6px}#bench .acts{padding:6px 16px 10px}#bench .big{padding:8px 16px;min-height:48px}.panel h2{font-size:21px}}
+@media(max-height:460px){.opts button{min-height:42px;padding:1px 3px;font-size:13px}.opts svg{width:20px}#bench .slot{margin-top:4px}#power{margin-top:5px}#bench p{font-size:14px;line-height:1.2;margin-top:3px}#about{min-height:2.4em}#bench .acts{padding:6px 16px 10px}#bench .big{padding:8px 16px;min-height:48px}.panel h2{font-size:21px}}
 .mid{left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,410px);max-height:92%;border-radius:20px;padding:20px}
 .mid ul{margin:10px 0 0;padding:0;list-style:none;font-size:15px}.mid li{padding:4px 0}
 @media(max-height:460px){.mid{width:min(92vw,640px);padding:14px 18px}.mid ul{margin-top:4px}.mid li{padding:1px 0}.mid .big{padding:8px 16px;min-height:48px}}
-#padL small,#padR small{position:absolute;left:0;right:0;bottom:-9px;text-align:center;font-size:14px;font-weight:800;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;pointer-events:none}
+#pads small{position:absolute;left:0;right:0;bottom:-9px;text-align:center;font-size:14px;font-weight:800;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;pointer-events:none}
 @keyframes spin{to{transform:rotate(1turn)}}
 @keyframes blink{50%{opacity:.45}}
 @keyframes glow{50%{background:#fff}}
@@ -145,15 +145,14 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
   <section id="title">
     <div><h1>Wrenchling</h1><div class="jp" lang="ja">レンチリング</div></div>
     <div class="foot">
-      <p>Tear an arm off the Loader without breaking it, then wear it in the next fight. <span class="tilt">Turn your phone sideways for a wider view.</span></p>
+      <p>Tear a robot's arm or leg off without breaking it, then wear it in the next fight. <span class="tilt">Turn your phone sideways for a wider view.</span></p>
       <div class="row"><button class="big" id="start" disabled>Loading 3D…</button><button class="plain" id="fresh" hidden>Start over</button></div>
     </div>
   </section>
 
   <section id="bench" class="panel" hidden>
     <h2>Workbench <span id="purse"></span></h2><p id="loot"></p>
-    <div class="slot"><h3>Left arm</h3><div class="opts" id="optL"></div></div>
-    <div class="slot"><h3>Right arm</h3><div class="opts" id="optR"></div></div>
+    <div id="slots"></div>
     <div id="power"></div><p id="about"></p>
     <div class="acts"><button class="plain" id="fix"></button><button class="big" id="next">Next fight</button></div>
   </section>
@@ -172,6 +171,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 <script src="art.js"></script>
 <script src="fx.js"></script>
 <script src="data/arms.js"></script>
+<script src="data/legs.js"></script>
+<script src="data/parts.js"></script>
 <script src="data/moves.js"></script>
 <script src="data/robots.js"></script>
 <script src="data/fights.js"></script>

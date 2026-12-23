@@ -2,9 +2,9 @@
 'use strict';
 // ---------- screens ----------
 const only = id => { for (const n of ['title', 'bench', 'down', 'pause']) $(n).hidden = n !== id; };
-function wearAll() { for (const s of ['L', 'R']) boy.wear(s, G.arms[s]); pads(); }
+function wearAll() { for (const s in SLOTS) boy.wear(s, wornAt(s)); pads(); }
 function startFight() {
-  only(null); $('hud').hidden = false; G.mode = 'fight'; Object.assign(P, { hp: 100, combo: 0, act: null, buf: null, queue: [], inv: 1, yaw: Math.PI, run: 0 }); P.held.L = P.held.R = false; P.p.set(0, 0, 5.5); G.fly = []; G.tgt = null; G.got = null; G.smashed = false; G.cam.yaw = -.3; G.slow = 1; G.slowT = 0; G.stop = 0; sayT = 0;
+  only(null); $('hud').hidden = false; G.mode = 'fight'; Object.assign(P, { hp: 100, combo: 0, act: null, buf: null, queue: [], inv: 1, yaw: Math.PI, run: 0 }); P.held.L = P.held.R = false; P.p.set(0, 0, 5.5); G.fly = []; G.tgt = null; G.got = []; G.smashed = false; G.cam.yaw = -.3; G.slow = 1; G.slowT = 0; G.stop = 0; sayT = 0;
   const list = FIGHTS[Math.min(G.round, FIGHTS.length) - 1].robots, n = list.length, used = new Set(); for (const r of G.pool) { r.root.visible = false; r.hide(); }
   G.robots = list.map(type => { let r = G.pool.find(q => q.type === type && !used.has(q)); if (!r) G.pool.push(r = new Robot(type, G.pool.length)); used.add(r); return r; }); // robots are reused between fights
   G.robots.forEach((r, i) => r.reset(G.round, (i - (n - 1) / 2) * 5, -2.5 - (i % 2) * 2, .35 + i * .5)); G.tgt = { r: G.robots[0], part: 'body' };
@@ -12,24 +12,33 @@ function startFight() {
 }
 function openBench(loot) {
   only('bench'); $('hud').hidden = true; G.mode = 'bench'; for (const r of G.pool) { r.root.visible = false; r.hide(); } G.robots = []; G.tgt = null; G.fly.forEach(f => f.o.visible = false); G.fly = []; $('hint').textContent = '';
-  Object.assign(P, { act: null, queue: [], hp: 100 }); P.p.copy(BENCH); P.yaw = -.35; wearAll(); $('loot').textContent = loot; $('about').textContent = 'Tap a part to fit it. Your human arms are kept safe on the bench.'; drawBench(); updateCamera(0, true); boy.root.position.copy(P.p); boy.root.updateMatrixWorld(true); neck(t1); scarves.forEach(s => s.reset(t1)); save();
+  Object.assign(P, { act: null, queue: [], hp: 100 }); P.p.copy(BENCH); P.yaw = -.35; wearAll(); $('loot').textContent = loot; $('about').textContent = 'Tap a part to fit it. Your human arms and legs are kept safe on the bench.'; drawBench(); updateCamera(0, true); boy.root.position.copy(P.p); boy.root.updateMatrixWorld(true); neck(t1); scarves.forEach(s => s.reset(t1)); save();
 }
 function drawBench() {
-  for (const s of ['L', 'R']) $('opt' + s).innerHTML = Object.keys(ARMS).map(k => { const A = ARMS[k], own = A.starter || G.owned[k]; return `<button id="o${s}${k}" style="--arm:${A.pick || A.color}" data-s="${s}" data-k="${k}" aria-pressed="${G.arms[s] === k}" ${own ? '' : 'disabled'}>${icon(sided(A.icon, s))}<span>${A.starter ? sided(A.label, s) : A.name}${own && !A.starter ? ' ' + Math.ceil(G.cond[k]) + '%' : ''}${own ? '' : '<br>Not yet'}</span></button>`; }).join('');
-  const used = ARMS[G.arms.L].power + ARMS[G.arms.R].power; $('power').innerHTML = 'Power ' + Array.from({ length: POWER }, (_, i) => `<b class="${i < used ? 'on' : ''}"></b>`).join('') + ` ${used} of ${POWER} used`;
+  $('slots').innerHTML = Object.entries(SLOTS).map(([s, S]) => `<div class="slot"><h3>${S.name}</h3><div class="opts">${Object.entries(S.list).map(([k, A]) => { const own = A.starter || G.owned[k]; return `<button id="o${s}${k}" style="--arm:${A.pick || A.color}" data-s="${s}" data-k="${k}" aria-pressed="${wornAt(s) === k}" ${own ? '' : 'disabled'}>${icon(sided(A.icon, s))}<span>${A.starter ? sided(A.label, s) || A.name : A.name}${own && !A.starter ? '<br>' + Math.ceil(G.cond[k]) + '%' : ''}${own ? '' : '<br>Not yet'}</span></button>`; }).join('')}</div></div>`).join('');
+  const used = powerUsed(); $('power').innerHTML = 'Power ' + Array.from({ length: POWER }, (_, i) => `<b class="${i < used ? 'on' : ''}"></b>`).join('') + ` ${used} of ${POWER} used`;
   const need = EXTRA.reduce((n, a) => n + (G.owned[a] ? Math.ceil((100 - G.cond[a]) / REPAIR) : 0), 0), f = $('fix'); f.disabled = !need || !G.scrap; $('purse').textContent = G.scrap + ' scrap'; f.textContent = !need ? 'All repaired' : G.scrap ? `Repair, ${Math.min(need, G.scrap)} scrap` : 'Repair needs scrap'; f.style.opacity = f.disabled ? .6 : 1; $('next').textContent = 'Start fight ' + G.round;
 }
+const powerUsed = () => Object.keys(SLOTS).reduce((n, s) => n + PARTS[wornAt(s)].power, 0);
+const setWorn = (s, k) => { if (s === 'legs') G.legs = k; else G.arms[s] = k; boy.wear(s, k); P.fit[s] = 1; };
 function fit(s, k) {
-  const o = other(s), A = ARMS[k]; if (G.arms[s] === k) return; let note = '';
-  const bare = () => { G.arms[o] = 'human'; boy.wear(o, 'human'); P.fit[o] = 1; };
-  if (!A.starter && G.arms[o] === k) bare(); // you only have one of each
-  else if (A.power + ARMS[G.arms[o]].power > POWER) { note = ` Not enough power for both, so the ${ARMS[G.arms[o]].name} arm came off.`; bare(); }
-  G.arms[s] = k; boy.wear(s, k); P.fit[s] = 1; Snd.play('swing'); $('about').textContent = sided(A.about, s) + note; pads(); drawBench(); save();
+  const A = PARTS[k]; if (wornAt(s) === k) return; const off = [];
+  for (const o in SLOTS) if (o !== s && !A.starter && wornAt(o) === k) setWorn(o, starterFor(o)); // you only have one of each
+  setWorn(s, k);
+  while (powerUsed() > POWER) { // take off as little as possible to get back under the limit
+    const over = powerUsed() - POWER, on = Object.keys(SLOTS).filter(o => o !== s && PARTS[wornAt(o)].power).sort((a, b) => PARTS[wornAt(a)].power - PARTS[wornAt(b)].power), o = on.find(o => PARTS[wornAt(o)].power >= over) || on[on.length - 1];
+    if (!o) break; off.push(`${PARTS[wornAt(o)].name} ${SLOTS[o].noun}`); setWorn(o, starterFor(o));
+  }
+  Snd.play('swing'); $('about').textContent = sided(A.about, s) + (off.length ? ` Not enough power, so the ${off.join(' and ')} came off.` : ''); pads(); drawBench(); save();
 }
 function win() {
-  const f = FIGHTS[Math.min(G.round, FIGHTS.length) - 1], miss = G.robots.find(q => q.limbs.some(n => !G.owned[q.d.limbs[n].drop])), first = !!miss, r = (miss || G.robots[0]).d; G.round++; G.best = Math.max(G.best, G.round - 1);
-  let t = G.got ? `You tore off a ${ARMS[G.got].name} arm in one piece. Try it on.` : !first ? (new Set(G.robots.map(q => q.type)).size > 1 ? 'Robots scrapped.' : `${G.robots.length > 1 ? r.plural : r.name} scrapped.`) : G.smashed ? 'You smashed the arm, so you only got scrap. Next time, press Tear when it comes loose.' : `The ${r.name} blew up with its arms still on. Next time, tear one off first.`;
-  if (f.find && !G.owned[f.find]) { G.owned[f.find] = true; t += ` There was a ${ARMS[f.find].name} arm on the bench too.`; } Snd.play('win'); openBench(t);
+  const f = FIGHTS[Math.min(G.round, FIGHTS.length) - 1], miss = G.robots.flatMap(r => r.limbs.map(n => ({ r, l: r.d.limbs[n] }))).find(m => !G.owned[m.l.drop]), r = (miss?.r || G.robots[0]).d; G.round++; G.best = Math.max(G.best, G.round - 1);
+  const pair = G.got.length === 1 && SLOT_OF[G.got[0]].pair;
+  let t = G.got.length ? `You tore off a ${G.got.map(k => `${PARTS[k].name} ${SLOT_OF[k].one}`).join(' and a ')}${pair ? ' and built its twin. Try them on.' : G.got.length > 1 ? '. Try them on.' : ' in one piece. Try it on.'}`
+    : !miss ? (new Set(G.robots.map(q => q.type)).size > 1 ? 'Robots scrapped.' : `${G.robots.length > 1 ? r.plural : r.name} scrapped.`)
+    : G.smashed ? `You smashed the ${G.smashed}, so you only got scrap. Next time, press Tear when it comes loose.`
+    : miss.l.leg ? `The ${r.name} still had its legs. Next time, aim for one and tear it off.` : `The ${r.name} blew up with its arms still on. Next time, tear one off first.`;
+  if (f.find && !G.owned[f.find]) { G.owned[f.find] = true; t += ` There was a ${PARTS[f.find].name} ${SLOT_OF[f.find].one} on the bench too.`; } Snd.play('win'); openBench(t);
 }
 function pause(on) { if (on && G.mode === 'fight') { G.was = G.mode; G.mode = 'pause'; $('how').innerHTML = (touch ? ['Drag on the left: move', 'Arm buttons: attack, or hold', 'Blue button: dodge', 'Tap a limb, or its bar at the top: aim', 'Both arms when the yellow bar is full: finisher'] : ['W A S D: move', 'J and K: left and right arm, or hold', 'Space: dodge', 'E: tear a loose arm', 'T or click: aim at a limb', 'J and K together when the yellow bar is full: finisher']).map(x => `<li>${x}</li>`).join(''); only('pause'); } else if (!on && G.mode === 'pause') { G.mode = 'fight'; only(null); } }
 

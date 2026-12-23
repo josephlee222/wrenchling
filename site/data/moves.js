@@ -41,6 +41,7 @@ const STYLE = {
 for (const k in STYLE) STYLE[k] = { trail: 0xffffff, trailSize: 1.7, sparks: [0xffc928, 0xff7f1f, 0xffffff], word: '#fff', swing: 'swing', ...STYLE[k] };
 const POSE = {
   pull: { torso: [.35, 0, 0], armL: [-1.5, 0, -.1], armR: [-1.5, 0, .1], foreL: [-.2], foreR: [-.2], legL: [-.7], shinL: [.9], legR: [.5], shinR: [.4], hipY: -.1 },
+  pullLow: { torso: [1.0, 0, 0], head: [-.5, 0, 0], armL: [-1.0, 0, -.1], armR: [-1.0, 0, .1], foreL: [-.2], foreR: [-.2], legL: [-1.0], shinL: [1.3], legR: [.3], shinR: [1.0], hipY: -.2 },
   yank: { torso: [-.65, .3, 0], armL: [-2.2, 0, .2], armR: [-2.4, 0, -.2], foreL: [-1.1], foreR: [-.9], legL: [-.9], shinL: [.7], legR: [.5], shinR: [.2], hipY: -.06 },
   hurt: { torso: [-.6, .2, 0], head: [-.4, 0, 0], armL: [-1, 0, .9], armR: [-1, 0, -.9], legL: [-.6], shinL: [.5], legR: [.2], shinR: [.4] },
   tuck: { torso: [1.0, 0, 0], head: [.6, 0, 0], armL: [-1.2, 0, 0], armR: [-1.2, 0, 0], foreL: [-1.2], foreR: [-1.2], legL: [-1.7], legR: [-1.7], shinL: [1.9], shinR: [1.9], hipY: -.2 },

@@ -4,7 +4,7 @@ const flip = (v, o) => v && [v[0], (v[1] || 0) * o, (v[2] || 0) * o];
 const other = s => s === 'L' ? 'R' : 'L';
 class Robot {
   constructor(type, i) {
-    this.type = type; this.d = ROBOTS[type]; this.m = this.d.build(i); this.root = this.m.root; this.J = this.m.J; this.limbs = Object.keys(this.d.limbs); this.rest = [];
+    this.type = type; this.d = ROBOTS[type]; this.m = this.d.build(i); this.root = this.m.root; this.J = this.m.J; this.limbs = Object.keys(this.d.limbs); this.arms = this.limbs.filter(n => !this.d.limbs[n].leg); this.limbOf = Object.fromEntries(this.limbs.map(n => [this.d.limbs[n].root, n])); this.rest = [];
     this.root.traverse(o => { if (o.isGroup && o !== this.root) this.rest.push({ o, parent: o.parent, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }); });
     const mat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide });
     this.tele = {}; // the red warning on the ground, one per attack
@@ -17,7 +17,7 @@ class Robot {
     for (const r of this.rest) { r.parent.add(r.o); r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); r.o.visible = true; }
     const n = round - 1, g = this.d.grow; this.max = {}; for (const k in this.d.hp) this.max[k] = Math.round(this.d.hp[k] * (1 + n * g.hp)); this.hp = { ...this.max };
     this.loose = {}; this.gone = {}; this.flash = {}; for (const k in this.hp) this.flash[k] = 0; this.fast = Math.max(g.fastest, 1 - n * g.haste); this.pw = 1 + n * g.power;
-    this.orb = this.d.orbit && Math.random() < .5 ? -1 : 1; this.orbT = 0; this.x = x; this.z = z; this.y = 13; this.vy = 0; this.yaw = Math.atan2(P.p.x - x, P.p.z - z); this.st = 'drop'; this.t = 0; this.wait = wait; this.cool = .8; this.poise = 0; this.walk = 0; this.alive = true; this.kx = this.kz = 0; this.atk = null; this.a = null; this.hitP = null;
+    this.stun = 0; this.lame = false; this.orb = this.d.orbit && Math.random() < .5 ? -1 : 1; this.orbT = 0; this.x = x; this.z = z; this.y = 13; this.vy = 0; this.yaw = Math.atan2(P.p.x - x, P.p.z - z); this.st = 'drop'; this.t = 0; this.wait = wait; this.cool = .8; this.poise = 0; this.walk = 0; this.alive = true; this.kx = this.kz = 0; this.atk = null; this.a = null; this.hitP = null;
     this.root.visible = true; scene.add(this.root); this.hide(); this.place();
   }
   hide() { for (const k in this.tele) this.tele[k].o.visible = false; }
@@ -26,10 +26,10 @@ class Robot {
   dist() { return Math.hypot(P.p.x - this.x, P.p.z - this.z); }
   part(n, out) { return this.J[n === 'body' ? this.d.core : this.d.limbs[n].tip].getWorldPosition(out); }
   isLoose(n) { return this.loose[n] > 0 && !this.gone[n]; }
-  sides() { return ['L', 'R'].filter(s => this.limbs.some(n => !this.gone[n] && (this.d.limbs[n].side > 0) === (s === 'L'))); } // sides that still have a limb
+  sides() { return ['L', 'R'].filter(s => this.arms.some(n => !this.gone[n] && (this.d.limbs[n].side > 0) === (s === 'L'))); } // sides that still have an arm
   start(name, side) { this.atk = name; this.a = this.d.attacks[name]; this.side = side; this.hitP = null; this.set('windup'); Snd.play('warn'); }
   choose() { // pick an attack that suits the distance, then the limb to use
-    const have = this.limbs.filter(n => !this.gone[n]), dist = this.dist(), ok = Object.entries(this.d.attacks).filter(([, a]) => a.when.some(w => (w.limbs === undefined || w.limbs === have.length > 0) && dist >= (w.min || 0) && dist < (w.max || 99)));
+    const have = this.arms.filter(n => !this.gone[n]), dist = this.dist(), ok = Object.entries(this.d.attacks).filter(([, a]) => !this.gone[a.needs] && a.when.some(w => (w.limbs === undefined || w.limbs === have.length > 0) && dist >= (w.min || 0) && dist < (w.max || 99)));
     if (!ok.length) return; let roll = ok.length > 1 ? Math.random() * ok.reduce((n, [, a]) => n + a.weight, 0) : 0; const [name] = ok.find(([, a]) => (roll -= a.weight) < 0) || ok[ok.length - 1];
     const sides = this.sides(); this.start(name, sides.length ? sides[Math.floor(Math.random() * sides.length)] : 'L'); word('！', this.J.head, '#ffc928', 1.4);
   }
@@ -72,11 +72,11 @@ class Robot {
       pz = { ...D.poses.drop }; k = 20;
     } else if (this.st === 'idle') {
       this.yaw += turn(this.yaw, want) * Math.min(1, dt * D.turn);
-      const walk = D.speed + G.round * D.grow.speed, o = D.orbit;
+      const walk = (D.speed + G.round * D.grow.speed) * (this.lame ? D.lame : 1), o = !this.lame && D.orbit;
       if (o && fighting) { // circle round you at arm's length instead of walking straight in
         const wall = Math.hypot(this.x, this.z) > 11; this.orbT -= dt; if (this.orbT <= 0 || (wall && this.orbT < o.swap[0])) { if (wall || Math.random() < .5) this.orb *= -1; this.orbT = o.swap[0] + Math.random() * o.swap[1] + (wall ? .6 : 0); }
         if (near > o.far) speed = walk; else { speed = walk * o.pace; dir = this.orb * (near < o.near ? 2.2 : Math.PI / 2); }
-      } else if (near > D.stop && fighting) speed = walk;
+      } else if (near > (this.lame ? D.stop * .8 : D.stop) && fighting) speed = walk;
       if (this.cool <= 0 && fighting && P.act?.kind !== 'tear' && !G.robots.some(r => r !== this && r.alive && (r.st === 'windup' || r.st === 'strike')) && (near < D.engage[0] || near > D.engage[1])) this.choose();
       pz = { ...D.poses.idle, ...(speed && !dir && D.poses.run) };
     } else if (this.st === 'windup') {
@@ -93,21 +93,22 @@ class Robot {
       } else if (T >= a.at && !this.did) { this.did = true; this.strike(near, want); }
     } else if (this.st === 'recover') {
       pz = this.pose('rest'); if (this.a.dizzy) { pz.body = [.3, 0, Math.sin(G.time * 5) * .12]; pz.head = [.2, Math.sin(G.time * 6) * .5, 0]; }
-      if (T / this.restT >= 1) { if (this.a.hop) this.hop(); else { this.set('idle'); this.cool = (D.rest[0] + Math.random() * D.rest[1]) * this.fast; } }
+      if (T / this.restT >= 1) { if (this.a.hop && !this.lame) this.hop(); else { this.set('idle'); this.cool = (D.rest[0] + Math.random() * D.rest[1]) * this.fast; } }
     } else if (this.st === 'hop') {
       const h = D.hop, u = Math.min(1, T / h.time); this.x += Math.sin(this.hopA) * h.speed * dt; this.z += Math.cos(this.hopA) * h.speed * dt; this.y = Math.sin(u * Math.PI) * h.height; this.yaw += turn(this.yaw, want) * Math.min(1, dt * D.turn); pz = { ...D.poses.hop }; k = 18;
       if (u >= 1) { this.y = 0; this.set('idle'); this.cool = (D.rest[0] + Math.random() * D.rest[1]) * this.fast; fx.puff(t1.set(this.x, 0, this.z), 5, .4, 2); }
-    } else if (this.st === 'stagger') { pz = { ...D.poses.stagger }; if (T > D.stagger) { if (D.hop) this.hop(); else { this.set('idle'); this.cool = .5; } } }
+    } else if (this.st === 'stagger') { pz = { ...(this.stun ? D.poses.fall : D.poses.stagger) }; if (T > (this.stun || D.stagger)) { this.stun = 0; if (D.hop && !this.lame) this.hop(); else { this.set('idle'); this.cool = .5; } } }
     else if (this.st === 'held') { pz.body = [-.1, 0, Math.sin(G.time * 45) * .05]; k = 20; }
     if (speed) { // walking, or running when it charges
       const w = D.gait, fast = this.st === 'strike'; this.x += Math.sin(this.yaw + dir) * speed * dt; this.z += Math.cos(this.yaw + dir) * speed * dt; const a = this.walk; this.walk += dt * (fast ? w.run : w.walk); const s = Math.sin(this.walk), c = Math.cos(this.walk);
       pz.legL = [s * w.swing]; pz.legR = [-s * w.swing]; pz.shinL = [Math.max(0, c) * w.swing + w.bend]; pz.shinR = [Math.max(0, -c) * w.swing + w.bend]; pz.hipY = Math.abs(s) * .1 - .05; pz.body ||= [.08, 0, s * .05]; if (dir) pz.body = [pz.body[0], 0, -Math.sin(dir) * .16];
       if (!fast && Math.floor(a / Math.PI) !== Math.floor(this.walk / Math.PI)) { fx.puff(t1.set(this.x, 0, this.z), w.dust, w.dust * .23, 1.2); if (near < 7 && w.shake) fx.kick(w.shake); }
     }
+    if (this.lame && !this.stun) { const b = pz.body || [0]; pz.body = [b[0], b[1] || 0, (b[2] || 0) - .13]; pz.legL ||= [-.1, 0, -.1]; } // leaning over the leg it has left
     const out = Math.hypot(this.x, this.z); if (out > 12) { this.x *= 12 / out; this.z *= 12 / out; }
     for (const r of G.robots) if (r !== this && r.alive) { const dx = this.x - r.x, dz = this.z - r.z, d = Math.hypot(dx, dz) || 1, m = (D.spacing + r.d.spacing) / 2; if (d < m) { this.x += dx / d * (m - d) * .5; this.z += dz / d * (m - d) * .5; } }
     for (const n of D.joints) {
-      const g = pz[n] || (n === 'body' ? [Math.sin(G.time * 2) * .02] : [0]), j = J[n], q = this.gone[n] ? 0 : k, jit = this.loose[n] ? Math.sin(G.time * 40) * .07 : 0;
+      const g = pz[n] || (n === 'body' ? [Math.sin(G.time * 2) * .02] : [0]), j = J[n], limb = this.limbOf[n], q = this.gone[limb] ? 0 : k, jit = this.loose[limb] ? Math.sin(G.time * 40) * .07 : 0;
       j.rotation.x = damp(j.rotation.x, g[0], q, dt); j.rotation.y = damp(j.rotation.y, g[1] || 0, q, dt); j.rotation.z = damp(j.rotation.z, (g[2] || 0) + jit, q, dt);
     }
     J.hips.position.y = damp(J.hips.position.y, D.stand + (pz.hipY || 0), k * 1.3, dt);
@@ -121,24 +122,25 @@ class Robot {
     this.restT = rest; this.set('recover');
   }
   cancel() { this.hide(); this.hitP = null; }
-  hit(part, dmg, o) { // o.arm: which of your arms landed it
-    if (!this.alive) return; if (this.gone[part]) part = 'body'; const bonus = ARMS[o.arm].bonus || {};
+  hit(part, dmg, o) { // o.arm: which of your parts landed it
+    if (!this.alive) return; if (this.gone[part]) part = 'body'; const bonus = PARTS[o.arm].bonus || {};
     this.poise += o.poise; this.flash[part] = .07;
     if (part === 'body') { this.hp.body -= dmg * (bonus.body || 1); if (this.hp.body <= 0) return this.die(); }
     else {
-      const L = this.d.limbs[part]; dmg *= (bonus.limb || 1) * (this.st === 'recover' && this.a.stuck && (L.side > 0) === (this.side === 'L') ? this.a.stuck : 1);
+      const L = this.d.limbs[part]; dmg *= (bonus.limb || 1) * (this.st === 'recover' && this.a.stuck && !L.leg && (L.side > 0) === (this.side === 'L') ? this.a.stuck : 1);
       if (this.loose[part]) { this.loose[part] -= dmg; if (this.loose[part] <= 0) this.smash(part); }
       else if ((this.hp[part] -= dmg) <= 0) { this.hp[part] = 0; this.loose[part] = this.d.looseHp; Snd.play('loose'); word('ガタガタ', this.J[L.tip], '#ffc928', 1.1); fx.sparks(this.part(part, t1), 16, [0xffc928, 0xffffff], 5); if (G.tgt?.r === this && G.tgt.part === part) G.tgt.part = 'body'; tell('loose', `The ${L.label.toLowerCase()} is loose. Get close and press Tear!`, 6); }
     }
     if (this.poise > this.d.poise && this.st !== 'held') { this.poise = 0; this.cancel(); this.set('stagger'); word('グラッ', this.J.head, '#fff', 1.1); }
   }
   smash(part) { // hit a loose limb too hard and all you get is scrap
-    const L = this.d.limbs[part]; this.gone[part] = true; this.loose[part] = 0; this.part(part, t1); this.J[L.root].visible = false; fx.sparks(t1, 26, [0xff7f1f, 0x3c4152, 0xffc928], 7); fx.scrap(t1, this.d.smashedScrap); fx.star(t1, 'heavy', 3); Snd.play('boom'); word('グシャッ', this.J.core, '#fff', 1.4); G.smashed = true; say(`Smashed! That ${L.label.toLowerCase()} is only scrap now.`, 3);
+    const L = this.d.limbs[part]; this.gone[part] = true; this.loose[part] = 0; this.part(part, t1); this.J[L.root].visible = false; fx.sparks(t1, 26, [0xff7f1f, 0x3c4152, 0xffc928], 7); fx.scrap(t1, this.d.smashedScrap); fx.star(t1, 'heavy', 3); Snd.play('boom'); word('グシャッ', this.J.core, '#fff', 1.4); G.smashed = L.label.toLowerCase(); this.fall(L); say(`Smashed! That ${L.label.toLowerCase()} is only scrap now.`, 3);
   }
+  fall(L) { if (!L.leg) return; this.lame = true; this.stun = L.fall; this.cancel(); this.set('stagger'); word('ドサッ', this.J.core, '#ff7f1f', 1.4); }
   detach(part) { this.gone[part] = true; this.loose[part] = 0; const a = this.J[this.d.limbs[part].root]; scene.attach(a); G.fly.push({ o: a, t: 0, from: a.position.clone(), s: a.scale.x, shrink: this.d.limbs[part].shrink }); }
   die() {
     this.alive = false; this.cancel(); this.set('dead'); this.part('body', t1); fx.star(t1, 'heavy', 6.5); fx.puff(t1, 18, 1, 6); fx.ring(t1, 5.5, 0xffe0a0, .5); fx.sparks(t1, 40, [0xff7f1f, 0xffc928, 0xffffff], 9); fx.scrap(t1, this.d.scrap); fx.kick(.8); Snd.play('boom'); Snd.play('snap'); pulse('lines'); pulse('flash'); word('ドカーン', this.J.core, '#ff7f1f', 1.8);
-    for (const n of this.d.debris) { const j = this.J[n]; if (this.gone[n]) continue; scene.attach(j); G.fly.push({ o: j, t: 0, v: new V3((Math.random() - .5) * 9, 4 + Math.random() * 6, (Math.random() - .5) * 9), w: new V3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3), s: j.scale.x }); }
+    for (const n of this.d.debris) { const j = this.J[n]; if (this.gone[this.limbOf[n]]) continue; scene.attach(j); G.fly.push({ o: j, t: 0, v: new V3((Math.random() - .5) * 9, 4 + Math.random() * 6, (Math.random() - .5) * 9), w: new V3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3), s: j.scale.x }); }
     G.slowT = .55; G.slow = .22; if (G.tgt?.r === this) G.tgt = null;
     if (!G.robots.some(r => r.alive)) { G.mode = 'won'; G.endT = 0; }
   }

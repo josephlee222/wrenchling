@@ -12,7 +12,7 @@ What works:
 - Dodge, slow motion on a last-moment dodge, a finisher on both arm buttons, repairs, scrap, saved progress.
 - The run of fights is in `site/data/fights.js`.
 
-Not in yet: legs, head, eyes, ears, the Foreman boss, other robots, survivors, story.
+Not in yet: head, eyes, ears, the Foreman boss, other robots, survivors, story.
 
 Seen running on a real Android phone (portrait). Frame rate, thumb comfort and difficulty for a person are still unknown.
 
@@ -31,10 +31,21 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - The buttons for a robot's arms take the colour of the arm you would get. Each arm's condition now sits on its own button.
 - Pause has "Skip this fight" for testing.
 
+## Step 3: robotic legs (24 December 2026)
+
+- Every robot has a leg to aim at, wear down and tear off. It falls over, then limps, and can't charge or dash any more.
+- The Loader drops Breaker legs, the Courier drops Swift legs. He tears off one and builds its twin, so legs are worn as a pair.
+- Swift legs: run 6.9 instead of 5.4, longer dodge, two dodges in a row. Breaker legs: run 4.7, 15% less damage, never knocked back, each dodge ends in a stomp. Each pair costs 1 power, out of the same 3 as the arms.
+- Legs wear out and need repair like arms. Broken legs are slow and lose their extras.
+- The workbench has a legs row. The dodge button takes the colour of his legs and shows their condition.
+- With human legs, nothing about earlier fights changed: identical over 224 checkpoints.
+
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
 - `site/data/arms.js`: every arm: power cost, icon, colours, poses, which attacks it uses, which model it builds
+- `site/data/legs.js`: every pair of legs: speed, dodge, extras, model
+- `site/data/parts.js`: the places on his body that take a part, the power limit and repairs
 - `site/data/moves.js`: every attack: damage, timing, reach, poses
 - `site/data/robots.js`: every robot: health, limbs, what each limb drops, its attacks
 - `site/data/fights.js`: which robots are in each fight, and tips
@@ -46,6 +57,8 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 ## Adding things
 
 - New arm: write a model builder in `art.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
+- New legs: a model builder in `art.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
+- New place on the body, such as the head: its own list of parts, then a line in `SLOTS` in `data/parts.js`. The workbench, saves, repairs and power limit follow. What the part does still needs code.
 - New robot: write its model in `art.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
 - New fight: add a line in `data/fights.js`.
 - `test/ext.js` adds a robot and an arm from data only, as a working example.
@@ -54,7 +67,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
 
 ## Decisions
 

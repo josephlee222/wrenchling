@@ -14,5 +14,6 @@ const TIPS = [
   "After a big smash, the Loader's fist sticks in the ground. That is your chance.",
   'Human arms help you heal if you keep out of trouble for a few seconds.',
   'The Courier leaves itself open right after a dash or a second cut.',
+  'A robot that loses a leg falls over, then limps. It can no longer charge or dash.',
   'Dodge at the last moment to slow time down.'
 ];
