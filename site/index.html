@@ -45,7 +45,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #foe{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;gap:5px;width:min(300px,86vw)}
 #foe button{flex:1;border:3px solid var(--ink);border-radius:9px;padding:0;height:44px;position:relative;overflow:hidden;background:#5a4b5c;color:#fff;font-size:14px}
 #foe [data-part=body]{flex:1.7}
-#foe i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(#ff9a4a 50%,var(--orange) 50%)}
+#foe i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(#ffffff40 50%,#fff0 50%) var(--arm,var(--orange))}
 #foe [data-part=body] i{background:linear-gradient(#a9bdb3 50%,#84998f 50%)}
 #foe span{position:relative;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
 #foe .aim{outline:4px solid var(--red);outline-offset:1px}
@@ -110,6 +110,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 @media(max-height:460px){.opts button{min-height:50px;padding:2px 4px}.opts svg{width:21px}#bench .slot{margin-top:5px}#power{margin-top:6px}#bench .acts{padding:6px 16px 10px}#bench .big{padding:8px 16px;min-height:48px}.panel h2{font-size:21px}}
 .mid{left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,410px);max-height:92%;border-radius:20px;padding:20px}
 .mid ul{margin:10px 0 0;padding:0;list-style:none;font-size:15px}.mid li{padding:4px 0}
+@media(max-height:460px){.mid{width:min(92vw,640px);padding:14px 18px}.mid ul{margin-top:4px}.mid li{padding:1px 0}.mid .big{padding:8px 16px;min-height:48px}}
+#padL small,#padR small{position:absolute;left:0;right:0;bottom:-9px;text-align:center;font-size:14px;font-weight:800;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;pointer-events:none}
 @keyframes spin{to{transform:rotate(1turn)}}
 @keyframes blink{50%{opacity:.45}}
 @keyframes glow{50%{background:#fff}}
@@ -160,7 +162,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 
   <section id="pause" class="panel mid" hidden><h2>Paused</h2>
     <ul id="how"></ul>
-    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="full">Full screen</button></div></section>
+    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="skip">Skip this fight</button><button class="plain" id="full">Full screen</button></div></section>
 </div>
 <script>
   // Shown if the 3D library cannot load, so the page never sits on "Loading" for good.

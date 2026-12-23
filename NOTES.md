@@ -10,7 +10,7 @@ What works:
 - Wear an arm down, press Tear, and the Breaker arm is yours. Smash it instead and you only get scrap.
 - Arms: human fist, wrench, Swift (hold for fast cuts), Breaker (hold to charge, let go to slam).
 - Dodge, slow motion on a last-moment dodge, a finisher on both arm buttons, repairs, scrap, saved progress.
-- Fights 1 and 2 have one Loader, fights 3 to 5 have two, fight 6 onwards has three.
+- The run of fights is in `site/data/fights.js`.
 
 Not in yet: legs, head, eyes, ears, the Foreman boss, other robots, survivors, story.
 
@@ -21,6 +21,15 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - Direction: robotic parts the boy wears are human-scaled. Same length as his human arm, elbow and hand in the same places. Robots keep their own big arms; a torn arm shrinks as it flies to him.
 - Only the look and poses changed. Damage, speed, reach and power cost are the same as step 1.
 - Arms, attacks, robots and fights moved into `site/data/`. `test/same.js` compared old and new step by step before the look changed: identical over 224 checkpoints.
+
+## Step 2: the Courier (24 December 2026)
+
+- Second robot. It circles you, dashes past, cuts twice and hops away. It is open right after a dash or the second cut. With no arms left it kicks.
+- Its arms drop Swift, so Swift is now torn off a robot instead of waiting on the bench after fight 1.
+- Fights: 1 Loader, 2 Courier, 3 one of each, 4 two Couriers, 5 two Loaders, 6 onwards two Loaders and a Courier.
+- Robot engine gained data for circling (`orbit`), hopping away (`hop`), follow-up attacks (`then`) and light blade hits (`light`, `slash`). Loader fights are unchanged: identical to step 1.1 over 224 checkpoints.
+- The buttons for a robot's arms take the colour of the arm you would get. Each arm's condition now sits on its own button.
+- Pause has "Skip this fight" for testing.
 
 ## Files
 
@@ -45,7 +54,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node same.js <old site> <new site>` (did a refactor change behaviour).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
 
 ## Decisions
 

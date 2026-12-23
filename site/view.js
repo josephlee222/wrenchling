@@ -5,7 +5,7 @@ function updateFly(dt) {
   G.fly = G.fly.filter(f => {
     f.t += dt;
     if (f.v) { f.v.y -= 20 * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w.x * dt; f.o.rotation.y += f.w.y * dt; f.o.rotation.z += f.w.z * dt; if (f.o.position.y < .35) { f.o.position.y = .35; f.v.y *= -.35; f.v.x *= .6; f.v.z *= .6; f.w.multiplyScalar(.5); } if (f.t > 1.7) f.o.scale.setScalar(f.s * Math.max(0, 1 - (f.t - 1.7) / .5)); if (f.t > 2.2) { f.o.visible = false; return false; } return true; }
-    const u = f.t / .95; t1.set(P.p.x, 1.1, P.p.z); f.o.position.lerpVectors(f.from, t1, ease(clamp(u * 1.3 - .3, 0, 1))); f.o.position.y += Math.sin(clamp(u, 0, 1) * Math.PI) * 2.6; f.o.rotation.x += dt * 9; f.o.scale.setScalar(f.s * (u < .6 ? 1 : lerp(1, .38, (u - .6) / .4)));
+    const u = f.t / .95; t1.set(P.p.x, 1.1, P.p.z); f.o.position.lerpVectors(f.from, t1, ease(clamp(u * 1.3 - .3, 0, 1))); f.o.position.y += Math.sin(clamp(u, 0, 1) * Math.PI) * 2.6; f.o.rotation.x += dt * 9; f.o.scale.setScalar(f.s * (u < .6 ? 1 : lerp(1, f.shrink, (u - .6) / .4)));
     if (u >= 1) { f.o.visible = false; fx.star(t1, 'hit', 1.8); Snd.play('fit'); return false; } return true;
   });
 }
@@ -39,19 +39,21 @@ const banner = t => { $('banner').textContent = t; pulse('banner'); };
 let sayT = 0; const say = (t, s) => { $('hint').textContent = t; sayT = s; };
 const tell = (key, t, s) => { if (!G.hints[key]) { G.hints[key] = 1; say(t, s); } };
 const lesson = () => { for (const s of ['L', 'R']) { const k = armOf(s), l = armData(s).lesson; if (l && !G.hints[k] && !isBroken(s)) return [k, l]; } return null; }; // how to use an arm you haven't mastered yet
+const seen = {}; // last value shown for each readout
 function pads() {
-  for (const s of ['L', 'R']) { const e = $('pad' + s); e.classList.toggle('broke', isBroken(s)); e.style.setProperty('--arm', armData(s).color); e.innerHTML = '<em></em>' + icon(sided(armData(s).icon, s)); }
+  for (const s of ['L', 'R']) { const e = $('pad' + s); e.classList.toggle('broke', isBroken(s)); e.style.setProperty('--arm', armData(s).color); e.innerHTML = '<em></em>' + icon(sided(armData(s).icon, s)) + (armData(s).starter ? '' : '<small></small>'); delete seen['cond' + s]; }
   $('padD').innerHTML = icon('dodge');
 }
 const partLabel = (r, n) => n === 'body' ? 'Body' : r.d.limbs[n].label;
-function foePanel(r) { // one button per part, in the order you see them when it faces you
+function foePanel(r) { // one button per part, in the order you see them when it faces you, coloured like the arm you would get
   const order = [...r.limbs.filter(n => r.d.limbs[n].side < 0), 'body', ...r.limbs.filter(n => r.d.limbs[n].side >= 0)];
-  $('foe').innerHTML = order.map(n => `<button data-part="${n}"><i></i><span>${partLabel(r, n)}</span></button>`).join(''); for (const n of order) delete seen['foe-' + n];
+  $('foe').innerHTML = order.map(n => `<button data-part="${n}"${n === 'body' ? '' : ` style="--arm:${ARMS[r.d.limbs[n].drop].color}"`}><i></i><span>${partLabel(r, n)}</span></button>`).join(''); for (const n of order) delete seen['foe-' + n];
 }
-const seen = {}; const setIf = (k, v, f) => { if (seen[k] !== v) { seen[k] = v; f(v); } };
+const setIf = (k, v, f) => { if (seen[k] !== v) { seen[k] = v; f(v); } };
 function updateHud(dt) {
   setIf('hp', Math.round(P.hp), v => $('hp').firstElementChild.style.transform = `scaleX(${v / 100})`); setIf('cb', Math.round(P.combo), v => { $('combo').firstElementChild.style.transform = `scaleX(${v / 100})`; $('combo').classList.toggle('full', v >= 100); $('both').hidden = v < 100; $('padL').classList.toggle('full', v >= 100); $('padR').classList.toggle('full', v >= 100); });
-  const cond = EXTRA.filter(a => G.arms.L === a || G.arms.R === a).map(a => `${ARMS[a].name} ${Math.ceil(G.cond[a])}%`).join('  '); setIf('meta', `Fight ${G.round}, scrap ${G.scrap}${cond ? '\n' + cond : ''}`, v => { $('meta').innerText = v; });
+  setIf('meta', `Fight ${G.round}, scrap ${G.scrap}`, v => { $('meta').innerText = v; });
+  for (const s of ['L', 'R']) if (!armData(s).starter) setIf('cond' + s, Math.ceil(G.cond[armOf(s)]) + '%', v => { $('pad' + s).lastElementChild.textContent = v; }); // how worn the arm is, on its own button
   const tg = G.tgt, r = tg?.r; if (r) setIf('foeType', r.type, () => foePanel(r)); setIf('foe', !!r && r.st !== 'drop', v => $('foe').style.visibility = v ? 'visible' : 'hidden');
   if (r) for (const e of $('foe').children) { const n = e.dataset.part, id = 'foe-' + n, gone = !!r.gone[n], loose = !gone && r.loose[n] > 0; setIf(id, `${gone}|${loose}|${tg.part === n}|${Math.ceil(r.hp[n] / r.max[n] * 100)}`, () => { e.className = (gone ? 'gone ' : '') + (loose ? 'loose ' : '') + (tg.part === n ? 'aim' : ''); e.firstElementChild.style.transform = `scaleX(${Math.max(0, r.hp[n] / r.max[n])})`; e.lastElementChild.textContent = gone ? 'Gone' : loose ? 'Loose' : partLabel(r, n); }); }
   const aim = $('aim'); if (r && r.st !== 'drop' && P.act?.kind !== 'tear') { r.part(tg.part, t1); project(t1, t2); aim.style.transform = `translate(${t2.x.toFixed(1)}px,${t2.y.toFixed(1)}px)`; setIf('aimv', true, () => aim.style.visibility = 'visible'); setIf('aiml', r.loose[tg.part] > 0, v => aim.classList.toggle('loose', v)); } else setIf('aimv', false, () => aim.style.visibility = 'hidden');

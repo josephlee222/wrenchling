@@ -27,8 +27,8 @@ function fit(s, k) {
   G.arms[s] = k; boy.wear(s, k); P.fit[s] = 1; Snd.play('swing'); $('about').textContent = sided(A.about, s) + note; pads(); drawBench(); save();
 }
 function win() {
-  const f = FIGHTS[Math.min(G.round, FIGHTS.length) - 1], r = G.robots[0].d, first = G.robots.flatMap(q => q.limbs.map(n => q.d.limbs[n].drop)).some(k => !G.owned[k]); G.round++; G.best = Math.max(G.best, G.round - 1);
-  let t = G.got ? `You tore off a ${ARMS[G.got].name} arm in one piece. Try it on.` : !first ? `${r.name} scrapped.` : G.smashed ? 'You smashed the arm, so you only got scrap. Next time, press Tear when it comes loose.' : `The ${r.name} blew up with its arms still on. Next time, tear one off first.`;
+  const f = FIGHTS[Math.min(G.round, FIGHTS.length) - 1], miss = G.robots.find(q => q.limbs.some(n => !G.owned[q.d.limbs[n].drop])), first = !!miss, r = (miss || G.robots[0]).d; G.round++; G.best = Math.max(G.best, G.round - 1);
+  let t = G.got ? `You tore off a ${ARMS[G.got].name} arm in one piece. Try it on.` : !first ? (new Set(G.robots.map(q => q.type)).size > 1 ? 'Robots scrapped.' : `${G.robots.length > 1 ? r.plural : r.name} scrapped.`) : G.smashed ? 'You smashed the arm, so you only got scrap. Next time, press Tear when it comes loose.' : `The ${r.name} blew up with its arms still on. Next time, tear one off first.`;
   if (f.find && !G.owned[f.find]) { G.owned[f.find] = true; t += ` There was a ${ARMS[f.find].name} arm on the bench too.`; } Snd.play('win'); openBench(t);
 }
 function pause(on) { if (on && G.mode === 'fight') { G.was = G.mode; G.mode = 'pause'; $('how').innerHTML = (touch ? ['Drag on the left: move', 'Arm buttons: attack, or hold', 'Blue button: dodge', 'Tap a limb, or its bar at the top: aim', 'Both arms when the yellow bar is full: finisher'] : ['W A S D: move', 'J and K: left and right arm, or hold', 'Space: dodge', 'E: tear a loose arm', 'T or click: aim at a limb', 'J and K together when the yellow bar is full: finisher']).map(x => `<li>${x}</li>`).join(''); only('pause'); } else if (!on && G.mode === 'pause') { G.mode = 'fight'; only(null); } }
@@ -54,6 +54,7 @@ function bind() {
   $('start').onclick = () => { Snd.start(); if (G.round > 1) openBench('Welcome back. Pick your arms for the next fight.'); else startFight(); };
   $('fresh').onclick = () => { Snd.start(); Object.assign(G, { round: 1, scrap: 0, ...freshArms(), hints: {} }); save(); startFight(); };
   $('next').onclick = startFight; $('retry').onclick = startFight; $('toBench').onclick = () => openBench('Patch yourself up and change your arms if you like.'); $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false);
+  $('skip').onclick = () => { G.round++; openBench('Skipped ahead, for testing.'); };
   $('sound').onclick = () => { Snd.mute(Snd.on); $('sound').textContent = Snd.on ? 'Sound is on' : 'Sound is off'; };
   $('full').hidden = !document.fullscreenEnabled; $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await screen.orientation?.lock?.('landscape'); } } catch (_) { } };
   $('fix').onclick = () => { for (const a of EXTRA) if (G.owned[a]) { const n = Math.min(G.scrap, Math.ceil((100 - G.cond[a]) / REPAIR)); G.scrap -= n; G.cond[a] = Math.min(100, G.cond[a] + n * REPAIR); } Snd.play('fit'); word('トンテン', boy.J.torso, '#ffc928', 1.1); wearAll(); drawBench(); save(); };

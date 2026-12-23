@@ -153,12 +153,13 @@ function blade(b, from, to, x, y, z, len) { // curved sword: white blade with a 
   const cut = (pts, d, color) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); s.quadraticCurveTo(...pts[1]); s.quadraticCurveTo(...pts[2]); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 8 }); g.translate(0, 0, -d / 2); g.rotateY(-Math.PI / 2); g.rotateX(Math.PI); b.add(g, color, x, y, z, 0, 0, 0, 1, len, len); };
   cut([[-.09, 0], [-.2, .62, .16, 1.12], [.02, .55, .07, 0]], .028, from); cut([[.07, .05], [.02, .55, .16, 1.1], [.07, .55, .11, .05]], .04, to);
 }
-function swiftArm(mat, side) { // slim white plates, with a short blade along the outside of the forearm
+function swiftArm(mat, side, len) { // slim white plates, with a blade along the outside of the forearm. len: blade length
+  len = len || .56;
   const up = new Builder().sph(.125, COL.white, 0, .01, 0, 0, 0, 0, 1.05, .95, 1.1).cone(.06, .2, COL.white, side * .05, .1, -.1, -1.0, 0, side * -.3)
     .cyl(.05, .058, .2, COL.dark, 0, -.16, 0).cyl(.066, .066, .15, COL.teal, 0, ELBOW, 0, 0, 0, Math.PI / 2);
   const lo = new Builder().cyl(.092, .064, .23, COL.white, 0, -.13, 0).box(.05, .13, .07, COL.teal, side * .085, -.12, .01).cyl(.05, .05, .05, COL.dark, 0, -.25, 0)
     .rb(.12, .12, .12, .035, COL.dark, 0, -.32, 0).rb(.115, .06, .07, .02, COL.white, 0, -.34, .05);
-  blade(lo, COL.white, COL.teal, side * .118, -.05, .02, .56);
+  blade(lo, COL.white, COL.teal, side * .118, -.05, .02, len);
   const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, ELBOW, 0, lo.mesh(mat, inkThin));
   return { arm, fore, tip: joint(fore, 0, -.6, .03) };
 }
@@ -285,6 +286,34 @@ function makeLoader(num) {
     J['arm' + n] = a.arm; J['fore' + n] = a.fore; J['tip' + n] = a.tip;
   }
   J.core = joint(J.body, 0, .7, .4);
+  return { root, J, mats, eye };
+}
+
+function makeCourier(num) { // slim delivery robot on running blades, with a parcel box on its back
+  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat() }, hips = joint(root, 0, 1.0, 0), J = { hips };
+  hips.add(new Builder().rb(.34, .2, .28, .08, COL.dark).rb(.17, .24, .33, .05, COL.white, 0, -.02, 0).cyl(.1, .12, .24, COL.black, 0, .16, 0).mesh(mats.body, inkThin));
+  J.body = joint(hips, 0, .22, 0);
+  const b = new Builder().cyl(.35, .16, .5, COL.white, 0, .3, 0, 0, 0, 0, 1, 1, .7).rb(.62, .16, .4, .07, COL.white, 0, .52, 0).cyl(.13, .15, .12, COL.black, 0, .64, 0)
+    .rb(.2, .2, .1, .04, COL.teal, 0, .4, .2, -.25).rb(.07, .3, .06, .02, COL.black, 0, .2, .17, -.35);
+  for (const s of [-1, 1]) b.rb(.06, .46, .08, .02, COL.tealDark, s * .2, .36, .2, -.2, 0, s * -.12).sph(.1, COL.black, s * .38, .5, 0);
+  J.body.add(b.mesh(mats.body, inkThin));
+  J.box = joint(J.body, 0, .36, -.44); // the parcel box
+  J.box.add(new Builder().rb(.72, .66, .46, .06, COL.teal, 0, 0, 0).rb(.76, .12, .5, .04, COL.tealDark, 0, .31, 0).rb(.74, .07, .48, .02, COL.white, 0, -.2, 0).mesh(mats.body, inkThin));
+  const l1 = sign('速達', .44, .24, '#e5323b', '#fff7e6', { border: true }); l1.position.set(0, .06, -.236); l1.rotation.y = Math.PI; J.box.add(l1);
+  for (const s of [-1, 1]) { const l = sign(num, .26, .2, null, '#fff7e6'); l.position.set(s * .366, .05, 0); l.rotation.y = s * Math.PI / 2; J.box.add(l); }
+  J.head = joint(J.body, 0, .7, .02);
+  const h = new Builder().sph(.25, COL.white, 0, .18, -.02, 0, 0, 0, .92, .96, 1.12).sph(.22, COL.black, 0, .15, .075, 0, 0, 0, .93, .62, .98).rb(.05, .07, .36, .02, COL.teal, 0, .41, -.05, -.12);
+  for (const s of [-1, 1]) h.cyl(.075, .075, .05, COL.tealDark, s * .235, .16, -.02, 0, 0, Math.PI / 2).cone(.05, .46, COL.teal, s * .25, .33, -.17, -.85, 0, s * -.12);
+  J.head.add(h.mesh(mats.body, inkThin));
+  const eye = new THREE.Mesh(new THREE.BoxGeometry(.27, .045, .05), new THREE.MeshBasicMaterial({ color: 0x8ffff0 })); eye.position.set(0, .16, .275); J.head.add(eye);
+  const spring = new THREE.CatmullRomCurve3([[0, 0], [-.05, -.12], [-.13, -.26], [-.1, -.42], [.05, -.505], [.2, -.5]].map(([z, y]) => new V3(0, y, z)));
+  for (const [n, s] of [['L', 1], ['R', -1]]) {
+    J['leg' + n] = joint(hips, s * .16, -.05, 0, new Builder().cyl(.05, .05, .4, COL.dark, 0, -.2, 0).rb(.17, .32, .21, .06, COL.white, 0, -.17, .01).cyl(.068, .068, .16, COL.teal, 0, -.42, 0, 0, 0, Math.PI / 2).mesh(mats.body, inkThin));
+    J['shin' + n] = joint(J['leg' + n], 0, -.42, 0, new Builder().rb(.12, .2, .12, .035, COL.white, 0, -.1, -.01).add(new THREE.TubeGeometry(spring, 14, .032, 6), COL.tealDark, 0, 0, 0, 0, 0, 0, 2, 1, 1).rb(.13, .035, .16, .012, COL.black, 0, -.535, .13).mesh(mats.body, inkThin));
+    const a = swiftArm(mats['arm' + n], s, .9); a.arm.position.set(s * .43, .5, 0); a.arm.scale.setScalar(1.3); J.body.add(a.arm);
+    J['arm' + n] = a.arm; J['fore' + n] = a.fore; J['tip' + n] = a.tip;
+  }
+  J.core = joint(J.body, 0, .35, .1);
   return { root, J, mats, eye };
 }
 

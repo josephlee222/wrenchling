@@ -64,7 +64,7 @@ function tearable() { if (G.mode !== 'fight' || P.hp <= 0) return null; let b = 
 function tear() {
   const b = tearable(); if (!b || P.act?.kind === 'tear' || P.act?.kind === 'hurt') return; const { r, part } = b, s = r.d.limbs[part].side; r.cancel(); r.set('held'); P.inv = 9; P.queue = [];
   const fx1 = Math.sin(r.yaw), fz1 = Math.cos(r.yaw), rx = Math.cos(r.yaw) * s, rz = -Math.sin(r.yaw) * s; // the robot's side that the arm hangs on
-  P.act = { kind: 'tear', t: 0, r, part, sx: P.p.x, sz: P.p.z, ex: r.x + rx * 2.35 + fx1 * 1.0, ez: r.z + rz * 2.35 + fz1 * 1.0, did: false, from: snap() }; Snd.play('creak'); word('ギギギ', r.J[r.d.limbs[part].tip], '#ffc928', 1.2);
+  P.act = { kind: 'tear', t: 0, r, part, sx: P.p.x, sz: P.p.z, ex: r.x + rx * r.d.tearAt[0] + fx1 * r.d.tearAt[1], ez: r.z + rz * r.d.tearAt[0] + fz1 * r.d.tearAt[1], did: false, from: snap() }; Snd.play('creak'); word('ギギギ', r.J[r.d.limbs[part].tip], '#ffc928', 1.2);
 }
 function snapArm(a) {
   a.r.detach(a.part); a.r.flash.body = .15; const p = t1.copy(G.fly[G.fly.length - 1].from); fx.star(p, 'heavy', 5); fx.sparks(p, 34, [0xffc928, 0xffffff, 0xff7f1f], 8); fx.scrap(p, a.r.d.tornScrap); fx.kick(.7); pulse('lines'); pulse('flash'); Snd.play('snap'); wordAt('バキッ！！', p, '#ffc928', 2); G.stop = .16; G.slow = .35; G.slowT = .4; P.combo = Math.min(100, P.combo + 30);
@@ -126,7 +126,7 @@ function updateBoy(dt) {
   else if (G.tgt && can && G.tgt.r.dist() < 7) P.yaw += turn(P.yaw, Math.atan2(G.tgt.r.x - P.p.x, G.tgt.r.z - P.p.z)) * Math.min(1, dt * 8);
   const want = a ? 0 : Math.hypot(vx, vz); P.run = damp(P.run, want, 14, dt); const s0 = P.step; P.step += dt * P.run * 2.5; if (P.run > 3 && Math.floor(s0 / Math.PI) !== Math.floor(P.step / Math.PI)) fx.puff(P.p, 1, .1, .6);
   P.p.x += vx * dt; P.p.z += vz * dt;
-  for (const r of G.robots) if (r.alive && r.st !== 'drop' && a?.kind !== 'tear') { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz) || 1, m = P.act?.kind === 'dodge' ? 1.35 : 1.85; if (d < m) { P.p.x = r.x + dx / d * m; P.p.z = r.z + dz / d * m; } }
+  for (const r of G.robots) if (r.alive && r.st !== 'drop' && a?.kind !== 'tear') { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz) || 1, m = P.act?.kind === 'dodge' ? r.d.block * .73 : r.d.block; if (d < m) { P.p.x = r.x + dx / d * m; P.p.z = r.z + dz / d * m; } }
   const d = Math.hypot(P.p.x, P.p.z); if (d > 12.6) { P.p.x *= 12.6 / d; P.p.z *= 12.6 / d; }
   applyPose(pose || base, pose ? 60 : 16, dt); boy.spinner.rotation.set(roll, spin, 0); boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw;
 }
