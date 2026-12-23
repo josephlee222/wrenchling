@@ -1,0 +1,50 @@
+// Wrenchling prototype: how each arm fights. This is the file to edit when tuning the feel.
+// Poses are written for the RIGHT arm; mirror() flips them for the left.
+// Angles are [pitch, yaw, roll]. An arm at pitch 0 hangs down, -1.57 points forward, -3 points up.
+'use strict';
+const ARMS = {
+  human: { name: 'Human', power: 0, about: 'Costs no power, and helps you heal during a fight.' },
+  swift: { name: 'Swift', power: 1, about: 'Swift: hold the button for a fast run of cuts. Best at cutting arms loose.' },
+  breaker: { name: 'Breaker', power: 2, about: 'Breaker: hold the button to charge, let go to slam. Slow, but hits everything near you.' }
+};
+const POWER = 3; // what the human torso can supply
+
+const mirrorKey = k => k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k;
+const mirror = pose => {
+  if (!pose) return null; const o = {};
+  for (const k in pose) o[mirrorKey(k)] = Array.isArray(pose[k]) ? [pose[k][0], -(pose[k][1] || 0), -(pose[k][2] || 0)] : pose[k];
+  return o;
+};
+const both = m => { m.keysR = m.keys; m.keysL = m.keys.map(([t, p]) => [t, mirror(p)]); return m; };
+
+// d: length, hit: when it lands, go: when the next move may start, lunge: distance closed,
+// stop: freeze on hit, shake: camera kick, poise: how much it staggers, gain: finisher meter
+const MOVES = {
+  fist: [
+    { d: .3, hit: .09, go: .19, dmg: 5, reach: 1.2, lunge: .7, stop: .03, shake: .04, poise: 5, gain: 5, word: 'パン', keys: [[.05, { torso: [.1, -.5, 0], armR: [-1.0, -.4, 0], foreR: [-1.8] }], [.1, { torso: [.2, .6, 0], armR: [-1.6, .1, 0], foreR: [0] }], [.16, { torso: [.2, .6, 0], armR: [-1.6, .1, 0], foreR: [0] }], [.3, null]] },
+    { d: .34, hit: .11, go: .22, dmg: 7, reach: 1.2, lunge: .8, stop: .04, shake: .06, poise: 8, gain: 6, word: 'バン', keys: [[.06, { torso: [.35, -.8, 0], armR: [-.3, -.3, 0], foreR: [-1.7] }], [.12, { torso: [-.1, .7, 0], armR: [-2.0, .3, 0], foreR: [-.5] }], [.2, { torso: [-.1, .7, 0], armR: [-2.0, .3, 0], foreR: [-.5] }], [.34, null]] }
+  ].map(both),
+  wrench: [
+    { d: .44, hit: .17, go: .3, dmg: 10, reach: 1.7, lunge: 1.1, stop: .055, shake: .1, poise: 9, gain: 8, word: 'ガン', arc: .7, keys: [[.1, { torso: [-.1, -.8, 0], armR: [-2.7, -.4, -.2], foreR: [-.9] }], [.18, { torso: [.4, .7, 0], armR: [-.8, .5, 0], foreR: [-.1] }], [.28, { torso: [.4, .75, 0], armR: [-.6, .6, 0], foreR: [-.1] }], [.44, null]] },
+    { d: .42, hit: .15, go: .28, dmg: 10, reach: 1.7, lunge: 1.0, stop: .055, shake: .1, poise: 9, gain: 8, word: 'ガン', arc: -.2, keys: [[.08, { torso: [.1, .9, 0], armR: [-1.5, 1.3, 0], foreR: [-.6] }], [.16, { torso: [.1, -.8, 0], armR: [-1.5, -1.0, 0], foreR: [-.05] }], [.26, { torso: [.1, -.9, 0], armR: [-1.5, -1.1, 0], foreR: [-.05] }], [.42, null]] },
+    { d: .66, hit: .31, go: .52, dmg: 19, reach: 1.8, lunge: 1.8, stop: .1, shake: .24, poise: 24, gain: 12, word: 'ガァン', arc: 1.5, big: true, keys: [[.2, { torso: [-.4, 0, 0], armR: [-3.0, 0, .1], armL: [-3.0, 0, -.1], foreR: [-.8], foreL: [-.8], hipY: .32, legL: [-.7], legR: [.2], shinL: [1.1], shinR: [.9] }], [.31, { torso: [.7, 0, 0], armR: [-.7, 0, .1], armL: [-.7, 0, -.1], foreR: [0], foreL: [0], hipY: -.12, legL: [-.7], shinL: [.7], legR: [.6], shinR: [.3] }], [.46, { torso: [.7, 0, 0], armR: [-.6, 0, .1], armL: [-.6, 0, -.1], foreR: [0], foreL: [0], hipY: -.12, legL: [-.7], shinL: [.7], legR: [.6], shinR: [.3] }], [.66, null]] }
+  ].map(both),
+  swift: [0, 1, 0, 1, 0, 2].map((s, i) => both(s === 2
+    ? { d: .42, hit: .14, go: .34, dmg: 15, reach: 1.9, lunge: 1.4, stop: .07, shake: .14, poise: 14, gain: 8, word: 'ザンッ', arc: 0, spin: true, keys: [[.05, { torso: [.2, -.9, 0], armR: [-1.5, -1.3, 0], foreR: [-.4] }], [.16, { torso: [.2, .7, 0], armR: [-1.55, .7, 0], foreR: [0] }], [.27, { torso: [.2, .8, 0], armR: [-1.55, .9, 0], foreR: [0] }], [.42, null]] }
+    : { d: .2 - i * .008, hit: .065, go: .125 - i * .008, dmg: 7, reach: 1.8, lunge: .8, stop: .022, shake: .045, poise: 3, gain: 4, word: i % 2 ? '' : 'シャッ', arc: s ? .6 : -.6, keys: s
+      ? [[.03, { torso: [.2, .7, 0], armR: [-2.3, 1.0, 0], foreR: [-.5] }], [.08, { torso: [.25, -.6, 0], armR: [-1.0, -.8, 0], foreR: [0] }], [.2, null]]
+      : [[.03, { torso: [.2, -.7, 0], armR: [-1.0, -1.1, 0], foreR: [-.5] }], [.08, { torso: [.25, .6, 0], armR: [-2.1, .6, 0], foreR: [0] }], [.2, null]] })),
+  breaker: [both({ d: .62, hit: .09, go: .46, dmg: 24, reach: 1.9, lunge: 1.6, stop: .1, shake: .36, poise: 34, gain: 15, word: 'ドン', slam: true, keys: [[.09, { torso: [.75, .5, 0], armR: [-.75, .25, 0], foreR: [0], hipY: -.14, legL: [-.8], shinL: [.8], legR: [.6], shinR: [.3] }], [.38, { torso: [.75, .5, 0], armR: [-.65, .25, 0], foreR: [0], hipY: -.14, legL: [-.8], shinL: [.8], legR: [.6], shinR: [.3] }], [.62, null]] })],
+  broken: [both({ d: .5, hit: .16, go: .4, dmg: 2, reach: 1.1, lunge: .4, stop: .02, shake: .02, poise: 1, gain: 1, word: 'スカッ', keys: [[.1, { armR: [-1.0, -.3, 0] }], [.2, { armR: [-.9, .4, 0], torso: [.2, .4, 0] }], [.5, null]] })]
+};
+const CHARGE = { pose: { torso: [-.3, -.75, 0], armR: [-2.75, -.35, -.25], foreR: [-.75], armL: [-1.1, .3, .2], foreL: [-.9], legL: [-.55], shinL: [.5], legR: [.5], shinR: [.5], hipY: -.08 }, min: .24, full: .8 };
+CHARGE.R = CHARGE.pose; CHARGE.L = mirror(CHARGE.pose);
+const POSE = {
+  pull: { torso: [.35, 0, 0], armL: [-1.5, 0, -.1], armR: [-1.5, 0, .1], foreL: [-.2], foreR: [-.2], legL: [-.7], shinL: [.9], legR: [.5], shinR: [.4], hipY: -.1 },
+  yank: { torso: [-.65, .3, 0], armL: [-2.2, 0, .2], armR: [-2.4, 0, -.2], foreL: [-1.1], foreR: [-.9], legL: [-.9], shinL: [.7], legR: [.5], shinR: [.2], hipY: -.06 },
+  hurt: { torso: [-.6, .2, 0], head: [-.4, 0, 0], armL: [-1, 0, .9], armR: [-1, 0, -.9], legL: [-.6], shinL: [.5], legR: [.2], shinR: [.4] },
+  tuck: { torso: [1.0, 0, 0], head: [.6, 0, 0], armL: [-1.2, 0, 0], armR: [-1.2, 0, 0], foreL: [-1.2], foreR: [-1.2], legL: [-1.7], legR: [-1.7], shinL: [1.9], shinR: [1.9], hipY: -.2 },
+  down: { torso: [.5, 0, 0], head: [.5, 0, 0], armL: [-.3, 0, .2], armR: [-.3, 0, -.2], legL: [-1.4], shinL: [1.6], legR: [.2], shinR: [1.6], hipY: -.3 },
+  show: { torso: [0, .1, 0], head: [0, -.05, 0], armL: [-.35, .1, .4], armR: [-.35, -.1, -.4], foreL: [-.5], foreR: [-.5], legL: [-.05, 0, .1], legR: [.05, 0, -.1] },
+  hero: { torso: [0, -.25, 0], head: [-.05, .25, 0], armL: [-.15, 0, .3], foreL: [-1.1], armR: [-2.55, -.25, -.35], foreR: [-.9], legL: [-.15, 0, .16], shinL: [.1], legR: [.15, 0, -.16], shinR: [.1] }
+};
