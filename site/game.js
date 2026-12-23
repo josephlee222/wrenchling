@@ -24,7 +24,7 @@ function loop(now) {
   if (ms > 0 && ms < 200 && G.mode === 'fight') { frames++; slowN += ms; if (frames === 80) { const avg = slowN / frames; frames = slowN = 0; if (avg > 25) { if (G.pr > 1.01) { G.pr = Math.max(1, G.pr * .78); resize(); } else if (R3.shadowMap.enabled && avg > 30) { R3.shadowMap.enabled = false; sun.castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } } } }
 }
 async function boot(saved) {
-  try { await Promise.race([Promise.all([document.fonts.load('40px "Dela Gothic One"', '安全第一廃材置場注意修理工07ドン'), document.fonts.load('40px "Dela Gothic One"', 'Wrenchling')]), new Promise(r => setTimeout(r, 2500))]); } catch (_) { }
+  try { await Promise.race([Promise.all([document.fonts.load('40px "Dela Gothic One"', '安全第一廃材置場注意修理工07ドン速達高電圧'), document.fonts.load('40px "Dela Gothic One"', 'Wrenchling')]), new Promise(r => setTimeout(r, 2500))]); } catch (_) { }
   try { R3 = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('start').textContent = 'This browser cannot show 3D'; self.WRENCH = 1; return; }
   G.pr = Math.min(devicePixelRatio || 1, 2); R3.shadowMap.enabled = true; R3.shadowMap.type = THREE.PCFShadowMap;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xf3b088, 34, 135); camera = new THREE.PerspectiveCamera(50, 1, .1, 400);

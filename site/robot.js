@@ -1,6 +1,7 @@
 // The robot engine. It runs any robot described in data/robots.js and knows nothing about a particular one.
 'use strict';
 const flip = (v, o) => v && [v[0], (v[1] || 0) * o, (v[2] || 0) * o];
+const D_ZAP = '#ffe14d'; // colour of electric sound words
 const other = s => s === 'L' ? 'R' : 'L';
 class Robot {
   constructor(type, i) {
@@ -9,7 +10,7 @@ class Robot {
     const mat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide });
     this.tele = {}; // the red warning on the ground, one per attack
     for (const [n, a] of Object.entries(this.d.attacks)) {
-      const g = a.shape === 'circle' ? new THREE.CircleGeometry(1, 40) : a.shape === 'fan' ? new THREE.CircleGeometry(1, 30, -Math.PI / 2 - a.angle + .05, a.angle * 2 - .1) : new THREE.PlaneGeometry(a.width, 1).translate(0, -.5, 0);
+      const g = a.shape === 'circle' ? new THREE.CircleGeometry(1, 40) : a.shape === 'fan' ? new THREE.CircleGeometry(1, 30, -Math.PI / 2 - a.angle + .05, a.angle * 2 - .1) : new THREE.PlaneGeometry(a.width, 1).translate(0, -.5, 0); // 'line' and 'strip'
       const o = new THREE.Group(), base = new THREE.Mesh(g, mat(0xe5323b)), fill = new THREE.Mesh(g, mat(0xff3b1f)); base.rotation.x = fill.rotation.x = -Math.PI / 2; fill.position.y = .01; o.add(base, fill); o.visible = false; scene.add(o); this.tele[n] = { o, fill };
     }
   }
@@ -17,7 +18,7 @@ class Robot {
     for (const r of this.rest) { r.parent.add(r.o); r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); r.o.visible = true; }
     const n = round - 1, g = this.d.grow; this.max = {}; for (const k in this.d.hp) this.max[k] = Math.round(this.d.hp[k] * (1 + n * g.hp)); this.hp = { ...this.max };
     this.loose = {}; this.gone = {}; this.flash = {}; for (const k in this.hp) this.flash[k] = 0; this.fast = Math.max(g.fastest, 1 - n * g.haste); this.pw = 1 + n * g.power;
-    this.stun = 0; this.lame = false; this.orb = this.d.orbit && Math.random() < .5 ? -1 : 1; this.orbT = 0; this.x = x; this.z = z; this.y = 13; this.vy = 0; this.yaw = Math.atan2(P.p.x - x, P.p.z - z); this.st = 'drop'; this.t = 0; this.wait = wait; this.cool = .8; this.poise = 0; this.walk = 0; this.alive = true; this.kx = this.kz = 0; this.atk = null; this.a = null; this.hitP = null;
+    this.stun = 0; this.frozen = 0; this.proof = 0; this.lame = false; this.orb = this.d.orbit && Math.random() < .5 ? -1 : 1; this.orbT = 0; this.x = x; this.z = z; this.y = 13; this.vy = 0; this.yaw = Math.atan2(P.p.x - x, P.p.z - z); this.st = 'drop'; this.t = 0; this.wait = wait; this.cool = .8; this.poise = 0; this.walk = 0; this.alive = true; this.kx = this.kz = 0; this.atk = null; this.a = null; this.hitP = null;
     this.root.visible = true; scene.add(this.root); this.hide(); this.place();
   }
   hide() { for (const k in this.tele) this.tele[k].o.visible = false; }
@@ -44,14 +45,26 @@ class Robot {
     if (a.shape === 'circle') {
       if (a.aim === 'self') this.hitP = { x: this.x, z: this.z }; else if (u <= .62 || !this.hitP) { const r = clamp(near, a.aim[0], a.aim[1]); this.hitP = { x: this.x + fxn * r, z: this.z + fzn * r }; }
       o.position.set(this.hitP.x, .05, this.hitP.z); o.scale.setScalar(a.radius);
-    } else { o.position.set(this.x, .05, this.z); o.rotation.y = this.yaw + (a.shape === 'line' ? Math.PI : 0); if (a.shape === 'line') o.scale.set(1, 1, a.length); else o.scale.setScalar(a.radius); }
-    o.visible = true; if (a.shape === 'line') te.fill.scale.set(1, u, 1); else te.fill.scale.setScalar(u);
+    } else { o.position.set(this.x, .05, this.z); o.rotation.y = this.yaw; if (a.length) o.scale.set(1, 1, a.length); else o.scale.setScalar(a.radius); }
+    o.visible = true; if (a.length) te.fill.scale.set(1, u, 1); else te.fill.scale.setScalar(u);
   }
   strike(near, want) {
-    const a = this.a; fx.kick(a.light ? .1 : .32); Snd.play(a.light ? 'cutair' : 'boom');
-    if (a.shape === 'fan') { if (near < a.reach && Math.abs(turn(this.yaw, want)) < a.angle) hurt(a.dmg * this.pw, this, a.push); if (!a.light) Snd.play('swing'); this.slash(); word(a.word, this.J.core, '#fff', 1.2); }
-    else { const d = Math.hypot(P.p.x - this.hitP.x, P.p.z - this.hitP.z); fx.puff(t1.set(this.hitP.x, 0, this.hitP.z), 12, a.radius * .5, 4); fx.ring(t1, a.radius * 1.25, 0xfff0d0); word(a.word, this.J.core, '#ff7f1f', 1.4); if (d < a.radius + .25) hurt(a.dmg * this.pw, this, a.push); }
+    const a = this.a; fx.kick(a.light ? .1 : .32); Snd.play(a.zap ? 'shock' : a.light ? 'cutair' : 'boom'); if (a.zap) this.lightning();
+    if (a.shape === 'strip') { const dx = P.p.x - this.x, dz = P.p.z - this.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), ahead = dx * s + dz * c; word(a.word, this.J.core, D_ZAP, 1.2); if (ahead > 0 && ahead < a.length + .2 && Math.abs(dx * c - dz * s) < a.width / 2 + .2) hurt(a.dmg * this.pw, this, a.push, a.numb); }
+    else if (a.shape === 'fan') { if (near < a.reach && Math.abs(turn(this.yaw, want)) < a.angle) hurt(a.dmg * this.pw, this, a.push, a.numb); if (!a.light) Snd.play('swing'); this.slash(); word(a.word, this.J.core, '#fff', 1.2); }
+    else { const d = Math.hypot(P.p.x - this.hitP.x, P.p.z - this.hitP.z); fx.puff(t1.set(this.hitP.x, 0, this.hitP.z), 12, a.radius * .5, 4); fx.ring(t1, a.radius * 1.25, 0xfff0d0); word(a.word, this.J.core, a.zap ? D_ZAP : '#ff7f1f', 1.4); if (d < a.radius + .25) hurt(a.dmg * this.pw, this, a.push, a.numb); }
     this.end(a.rest);
+  }
+  tips() { return this.sides().map(s => this.J['tip' + s].getWorldPosition(new V3())); }
+  lightning() { // what an electric attack looks like when it goes off
+    const a = this.a, s = Math.sin(this.yaw), c = Math.cos(this.yaw), tip = this.J['tip' + this.side].getWorldPosition(t2);
+    if (a.shape === 'circle') return fx.shockwave(this.hitP.x, this.hitP.z, a.radius, this.tips());
+    const far = a.length || a.reach; for (let i = 0; i < 3; i++) { const o = (i - 1) * (a.width || 1) * .3; fx.arc(tip, t3.set(this.x + s * far + c * o, a.length ? .1 : 1, this.z + c * far - s * o), i === 1 ? .16 : .09, .26 + i * .04, a.length ? .45 : .22); }
+  }
+  shock(t) { // a stun from electricity. Afterwards it can't be frozen again for a few seconds
+    if (!this.alive || this.st === 'held' || this.st === 'drop' || this.stun) return;
+    if (this.d.grounded) return tell('grounded-' + this.type, `Electricity can't freeze the ${this.d.name}.`, 3);
+    if (this.proof > 0) return; this.cancel(); this.poise = 0; this.frozen = t; this.proof = t + 4; this.set('frozen'); word('ビリビリ', this.J.head, D_ZAP, 1.3); Snd.play('shock');
   }
   slash() { const s = this.a.slash; if (s) fx.slash(t1.set(this.x, s.y, this.z), this.yaw, (s.tilt || 0) * (this.side === 'L' ? 1 : -1), s.color, s.size, .2); }
   hop() { // jump away from you, or to the side if the fence is behind it
@@ -63,7 +76,7 @@ class Robot {
     for (const k in this.flash) { this.flash[k] = Math.max(0, this.flash[k] - dt); const m = this.m.mats[k], lit = this.flash[k] > 0; m.emissive.setHex(lit ? 0xffffff : this.isLoose(k) && Math.sin(G.time * 22) > .2 ? 0x8a5a00 : 0); m.emissiveIntensity = lit ? .55 : 1; }
     if (!this.alive) { if (T > 2.6) this.root.visible = false; return; }
     const near = this.dist(), want = Math.atan2(P.p.x - this.x, P.p.z - this.z), fighting = G.mode === 'fight' && P.hp > 0; let pz = {}, k = 9, speed = 0, dir = 0; // dir: which way it walks, measured from where it faces
-    this.poise = Math.max(0, this.poise - dt * 14); this.cool -= dt;
+    this.poise = Math.max(0, this.poise - dt * 14); this.cool -= dt; this.proof -= dt;
     this.kx = damp(this.kx, 0, 6, dt); this.kz = damp(this.kz, 0, 6, dt); this.x += this.kx * dt; this.z += this.kz * dt;
     if (this.y && this.st !== 'drop' && this.st !== 'hop') this.y = damp(this.y, 0, 18, dt);
     if (this.st === 'drop') {
@@ -82,6 +95,7 @@ class Robot {
     } else if (this.st === 'windup') {
       const a = this.a, u = Math.min(1, T / (a.windup * this.fast)); if (u <= .62) this.yaw += turn(this.yaw, want) * Math.min(1, dt * 5);
       this.aim(u, near); pz = this.pose('windup'); if (pz.body) pz.body[2] = Math.sin(G.time * 60) * .03 * u;
+      if (a.zap && Math.random() < dt * (8 + u * 16)) for (const q of this.tips()) fx.crackle(q, .3 + u * .3, .035 + u * .03);
       if (a.smoke && Math.random() < dt * 20) fx.puff(t1.set(this.x - Math.sin(this.yaw), 0, this.z - Math.cos(this.yaw)), 1, .4, 1);
       if (u >= 1) { this.set('strike'); this.did = false; this.hitP ||= { x: this.x, z: this.z }; if (a.go) { Snd.play('cutair'); word(a.go, this.J.head, '#fff', 1.2); } }
     } else if (this.st === 'strike') {
@@ -92,16 +106,17 @@ class Robot {
         const wall = Math.hypot(this.x, this.z) > 11.9; if (T > a.time || wall) { if (wall && a.wallWord) { fx.kick(.4); Snd.play('boom'); word(a.wallWord, this.J.core, '#ff7f1f', 1.3); } this.end(wall && a.wallRest || a.rest); }
       } else if (T >= a.at && !this.did) { this.did = true; this.strike(near, want); }
     } else if (this.st === 'recover') {
-      pz = this.pose('rest'); if (this.a.dizzy) { pz.body = [.3, 0, Math.sin(G.time * 5) * .12]; pz.head = [.2, Math.sin(G.time * 6) * .5, 0]; }
+      pz = this.pose('rest'); if (this.a.steam && Math.random() < dt * 16) fx.steam(this.J.core.getWorldPosition(t1)); if (this.a.dizzy) { pz.body = [.3, 0, Math.sin(G.time * 5) * .12]; pz.head = [.2, Math.sin(G.time * 6) * .5, 0]; }
       if (T / this.restT >= 1) { if (this.a.hop && !this.lame) this.hop(); else { this.set('idle'); this.cool = (D.rest[0] + Math.random() * D.rest[1]) * this.fast; } }
     } else if (this.st === 'hop') {
       const h = D.hop, u = Math.min(1, T / h.time); this.x += Math.sin(this.hopA) * h.speed * dt; this.z += Math.cos(this.hopA) * h.speed * dt; this.y = Math.sin(u * Math.PI) * h.height; this.yaw += turn(this.yaw, want) * Math.min(1, dt * D.turn); pz = { ...D.poses.hop }; k = 18;
       if (u >= 1) { this.y = 0; this.set('idle'); this.cool = (D.rest[0] + Math.random() * D.rest[1]) * this.fast; fx.puff(t1.set(this.x, 0, this.z), 5, .4, 2); }
     } else if (this.st === 'stagger') { pz = { ...(this.stun ? D.poses.fall : D.poses.stagger) }; if (T > (this.stun || D.stagger)) { this.stun = 0; if (D.hop && !this.lame) this.hop(); else { this.set('idle'); this.cool = .5; } } }
+    else if (this.st === 'frozen') { pz = { ...D.poses.stagger }; const b = pz.body || [0]; pz.body = [b[0] * .5, 0, Math.sin(G.time * 75) * .07]; pz.head = [-.2, Math.sin(G.time * 60) * .15, 0]; k = 26; if (Math.random() < dt * 22) fx.crackle(this.J.core.getWorldPosition(t1), .9, .07); if (T > this.frozen) { this.set('idle'); this.cool = .5; } }
     else if (this.st === 'held') { pz.body = [-.1, 0, Math.sin(G.time * 45) * .05]; k = 20; }
     if (speed) { // walking, or running when it charges
       const w = D.gait, fast = this.st === 'strike'; this.x += Math.sin(this.yaw + dir) * speed * dt; this.z += Math.cos(this.yaw + dir) * speed * dt; const a = this.walk; this.walk += dt * (fast ? w.run : w.walk); const s = Math.sin(this.walk), c = Math.cos(this.walk);
-      pz.legL = [s * w.swing]; pz.legR = [-s * w.swing]; pz.shinL = [Math.max(0, c) * w.swing + w.bend]; pz.shinR = [Math.max(0, -c) * w.swing + w.bend]; pz.hipY = Math.abs(s) * .1 - .05; pz.body ||= [.08, 0, s * .05]; if (dir) pz.body = [pz.body[0], 0, -Math.sin(dir) * .16];
+      pz.legL = [s * w.swing]; pz.legR = [-s * w.swing]; pz.shinL = [Math.max(0, c) * w.swing + w.bend]; pz.shinR = [Math.max(0, -c) * w.swing + w.bend]; pz.hipY = Math.abs(s) * (w.bob ?? .1) - .05; if (w.wheels) for (const n of w.wheels) J[n].rotation.x += speed * dt / w.size; pz.body ||= [.08, 0, s * .05]; if (dir) pz.body = [pz.body[0], 0, -Math.sin(dir) * .16];
       if (!fast && Math.floor(a / Math.PI) !== Math.floor(this.walk / Math.PI)) { fx.puff(t1.set(this.x, 0, this.z), w.dust, w.dust * .23, 1.2); if (near < 7 && w.shake) fx.kick(w.shake); }
     }
     if (this.lame && !this.stun) { const b = pz.body || [0]; pz.body = [b[0], b[1] || 0, (b[2] || 0) - .13]; pz.legL ||= [-.1, 0, -.1]; } // leaning over the leg it has left
@@ -112,7 +127,7 @@ class Robot {
       j.rotation.x = damp(j.rotation.x, g[0], q, dt); j.rotation.y = damp(j.rotation.y, g[1] || 0, q, dt); j.rotation.z = damp(j.rotation.z, (g[2] || 0) + jit, q, dt);
     }
     J.hips.position.y = damp(J.hips.position.y, D.stand + (pz.hipY || 0), k * 1.3, dt);
-    this.m.eye.material.color.setHex(this.st === 'windup' || this.st === 'strike' ? 0xff2a1f : this.st === 'recover' || this.st === 'stagger' ? 0x9fb8c8 : D.eye);
+    this.m.eye.material.color.setHex(this.st === 'windup' || this.st === 'strike' ? 0xff2a1f : this.st === 'recover' || this.st === 'stagger' || this.st === 'frozen' ? 0x9fb8c8 : D.eye);
     for (const n of this.limbs) if (this.isLoose(n) && Math.random() < dt * 14) { this.J[D.limbs[n].root].getWorldPosition(t1); fx.sparks(t1, 2, [0xffc928, 0xffffff], 2.4); }
     this.place();
   }
@@ -123,7 +138,7 @@ class Robot {
   }
   cancel() { this.hide(); this.hitP = null; }
   hit(part, dmg, o) { // o.arm: which of your parts landed it
-    if (!this.alive) return; if (this.gone[part]) part = 'body'; const bonus = PARTS[o.arm].bonus || {};
+    if (!this.alive) return; if (this.gone[part]) part = 'body'; const bonus = PARTS[o.arm].bonus || {}; if (this.st === 'recover' && this.a.open) dmg *= this.a.open;
     this.poise += o.poise; this.flash[part] = .07;
     if (part === 'body') { this.hp.body -= dmg * (bonus.body || 1); if (this.hp.body <= 0) return this.die(); }
     else {

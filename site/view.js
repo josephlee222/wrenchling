@@ -70,7 +70,7 @@ function updateHud(dt) {
   sayT -= dt; if (sayT <= 0 && G.mode === 'fight') {
     let h = ''; const H1 = G.hints, k = touch;
     if (!H1.move) { h = k ? 'Drag anywhere on the left to move.' : 'Move with W A S D.'; if ((G.moved || 0) > .5) H1.move = 1; }
-    else if (!H1.aim && r) { h = k ? `Tap the ${r.d.name}'s arm or leg to aim at it.` : `Click the ${r.d.name}'s arm or leg to aim at it, or press T.`; if (tg.part !== 'body') H1.aim = 1; }
+    else if (!H1.aim && r) { const what = r.arms.length < r.limbs.length ? 'arm or leg' : 'arm'; h = k ? `Tap the ${r.d.name}'s ${what} to aim at it.` : `Click the ${r.d.name}'s ${what} to aim at it, or press T.`; if (tg.part !== 'body') H1.aim = 1; }
     else if (!H1.loose) h = 'Hit one limb until it comes loose. Dodge when the ground turns red.';
     else if (!H1.tear && G.robots.some(q => q.alive && q.limbs.some(n => q.isLoose(n)))) h = 'A limb is loose. Get close and press Tear!';
     else if (P.combo >= 100 && !H1.both) h = 'Finisher ready. Press both arm buttons together!';

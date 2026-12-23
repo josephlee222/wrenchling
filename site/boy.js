@@ -34,17 +34,22 @@ function land(a) {
   const m = a.m, s = a.side, arm = armOf(s), look = STYLE[a.kind], fxn = Math.sin(P.yaw), fzn = Math.cos(P.yaw); let tg = aimAt();
   if (m.arc !== undefined) fx.slash(t1.set(P.p.x + fxn * .5, 1.0, P.p.z + fzn * .5), P.yaw, (m.arc || 0) * (s === 'L' ? -1 : 1), look.trail, look.trailSize + (m.spin ? .5 : 0));
   const inReach = r => r.alive && r.st !== 'drop' && r.dist() - r.d.radius < m.reach + .5;
+  const hand = m.zap && boy.J['tip' + s].getWorldPosition(new V3());
   if (m.slam) { t1.set(P.p.x + fxn * 1.3, 0, P.p.z + fzn * 1.3); fx.ring(t1, 2.4 + a.mult * 1.2, 0xffd9a0, .35); fx.puff(t1, 10, .8, 4 + a.mult); }
   if (tg && !inReach(tg.r)) { const alt = G.robots.find(inReach); tg = alt ? { r: alt, part: 'body' } : null; }
-  if (!tg) { if (m.slam) { Snd.play('boom'); fx.kick(.2); } if (look.miss) word(look.miss, boy.J.head, '#fff', 1); return; }
+  if (!tg) { if (m.zap) { fx.arc(hand, t1.set(P.p.x + fxn * 2.8, .1, P.p.z + fzn * 2.8), .05); Snd.play('zap'); } if (m.slam) { Snd.play('boom'); fx.kick(.2); } if (look.miss) word(look.miss, boy.J.head, '#fff', 1); return; }
   const r = tg.r, part = r.gone[tg.part] ? 'body' : tg.part, dmg = m.dmg * a.mult, heavy = m.slam || m.big;
-  r.part(part, t1); t1.lerp(t2.set(P.p.x, 1.1, P.p.z), .32); fx.star(t1, look.star || (heavy ? 'heavy' : 'hit'), look.starSize ? look.starSize + (m.spin ? 1 : 0) : heavy ? 2.6 + a.mult * .5 : 1.7);
+  r.part(part, t1); if (m.zap) { fx.arc(hand, t1, m.big ? .2 : .1, m.big ? .3 : .13); if (m.big) for (let i = 0; i < 2; i++) fx.arc(hand, t1, .06, .26, .7); } t1.lerp(t2.set(P.p.x, 1.1, P.p.z), m.zap ? .1 : .32); fx.star(t1, look.star || (heavy ? 'heavy' : 'hit'), look.starSize ? look.starSize * (m.big ? 2.2 : 1) + (m.spin ? 1 : 0) : heavy ? 2.6 + a.mult * .5 : 1.7);
   fx.sparks(t1, heavy ? 18 : 6, look.sparks, heavy ? 7 : 4.5); if (m.word) wordAt(m.word, t1, look.word, heavy ? 1.1 + a.mult * .22 : .85);
-  Snd.play(look.hit); if (m.big) Snd.play('punch');
+  Snd.play(look.hit); if (m.big) Snd.play(m.zap ? 'shock' : 'punch');
   G.stop = m.stop * (m.slam ? .7 + a.mult * .45 : 1); fx.kick(m.shake * (m.slam ? .5 + a.mult * .45 : 1)); if (m.slam && a.mult > 1.8) pulse('lines');
   r.kx += fxn * m.poise * .05 * a.mult; r.kz += fzn * m.poise * .05 * a.mult;
   if (m.slam) for (const q of G.robots) if (q.alive && q.st !== 'drop' && q.dist() - q.d.radius < 1.6 + a.mult) for (const n of ['body', ...q.limbs]) if (!(q === r && n === part) && !q.gone[n] && !q.loose[n]) q.hit(n, dmg * .3, { arm, poise: 0 });
-  r.hit(part, dmg, { arm, poise: m.poise * a.mult }); if (!a.fin) P.combo = Math.min(100, P.combo + m.gain); G.hits = (G.hits || 0) + 1;
+  r.hit(part, dmg, { arm, poise: m.poise * a.mult }); if (m.stun) { r.shock(m.stun); if (m.chain) jump(r, m, dmg * m.pass, arm); } if (!a.fin) P.combo = Math.min(100, P.combo + m.gain); G.hits = (G.hits || 0) + 1;
+}
+function jump(from, m, dmg, arm) { // the shock leaps from robot to robot, always to the closest one left
+  const left = G.robots.filter(q => q !== from && q.alive && q.st !== 'drop'); let a = from.part('body', new V3());
+  while (left.length) { const gap = q => Math.hypot(q.x - from.x, q.z - from.z); left.sort((x, y) => gap(x) - gap(y)); const q = left.shift(); if (gap(q) > m.chain) return; const b = q.part('body', new V3()); for (let i = 0; i < 2; i++) fx.arc(a, b, i ? .09 : .22, .4, .5 + i * .3); fx.star(b, 'volt', 2.2); q.hit('body', dmg, { arm, poise: 0 }); q.shock(m.stun); from = q; a = b; G.jumps = (G.jumps || 0) + 1; }
 }
 function dodge() {
   const d = legs().dodge, again = P.dodgeCd > 0; if (again && (P.extra <= 0 || (P.act?.kind === 'dodge' && P.act.t < .16))) return;
@@ -57,15 +62,15 @@ function stomp(s) { // Breaker legs land hard
   fx.ring(P.p, s.radius * 1.2, 0xffd9a0, .35); fx.puff(P.p, 9, .7, 4); fx.kick(.22); Snd.play('punch'); word(s.word, boy.J.hips, '#ff9a3a', 1);
   for (const r of G.robots) if (r.alive && r.st !== 'drop' && r.dist() - r.d.radius < s.radius) { const d = r.dist() || 1; r.kx += (r.x - P.p.x) / d * 3; r.kz += (r.z - P.p.z) / d * 3; r.part('body', t1); fx.star(t1, 'hit', 1.7); r.hit('body', s.dmg, { arm: G.legs, poise: s.poise }); P.combo = Math.min(100, P.combo + 6); G.hints[G.legs] = 1; }
 }
-function hurt(dmg, r, push) {
+function hurt(dmg, r, push, numb = 0) { // numb: extra seconds before he can act again
   if (P.hp <= 0 || G.mode !== 'fight') return;
   if (P.inv > 0) { if (P.act?.kind === 'dodge' && P.perfect) { P.perfect = false; G.slow = .25; G.slowT = .45; P.combo = Math.min(100, P.combo + 22); word('ヒラリ', boy.J.head, '#8ffff0', 1.3); say('Perfect dodge!', 1.2); } return; }
   const hyper = P.act?.kind === 'charge' && P.act.t > P.act.c.full, L = legs(); if (hyper) dmg *= .5; dmg *= L.tough || 1;
-  P.hp -= dmg; P.calm = 0; P.flash = .12; Snd.play('hurt'); fx.kick(.5); pulse('ouch'); fx.star(t2.set(P.p.x, 1.1, P.p.z), 'hurt', 2.4); G.stop = .07; word('ぐっ', boy.J.head, '#ff8a7a', 1);
+  P.hp -= dmg; P.calm = 0; P.flash = .12; Snd.play('hurt'); fx.kick(.5); pulse('ouch'); fx.star(t2.set(P.p.x, 1.1, P.p.z), 'hurt', 2.4); G.stop = .07; if (numb) word('ビリビリ', boy.J.head, '#ffe14d', 1.2); else word('ぐっ', boy.J.head, '#ff8a7a', 1);
   for (const s in SLOTS) { const a = wornAt(s), A = PARTS[a]; if (!A.starter && G.cond[a] > 0) { G.cond[a] = Math.max(0, G.cond[a] - dmg * A.wear); if (G.cond[a] <= 0) { word('バキン', boy.J['fore' + s] || boy.J.hips, '#ff7f1f', 1.3); say(`Your ${A.name} ${SLOTS[s].noun} broke. Repair ${SLOTS[s].pair ? 'them' : 'it'} at the workbench.`, 3); pads(); } } }
   if (P.hp <= 0) { P.hp = 0; P.act = { kind: 'ko', t: 0, from: snap() }; P.queue = []; G.slow = .3; G.slowT = .8; Snd.play('lose'); G.mode = 'ko'; G.endT = 0; return; }
   if (L.steady && !hyper) { P.inv = .55; word('ガシッ', boy.J.hips, '#ff9a3a', 1); return; }
-  if (!hyper) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz) || 1; P.act = { kind: 'hurt', t: 0, vx: dx / d * 7 * push, vz: dz / d * 7 * push, from: snap() }; P.queue = []; P.inv = .75; }
+  if (!hyper) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz) || 1; P.act = { kind: 'hurt', t: 0, numb, vx: dx / d * 7 * push, vz: dz / d * 7 * push, from: snap() }; P.queue = []; P.inv = .75 + numb; }
 }
 function tearable() { if (G.mode !== 'fight' || P.hp <= 0) return null; let b = null; for (const r of G.robots) if (r.alive && r.st !== 'drop' && r.dist() < 3.9) for (const s of r.limbs) if (r.isLoose(s)) { r.J[r.d.limbs[s].root].getWorldPosition(t1); const d = t1.distanceTo(P.p); if (!b || d < b.d) b = { r, part: s, d }; } return b; }
 function tear() {
@@ -112,7 +117,7 @@ function updateBoy(dt) {
   if (a) {
     a.t += dt;
     if (a.m) {
-      const t = a.t * a.speed; if (t < a.m.hit) { vx = a.vx; vz = a.vz; } if (!a.did && t >= a.m.hit) { a.did = true; land(a); }
+      const t = a.t * a.speed; if (t < a.m.hit) { vx = a.vx; vz = a.vz; } else if (a.m.walk && !a.fin) { vx = mv.x * a.m.walk; vz = mv.z * a.m.walk; } if (!a.did && t >= a.m.hit) { a.did = true; land(a); }
       pose = keyed(a.m['keys' + a.side], t, a.from, base); if (a.m.spin) spin = ease(clamp(t / .3, 0, 1)) * Math.PI * 2 * (a.side === 'L' ? -1 : 1); if (a === P.act && t >= a.m.d) { P.chain[a.side] = { k: a.kind, n: a.step, t: G.time }; P.act = null; if (a.fin) P.inv = .3; }
       if (t > a.m.go && mv.lengthSq() > .1 && !a.fin && !P.held[a.side]) P.act = null;
     } else if (a.kind === 'charge') {
@@ -122,7 +127,7 @@ function updateBoy(dt) {
       $('pad' + a.side).firstElementChild?.style.setProperty('--c', c);
       if ((!P.held[a.side] && a.t > a.c.min) || a.t > a.c.max) { $('pad' + a.side).firstElementChild?.style.setProperty('--c', 0); begin(movesOf(a.side), a.side, 0, 1 + c * a.c.power); if (c > (armData(a.side).lesson?.charge ?? 9)) G.hints[armOf(a.side)] = 1; }
     } else if (a.kind === 'dodge') { const u = a.t / a.d.time, f = 1 - u * .55; vx = a.vx * f; vz = a.vz * f; pose = toward(POSE.tuck, a.from, base, a.t / .07); roll = ease(clamp(u, 0, 1)) * Math.PI * 2 * (a.back ? -1 : 1); if (u >= 1) { P.act = null; if (a.d.stomp) stomp(a.d.stomp); } }
-    else if (a.kind === 'hurt') { const u = a.t / .42; vx = a.vx * (1 - u); vz = a.vz * (1 - u); pose = toward(POSE.hurt, a.from, base, a.t / .07); if (u >= 1) P.act = null; }
+    else if (a.kind === 'hurt') { const u = Math.min(1, a.t / .42); vx = a.vx * (1 - u); vz = a.vz * (1 - u); pose = toward(POSE.hurt, a.from, base, a.t / .07); if (a.numb) { pose.torso[2] += Math.sin(G.time * 80) * .09; if (Math.random() < dt * 26) fx.crackle(t1.set(P.p.x, .9, P.p.z), .5); } if (a.t >= .42 + a.numb) P.act = null; }
     else if (a.kind === 'tear') {
       const u = ease(clamp(a.t / .2, 0, 1)); P.p.x = lerp(a.sx, a.ex, u); P.p.z = lerp(a.sz, a.ez, u); a.r.J[a.r.d.limbs[a.part].root].getWorldPosition(t1); if (!a.did) P.yaw += turn(P.yaw, Math.atan2(t1.x - P.p.x, t1.z - P.p.z)) * Math.min(1, dt * 14);
       if (!a.did) { pose = toward(a.r.d.limbs[a.part].leg ? POSE.pullLow : POSE.pull, a.from, base, a.t / .16); pose.torso[0] -= clamp((a.t - .25) * 1.3, 0, .5); pose.torso[2] += Math.sin(G.time * 55) * .05; if (Math.random() < dt * 30) fx.sparks(t1, 1, [0xffc928, 0xffffff], 3.5); a.r.J[a.r.d.limbs[a.part].root].rotation.z += a.r.d.limbs[a.part].side * dt * .7; a.r.kx = a.r.kz = 0; }
@@ -142,6 +147,7 @@ function applyPose(pose, k, dt) {
   J.hips.position.y = damp(J.hips.position.y, .64 + (pose.hipY || 0), k, dt);
   for (const s of ['L', 'R']) { if (P.fit[s] <= 0) continue; P.fit[s] = Math.max(0, P.fit[s] - dt / .22); const g = boy.parts[s].socket, o = s === 'L' ? 1 : -1, u = P.fit[s]; g.position.x = o * (.27 + u * u * .9); g.scale.setScalar(1 + Math.sin(u * Math.PI) * .22); if (!u) { fx.kick(.12); Snd.play('fit'); J['arm' + s].getWorldPosition(t1); fx.star(t1, armData(s).snap || 'hit', .8); wordAt('カチッ', t1, '#fff', 1); fx.sparks(t1, 10, [0xffffff, 0xffc928], 2.5); } }
   if (P.fit.legs > 0) { const u = P.fit.legs = Math.max(0, P.fit.legs - dt / .22); for (const [n, o] of [['legL', 1], ['legR', -1]]) { J[n].position.x = o * (.1 + u * u * .7); J[n].scale.setScalar(1 + Math.sin(u * Math.PI) * .22); } if (!u) { fx.kick(.12); Snd.play('fit'); J.shinL.getWorldPosition(t1); fx.star(t1, LEGS[G.legs].snap || 'hit', .8); wordAt('カチッ', t1, '#fff', 1); fx.sparks(t1, 10, [0xffffff, 0xffc928], 2.5); } }
+  for (const s of ['L', 'R']) if (armData(s).crackle && !isBroken(s) && Math.random() < dt * 5) fx.crackle(J['tip' + s].getWorldPosition(t1), .11, .014);
   P.blink -= dt; boy.face.material.map = P.blink < 0 || P.act?.kind === 'hurt' || P.act?.kind === 'ko' ? boy.shut : boy.open; if (P.blink < -.11) P.blink = 1.6 + Math.random() * 3;
   boy.mat.emissive.setHex(P.flash > 0 ? 0xff5a4a : 0);
 }

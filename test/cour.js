@@ -10,5 +10,5 @@ const run = require('./run'), bot = require('./bot'); (async () => { await run({
   // no arms left: it should kick and dash
   await p.evaluate(() => { G.round = 2; startFight(); const r = G.robots[0]; S = { atk: {}, st: {}, far: 0, gap: [], maxY: 0 }; P.hp = 1e6; r.hp.body = 1e6; }); await go(2); await p.evaluate(() => { const r = G.robots[0]; for (const n of r.limbs) { r.gone[n] = true; r.J[r.d.limbs[n].root].visible = false; } }); await go(40, bot(['L']).replace('dodge();return;', '') + watch); console.log('no arms', await info());
   // stand still at the fence for a minute: it must never leave the yard or stall
-  await p.evaluate(() => { G.round = 4; startFight(); S = { atk: {}, st: {}, far: 0, gap: [], maxY: 0 }; P.hp = 1e6; P.p.set(12, 0, 0); }); await go(60, watch); console.log('two at the fence', await info());
+  await p.evaluate(() => { G.round = 6; FIGHTS[5] = { robots: ['courier', 'courier'] }; startFight(); S = { atk: {}, st: {}, far: 0, gap: [], maxY: 0 }; P.hp = 1e6; P.p.set(12, 0, 0); }); await go(60, watch); console.log('two at the fence', await info());
 }); })();

@@ -6,7 +6,7 @@ Concept doc: https://claude.ai/artifact/CHoZFHDnSCvFb7GHRAhwqf
 ## Step 1: first fight (24 December 2026)
 
 What works:
-- One scrapyard arena, one enemy type (the Loader) and a workbench between fights.
+- One scrapyard arena, one enemy type (the Loader) and a workbench between fights. (More robots came in later steps.)
 - Wear an arm down, press Tear, and the Breaker arm is yours. Smash it instead and you only get scrap.
 - Arms: human fist, wrench, Swift (hold for fast cuts), Breaker (hold to charge, let go to slam).
 - Dodge, slow motion on a last-moment dodge, a finisher on both arm buttons, repairs, scrap, saved progress.
@@ -48,6 +48,16 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - A card warns you before you tap it when another part would come off or move over. Parts he doesn't have yet name the robot that drops them.
 - Fights are unchanged: identical to step 3 over 224 checkpoints.
 
+## Step 4: the Welder and the Volt arm (24 December 2026)
+
+- The Welder rolls on tracks, so it has no legs to tear. It shocks the floor all round it, sends lightning along the ground from a distance, and jabs up close. After a big shock it overheats: it steams, and takes 30% more damage. With no arms left it rams you or lets go of all its power at once.
+- Being hit by electricity leaves you unable to act a little longer. Breaker legs shrug that off, as they do every knock.
+- Its arms drop the Volt arm (2 power, human-sized). Hold to zap from a distance and keep walking. Every fourth zap freezes a robot for 1.4 seconds and jumps to the others. The same robot can't be frozen again for 4 seconds, and the Welder can't be frozen at all.
+- Fights are now: Loader, Courier, Welder, then mixed pairs, then all three.
+- A saved game that is already past fight 3 meets the Welder alone first. This works for any robot added later: give it a fight of its own in `data/fights.js`.
+- Fixed: the red strip that warns of the Loader's charge and the Courier's dash was drawn behind them. It now points at you.
+- Loader and Courier fights are otherwise unchanged: identical over 224 checkpoints, apart from a rounding fix of half a centimetre in how far a hit pushes you.
+
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
@@ -75,7 +85,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
 
 ## Decisions
 

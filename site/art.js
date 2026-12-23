@@ -7,7 +7,7 @@ const COL = {
   skin: 0xffcfa3, hair: 0x2a2440, jacket: 0x31448f, jacketDark: 0x22306b, shorts: 0xcdb58a, boot: 0x7a4630, sole: 0xf3ead6,
   steel: 0xa9b4c0, dark: 0x3c4152, black: 0x24232f, red: 0xe5323b, cream: 0xf2e3c2,
   orange: 0xff7f1f, orangeDark: 0xd95d12, yellow: 0xffc928, white: 0xf7fbff, teal: 0x17bfae, tealDark: 0x0d8f88,
-  loader: 0x8fa39a, loaderDark: 0x64786f
+  loader: 0x8fa39a, loaderDark: 0x64786f, volt: 0xffdf3d, copper: 0xc4682f
 };
 
 // ---------- toon look ----------
@@ -162,6 +162,20 @@ function swiftArm(mat, side, len) { // slim white plates, with a blade along the
   blade(lo, COL.white, COL.teal, side * .118, -.05, .02, len);
   const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, ELBOW, 0, lo.mesh(mat, inkThin));
   return { arm, fore, tip: joint(fore, 0, -.6, .03) };
+}
+
+const cable = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), 10, r, 6);
+const GLOW = new THREE.MeshBasicMaterial({ color: 0xfffbd0 });
+function voltArm(mat, side) { // bare copper coils and cables, with a two-pronged spark gap for a hand
+  const up = new Builder().sph(.12, COL.volt, 0, .015, 0, 0, 0, 0, 1.08, .85, 1.08).cyl(.03, .045, .06, COL.white, side * .04, .125, 0).sph(.032, COL.steel, side * .04, .165, 0)
+    .cyl(.045, .045, .24, COL.black, 0, -.15, 0).cyl(.07, .07, .17, COL.dark, 0, ELBOW, 0, 0, 0, Math.PI / 2).cyl(.05, .05, .185, COL.volt, 0, ELBOW, 0, 0, 0, Math.PI / 2)
+    .add(cable([[side * .05, .02, -.09], [side * .07, -.12, -.15], [side * .03, -.27, -.07]], .017), COL.black);
+  const lo = new Builder().cyl(.088, .078, .08, COL.volt, 0, -.065, 0).cyl(.042, .042, .2, COL.black, 0, -.17, 0).cyl(.078, .062, .055, COL.volt, 0, -.25, 0).rb(.11, .05, .09, .02, COL.dark, 0, -.292, 0)
+    .add(cable([[side * -.06, -.05, -.05], [side * -.1, -.16, -.08], [side * -.05, -.27, -.04]], .015), COL.red);
+  for (let i = 0; i < 3; i++) { up.tor(.06, .02, COL.copper, 0, -.105 - i * .044, 0, Math.PI / 2); lo.tor(.07, .021, COL.copper, 0, -.124 - i * .045, 0, Math.PI / 2); }
+  for (const s of [-1, 1]) lo.rb(.032, .1, .042, .01, COL.steel, s * .045, -.345, 0, 0, 0, s * .3).rb(.03, .07, .036, .01, COL.steel, s * .043, -.405, 0, 0, 0, s * -.45);
+  const arm = joint(null, 0, 0, 0, up.mesh(mat, inkThin)), fore = joint(arm, 0, ELBOW, 0, lo.mesh(mat, inkThin)), spark = new THREE.Mesh(new THREE.SphereGeometry(.027, 8, 6), GLOW); spark.position.y = -.375; fore.add(spark);
+  return { arm, fore, tip: joint(fore, 0, -.38, 0) };
 }
 
 // ---------- legs ----------
@@ -335,6 +349,36 @@ function makeCourier(num) { // slim delivery robot on running blades, with a par
     J['arm' + n] = a.arm; J['fore' + n] = a.fore; J['tip' + n] = a.tip;
   }
   J.core = joint(J.body, 0, .35, .1);
+  return { root, J, mats, eye };
+}
+
+function makeWelder(num) { // a squat transformer on rubber tracks, with a welding mask for a face
+  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat() }, hips = joint(root, 0, .66, 0), J = { hips };
+  hips.add(new Builder().rb(.86, .24, .95, .08, COL.dark, 0, -.12, 0).cyl(.34, .38, .2, COL.black, 0, .06, 0).mesh(mats.body));
+  for (const [n, s] of [['L', 1], ['R', -1]]) {
+    const t = new Builder().rb(.34, .52, 1.4, .25, COL.black, 0, .27, 0).rb(.4, .1, 1.0, .04, COL.volt, 0, .55, 0).rb(.36, .08, .3, .03, COL.volt, 0, .47, .6, .75, 0, 0).rb(.36, .08, .3, .03, COL.volt, 0, .47, -.6, -.75, 0, 0);
+    for (let i = -2; i < 3; i++) t.box(.37, .05, .09, COL.dark, 0, .02, i * .23); for (const z of [-.7, .7]) for (const y of [.2, .34]) t.box(.37, .08, .05, COL.dark, 0, y, z);
+    J['track' + n] = joint(root, s * .58, 0, 0, t.mesh(mats.body));
+    for (const [m, z] of [['F', .38], ['B', -.38]]) J['wheel' + n + m] = joint(J['track' + n], s * .16, .27, z, new Builder().cyl(.19, .19, .08, COL.steel, 0, 0, 0, 0, 0, Math.PI / 2).box(.1, .32, .07, COL.dark, 0, 0, 0).box(.1, .07, .32, COL.dark, 0, 0, 0).mesh(mats.body, inkThin));
+  }
+  J.body = joint(hips, 0, .16, 0);
+  const b = new Builder().cyl(.47, .54, .86, COL.volt, 0, .45, 0).cyl(.56, .58, .1, COL.black, 0, .06, 0).cyl(.5, .5, .07, COL.black, 0, .86, 0).cyl(.3, .42, .14, COL.dark, 0, .95, 0)
+    .rb(.56, .4, .16, .05, COL.dark, 0, .62, .44).rb(.2, .12, .05, .02, COL.cream, .14, .52, .52).cyl(.04, .04, .05, COL.red, -.16, .52, .53, Math.PI / 2, 0, 0);
+  for (let i = 0; i < 3; i++) b.tor(.545 - i * .008, .042, COL.copper, 0, .17 + i * .095, 0, Math.PI / 2);
+  for (const s of [-1, 1]) { b.cyl(.19, .19, .36, COL.black, s * .56, .72, 0, 0, 0, Math.PI / 2); for (let i = 0; i < 3; i++) b.cyl(.075 - i * .012, .085 - i * .012, .07, COL.white, s * .34, .96 + i * .075, -.16); b.sph(.075, COL.steel, s * .34, 1.2, -.16); } // two insulators, like the ones on a power pole
+  J.body.add(b.mesh(mats.body));
+  const l1 = sign('高電圧', .46, .17, '#ffdf3d', '#1c1a2b', { border: true }); l1.position.set(0, .73, .523); J.body.add(l1);
+  J.tank = joint(J.body, 0, .5, -.6); // two gas bottles
+  const g = new Builder().rb(.74, .1, .34, .03, COL.black, 0, .1, .03).rb(.74, .1, .34, .03, COL.black, 0, -.22, .03);
+  for (const [s, c] of [[-1, COL.red], [1, COL.loader]]) g.cyl(.155, .155, .72, c, s * .18, -.04, 0).sph(.155, c, s * .18, .32, 0).cyl(.05, .05, .1, COL.steel, s * .18, .5, 0).add(cable([[s * .18, .52, 0], [s * .34, .6, .16], [s * .42, .42, .4]], .03), COL.black);
+  J.tank.add(g.mesh(mats.body)); const l2 = sign(num, .26, .2, null, '#fff7e6'); l2.position.set(-.18, -.06, -.162); l2.rotation.y = Math.PI; J.tank.add(l2);
+  J.head = joint(J.body, 0, 1.02, .05);
+  const h = new Builder().sph(.24, COL.black, 0, .2, -.05).rb(.56, .5, .3, .13, COL.dark, 0, .22, .12, -.08).rb(.42, .22, .08, .04, COL.black, 0, .27, .265, -.08).rb(.3, .14, .2, .06, COL.dark, 0, -.01, .16, -.3).rb(.12, .06, .34, .02, COL.volt, 0, .49, .06, -.1);
+  for (const s of [-1, 1]) h.cyl(.085, .085, .07, COL.volt, s * .29, .24, .02, 0, 0, Math.PI / 2).box(.03, .16, .02, COL.steel, s * .09, .04, .285, -.3);
+  J.head.add(h.mesh(mats.body, inkThin));
+  const eye = new THREE.Mesh(new THREE.BoxGeometry(.32, .11, .05), new THREE.MeshBasicMaterial({ color: 0xfff38a })); eye.position.set(0, .275, .295); eye.rotation.x = -.08; J.head.add(eye);
+  for (const [n, s] of [['L', 1], ['R', -1]]) { const a = voltArm(mats['arm' + n], s); a.arm.position.set(s * .82, .74, 0); a.arm.scale.setScalar(1.8); J.body.add(a.arm); J['arm' + n] = a.arm; J['fore' + n] = a.fore; J['tip' + n] = a.tip; }
+  J.core = joint(J.body, 0, .5, .35);
   return { root, J, mats, eye };
 }
 

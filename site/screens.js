@@ -3,9 +3,11 @@
 // ---------- screens ----------
 const only = id => { for (const n of ['title', 'bench', 'down', 'pause']) $(n).hidden = n !== id; };
 function wearAll() { for (const s in SLOTS) boy.wear(s, wornAt(s)); pads(); }
+const nextFight = () => FIGHTS.find(f => f.robots.length === 1 && f.robots[0] === G.intro[0]) || FIGHTS[Math.min(G.round, FIGHTS.length) - 1];
+const passed = f => { G.intro = G.intro.filter(t => !f.robots.includes(t)); G.round++; };
 function startFight() {
   only(null); $('hud').hidden = false; G.mode = 'fight'; Object.assign(P, { hp: 100, combo: 0, act: null, buf: null, queue: [], inv: 1, yaw: Math.PI, run: 0 }); P.held.L = P.held.R = false; P.p.set(0, 0, 5.5); G.fly = []; G.tgt = null; G.got = []; G.smashed = false; G.cam.yaw = -.3; G.slow = 1; G.slowT = 0; G.stop = 0; sayT = 0;
-  const list = FIGHTS[Math.min(G.round, FIGHTS.length) - 1].robots, n = list.length, used = new Set(); for (const r of G.pool) { r.root.visible = false; r.hide(); }
+  G.fight = nextFight(); const list = G.fight.robots, n = list.length, used = new Set(); for (const r of G.pool) { r.root.visible = false; r.hide(); }
   G.robots = list.map(type => { let r = G.pool.find(q => q.type === type && !used.has(q)); if (!r) G.pool.push(r = new Robot(type, G.pool.length)); used.add(r); return r; }); // robots are reused between fights
   G.robots.forEach((r, i) => r.reset(G.round, (i - (n - 1) / 2) * 5, -2.5 - (i % 2) * 2, .35 + i * .5)); G.tgt = { r: G.robots[0], part: 'body' };
   wearAll(); banner('Fight ' + G.round); boy.root.position.copy(P.p); boy.root.updateMatrixWorld(true); neck(t1); scarves.forEach(s => s.reset(t1)); updateCamera(0, true); updateHud(0);
@@ -32,7 +34,7 @@ function drawBench() {
   }).join('');
   $('points').innerHTML = `<p class="pro">${sided(PARTS[worn].pro, s)}</p><p class="con">${sided(PARTS[worn].con, s)}</p>`;
   const need = EXTRA.reduce((n, a) => n + (G.owned[a] ? Math.ceil((100 - G.cond[a]) / REPAIR) : 0), 0), f = $('fix'); f.disabled = !need || !G.scrap; $('purse').textContent = G.scrap + ' scrap'; f.innerHTML = !need ? 'All repaired' : G.scrap ? `Repair all<small>${Math.min(need, G.scrap)} scrap</small>` : 'Repair all<small>needs scrap</small>';
-  const foes = {}; for (const t of FIGHTS[Math.min(G.round, FIGHTS.length) - 1].robots) foes[t] = (foes[t] || 0) + 1; $('next').innerHTML = `Start fight ${G.round}<small>${Object.entries(foes).map(([t, n]) => n > 1 ? `${n} ${ROBOTS[t].plural}` : ROBOTS[t].name).join(' and ')}</small>`;
+  const foes = {}; for (const t of nextFight().robots) foes[t] = (foes[t] || 0) + 1; $('next').innerHTML = `Start fight ${G.round}<small>${Object.entries(foes).map(([t, n]) => n > 1 ? `${n} ${ROBOTS[t].plural}` : ROBOTS[t].name).join(', ').replace(/, ([^,]*)$/, ' and $1')}</small>`;
   measureStage();
 }
 function pickSlot(s) { if (G.slot === s) return; G.slot = s; Snd.play('tap'); drawBench(); }
@@ -55,7 +57,7 @@ function fit(s, k) {
   Snd.play('swing'); if (off.length) tellBench(`Not enough power for both, so the ${off.join(' and ')} came off.`); else if ($('loot').classList.contains('alert')) tellBench('Ready when you are.', false); pads(); drawBench(); save();
 }
 function win() {
-  const f = FIGHTS[Math.min(G.round, FIGHTS.length) - 1], miss = G.robots.flatMap(r => r.limbs.map(n => ({ r, l: r.d.limbs[n] }))).find(m => !G.owned[m.l.drop]), r = (miss?.r || G.robots[0]).d; G.round++; G.best = Math.max(G.best, G.round - 1);
+  const f = G.fight, miss = G.robots.flatMap(r => r.limbs.map(n => ({ r, l: r.d.limbs[n] }))).find(m => !G.owned[m.l.drop]), r = (miss?.r || G.robots[0]).d; passed(f); G.best = Math.max(G.best, G.round - 1);
   const pair = G.got.length === 1 && SLOT_OF[G.got[0]].pair;
   let t = G.got.length ? `You tore off a ${G.got.map(k => `${PARTS[k].name} ${SLOT_OF[k].one}`).join(' and a ')}${pair ? ' and built its twin. Try them on.' : G.got.length > 1 ? '. Try them on.' : ' in one piece. Try it on.'}`
     : !miss ? (new Set(G.robots.map(q => q.type)).size > 1 ? 'Robots scrapped.' : `${G.robots.length > 1 ? r.plural : r.name} scrapped.`)
@@ -84,9 +86,9 @@ function bind() {
   addEventListener('blur', () => { input.keys = {}; release('L'); release('R'); pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); Snd.ctx?.suspend(); } else Snd.ctx?.resume(); });
   addEventListener('contextmenu', e => e.preventDefault());
   $('start').onclick = () => { Snd.start(); if (G.round > 1) openBench('Welcome back. Pick your arms for the next fight.'); else startFight(); };
-  $('fresh').onclick = () => { Snd.start(); Object.assign(G, { round: 1, scrap: 0, ...freshArms(), hints: {} }); save(); startFight(); };
+  $('fresh').onclick = () => { Snd.start(); Object.assign(G, { round: 1, intro: [], scrap: 0, ...freshArms(), hints: {} }); save(); startFight(); };
   $('next').onclick = startFight; $('retry').onclick = startFight; $('toBench').onclick = () => openBench('Patch yourself up and change your arms if you like.'); $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false);
-  $('skip').onclick = () => { G.round++; openBench('Skipped ahead, for testing.'); };
+  $('skip').onclick = () => { passed(G.fight); openBench('Skipped ahead, for testing.'); };
   $('sound').onclick = () => { Snd.mute(Snd.on); $('sound').textContent = Snd.on ? 'Sound is on' : 'Sound is off'; };
   $('full').hidden = !document.fullscreenEnabled; $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await screen.orientation?.lock?.('landscape'); } } catch (_) { } };
   $('fix').onclick = () => { for (const a of EXTRA) if (G.owned[a]) { const n = Math.min(G.scrap, Math.ceil((100 - G.cond[a]) / REPAIR)); G.scrap -= n; G.cond[a] = Math.min(100, G.cond[a] + n * REPAIR); } Snd.play('fit'); word('トンテン', boy.J.torso, '#ffc928', 1.1); wearAll(); drawBench(); save(); };

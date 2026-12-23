@@ -2,7 +2,7 @@
 
 A phone-first 3D action game with an anime look. You play a boy with a wrench who tears parts off robots and wears them.
 
-This is an early prototype: one scrapyard, two kinds of robot, and arms and legs to swap between fights.
+This is an early prototype: one scrapyard, three kinds of robot, and arms and legs to swap between fights.
 
 ## Run it
 

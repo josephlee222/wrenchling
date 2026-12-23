@@ -25,6 +25,14 @@ const ARMS = {
     finisher: [[0, 3.4]], last: true,                              // last: this arm ends the finisher
     swing: .8, idle: { arm: [-.45, .1, .22], fore: [-.8], breathes: true },
     lesson: { text: 'Hold the orange button to charge, let go to slam.', charge: .6 }
+  },
+  volt: {
+    name: 'Volt', power: 2, build: voltArm, moves: 'volt', icon: 'volt', color: '#ffe14d', snap: 'volt', crackle: true, // crackle: small sparks at the hand
+    pro: 'Hold to zap from a distance. Every fourth zap freezes a robot and jumps to the others.', con: 'Weak hits, and takes 2 power.',
+    wear: .6, spare: 15,
+    finisher: [[0, 2], [1, 2], [2, 2], [3, 3]], last: true,
+    idle: { arm: [-.5, .1, .2], fore: [-.95], breathes: true }, run: { arm: [.35, 0, .3], fore: [-.75] },
+    lesson: { text: 'Hold the yellow button. The fourth zap freezes them.', step: 3 }
   }
 };
-const FINISHERS = { 'breaker,swift': 'Cyclone Crusher', 'swift': 'Thousand Cuts', 'breaker': 'Yard Breaker', '': 'Wrench Rush' }; // by the robotic arms worn, in alphabetical order
+const FINISHERS = { 'breaker,swift': 'Cyclone Crusher', 'swift': 'Thousand Cuts', 'breaker': 'Yard Breaker', 'volt': 'Thunder Rush', 'swift,volt': 'Storm Blades', 'breaker,volt': 'Thunder Breaker', '': 'Wrench Rush' }; // by the robotic arms worn, in alphabetical order
