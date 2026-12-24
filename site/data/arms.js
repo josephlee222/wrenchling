@@ -15,7 +15,7 @@ const ARMS = {
     bonus: { limb: 1.5 }, wear: .6, spare: 15,                     // wear: condition lost per point of damage taken
     finisher: [[0, 1.3], [1, 1.3], [2, 1.3], [3, 1.3], [4, 1.3], [5, 1.3]],
     idle: { arm: [-.1, .1, .3], fore: [-.7] }, run: { arm: [.9, 0, .35], fore: [-.2] },
-    lesson: { text: 'Hold the teal button for a run of cuts.', step: 4 } // shown until you reach this step of the combo
+    lesson: { text: 'Hold [the teal button|<arm>] for a run of cuts.', step: 4 } // shown until you reach this step of the combo
   },
   breaker: {
     name: 'Breaker', power: 2, build: breakerWorn, moves: 'breaker', icon: 'breaker', color: '#ff7f1f',
@@ -24,7 +24,7 @@ const ARMS = {
     charge: { min: .24, full: .8, max: 2.4, power: 1.7, walk: 1.9 }, // seconds to start, to fill, to give up; extra damage at full
     finisher: [[0, 3.4]], last: true,                              // last: this arm ends the finisher
     swing: .8, idle: { arm: [-.45, .1, .22], fore: [-.8], breathes: true },
-    lesson: { text: 'Hold the orange button to charge, let go to slam.', charge: .6 }
+    lesson: { text: 'Hold [the orange button|<arm>] to charge, let go to slam.', charge: .6 }
   },
   volt: {
     name: 'Volt', power: 2, build: voltArm, moves: 'volt', icon: 'volt', color: '#ffe14d', snap: 'volt', crackle: true, // crackle: small sparks at the hand
@@ -32,7 +32,7 @@ const ARMS = {
     wear: .6, spare: 15,
     finisher: [[0, 2], [1, 2], [2, 2], [3, 3]], last: true,
     idle: { arm: [-.5, .1, .2], fore: [-.95], breathes: true }, run: { arm: [.35, 0, .3], fore: [-.75] },
-    lesson: { text: 'Hold the yellow button. The fourth zap freezes them.', step: 3 }
+    lesson: { text: 'Hold [the yellow button|<arm>]. The fourth zap freezes them.', step: 3 }
   },
   magnet: {
     name: 'Magnet', power: 2, build: magnetArm, moves: 'magnet', icon: 'magnet', color: '#ff7d6e',
@@ -40,7 +40,7 @@ const ARMS = {
     wear: .6, spare: 15, tear: 7.5,                                // tear: how far away a loose limb can be
     finisher: [[0, 1.5], [1, 2], [2, 2.6]], last: true,
     idle: { arm: [-.4, .1, .2], fore: [-.8], breathes: true }, run: { arm: [.3, 0, .3], fore: [-.8] },
-    lesson: { text: 'Hold the red button: a pull, then two heavy punches.', step: 2 }
+    lesson: { text: 'Hold [the red button|<arm>]: a pull, then two heavy punches.', step: 2 }
   }
 };
 const FINISHERS = { 'breaker,swift': 'Cyclone Crusher', 'swift': 'Thousand Cuts', 'breaker': 'Yard Breaker', 'volt': 'Thunder Rush', 'swift,volt': 'Storm Blades', 'breaker,volt': 'Thunder Breaker', 'magnet': 'Scrap Magnet', 'magnet,swift': 'Blade Magnet', 'magnet,volt': 'Electromagnet', 'breaker,magnet': 'Wrecking Yard', '': 'Wrench Rush' }; // by the robotic arms worn, in alphabetical order

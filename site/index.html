@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Wrenchling</title>
-<meta name="description" content="A boy with a wrench tears parts off robots and wears them. A 3D action game for your phone.">
+<meta name="description" content="A boy with a wrench tears parts off robots and wears them. A 3D action game for phones and Windows PCs.">
 <meta name="theme-color" content="#f3b088">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
-<meta name="claude:search" content="A playable 3D action game prototype called Wrenchling. You are a boy with a wrench fighting a big orange-armed Loader robot in a seaside scrapyard, tearing off its arm and fitting it as your own. Anime look with flat colours, ink outlines and manga sound words. Works with touch, or with a keyboard; a boss-fight or robot brawler demo.">
+<meta name="claude:search" content="A playable 3D action game prototype called Wrenchling. You are a boy with a wrench fighting a big orange-armed Loader robot in a seaside scrapyard, tearing off its arm and fitting it as your own. Anime look with flat colours, ink outlines and manga sound words. Works with touch, or with a mouse and keyboard; a boss-fight or robot brawler demo.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
@@ -90,7 +90,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #both{position:absolute;right:14px;bottom:215px;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:9px;padding:2px 9px;font-size:14px}
 #stick{position:absolute;width:112px;height:112px;margin:-56px;border:4px solid rgba(28,26,43,.6);border-radius:50%;background:rgba(255,247,230,.32);left:92px;bottom:74px}
 #stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border:4px solid var(--ink);border-radius:50%;background:var(--paper)}
-#keys{position:absolute;left:14px;bottom:12px;font-size:14px;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
+#grab{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:8px 16px}
 #words{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #words b{position:absolute;font:400 30px/1 var(--show);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;opacity:0;white-space:nowrap}
 #words .go{animation:word .6s ease-out forwards}
@@ -171,6 +171,13 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #weak{position:absolute;left:0;top:0;width:54px;height:54px;margin:-27px;visibility:hidden;color:#38d98a}#weak svg{width:100%;height:100%;stroke-width:4.5;animation:pulse .4s infinite alternate;filter:drop-shadow(0 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink)) drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink))}
 #foe .spot{box-shadow:inset 0 0 0 4px #38d98a}#foe .spot::after{content:"";position:absolute;right:4px;top:4px;width:9px;height:9px;background:#38d98a;border:2px solid var(--ink);transform:rotate(45deg)}
 #pads small{position:absolute;left:0;right:0;bottom:-9px;text-align:center;font-size:14px;font-weight:800;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;pointer-events:none}
+/* on a computer: keys on the buttons, and room for a wider pause screen */
+kbd{font:800 13px/1 "M PLUS Rounded 1c",system-ui,sans-serif;background:var(--ink);color:#fff;border-radius:7px;padding:4px 7px;pointer-events:none;white-space:nowrap}
+#pads kbd{position:absolute;top:-11px;left:50%;transform:translateX(-50%);font-size:12px}#corner kbd{position:absolute;top:40px;left:50%;transform:translateX(-50%);font-size:11px}#tear kbd,#use kbd,#both kbd{margin-left:9px;font-size:16px;vertical-align:middle}#both kbd{font-size:12px;background:#fff;color:var(--ink);padding:2px 6px}
+#speed{display:none}.pc #speed{display:flex;align-items:center;gap:8px}#speed span{margin-left:4px}#speed .plain{width:42px;padding:0;font-size:20px;line-height:1}#speed .plain:disabled{opacity:.4}#speed b{min-width:22px;text-align:center;font-size:18px}
+.pc .tilt{display:none}.pc #tear,.pc #use{right:auto;left:50%;top:auto;bottom:96px;translate:-50% 0;transform:none}.pc #tear{animation-name:pulse}
+.pc #pause{width:min(92vw,620px)}.pc #how{display:grid;grid-template-columns:auto 1fr;column-gap:14px}.pc #how li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;padding:2px 0}
+@media(hover:hover){.pc .plain:hover:not(:disabled),.pc .card:hover:not(.locked),.pc .tag:hover,.pc #tuning button:hover{filter:brightness(1.05);translate:0 -1px}.pc .big:hover:not(:disabled){filter:brightness(1.1)}}
 @keyframes spin{to{transform:rotate(1turn)}}
 @keyframes blink{50%{opacity:.45}}
 @keyframes glow{50%{background:#fff}}
@@ -197,7 +204,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
     <div id="hint" aria-live="polite"></div><div id="setup" aria-live="polite"></div>
     <div id="corner"><button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button></div>
     <div id="stick"><i></i></div>
-    <div id="keys" hidden>WASD move, J and K arms, L head, Space dodge, E tear, T aim</div>
+    <div id="grab" hidden>Click to play with the mouse</div>
     <button id="tear" hidden>Tear!</button><button id="use" hidden>Workbench</button>
     <div id="both" hidden>Press both!</div>
     <div id="pads"><button id="padD" aria-label="Dodge"></button><button id="padL" aria-label="Left arm"></button><button id="padR" aria-label="Right arm"></button><button id="padH" aria-label="Head" hidden></button><div id="bits"></div></div>
@@ -210,7 +217,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
       <p>Tear a robot's arm, leg or head off without breaking it, then wear it to fight, and to get further into the scrapyard. <span class="tilt">Turn your phone sideways for a wider view.</span></p>
       <div class="row all"><div class="row"><button class="big" id="explore" hidden>Enter the scrapyard</button><button class="plain" id="again" hidden>Start over</button></div>
       <div class="row"><button class="plain" id="start" disabled>Loading 3D…</button><button class="plain" id="fresh" hidden>Practice from fight 1</button></div></div>
-      <div class="row" id="device"><button class="plain" id="update" hidden>New version: tap to update</button><button class="plain" id="install" hidden>Add to home screen</button><small id="offline" role="status" hidden></small></div>
+      <div class="row" id="device"><button class="plain" id="update" data-words="New version: [tap|click] to update" hidden>New version: tap to update</button><button class="plain" id="install" data-words="[Add to home screen|Install on this PC]" hidden>Add to home screen</button><small id="offline" role="status" hidden></small></div>
     </div>
   </section>
 
@@ -232,7 +239,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 
   <section id="pause" class="panel mid" hidden><h2>Paused</h2>
     <p id="goal" hidden></p><ul id="how"></ul>
-    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="skip">Skip this fight</button><button class="plain" id="toBoss">Skip to the boss</button><button class="plain" id="full">Full screen</button><button class="plain" id="toTitle">Title screen</button></div><ul id="together" aria-label="What his parts can do together"></ul></section>
+    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="skip">Skip this fight</button><button class="plain" id="toBoss">Skip to the boss</button><button class="plain" id="full">Full screen</button><button class="plain" id="toTitle">Title screen</button><div id="speed"><span>Mouse speed</span><button class="plain" id="slower" aria-label="Slower">−</button><b id="speedNow" aria-live="polite"></b><button class="plain" id="faster" aria-label="Faster">+</button></div></div><ul id="together" aria-label="What his parts can do together"></ul></section>
 
   <section id="done" class="panel mid" hidden><h2>Out of the scrapyard</h2><p>You made it over the wall. The rail hub is next, in a later version.</p><ul id="doneList"></ul><div class="acts"><button class="big" id="keepOn">Keep exploring</button><button class="plain" id="doneTitle">Title screen</button></div></section>
 </div>
@@ -249,6 +256,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 <script src="art-boy.js"></script>
 <script src="art-head.js"></script>
 <script src="fx.js"></script>
+<script src="data/controls.js"></script>
 <script src="data/arms.js"></script>
 <script src="data/legs.js"></script>
 <script src="data/heads.js"></script>
@@ -275,6 +283,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 <script src="senses.js"></script>
 <script src="view.js"></script>
 <script src="screens.js"></script>
+<script src="pc.js"></script>
 <script src="game.js"></script>
 <script src="offline.js"></script>
 </body>

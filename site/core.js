@@ -26,13 +26,15 @@ const ICON = {
   dodge: '<path d="M3 7h7M2 12h9M3 17h7M13.500 5.500 20 12l-6.500 6.500"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24">${ICON[n]}</svg>`;
-const touch = matchMedia('(pointer:coarse)').matches;
+let touch = matchMedia('(pointer:coarse)').matches, ui = 1; // playing by touch or with a mouse (see useTouch in pc.js), and how much larger everything is drawn on a big window
+// Texts that differ: "[Tap|Click] it". The first is for touch, the second for a computer, where <tear> becomes the key for that action and <arm> the button for the arm on side s.
+const words = (t, s = 'R') => t.replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, a, b) => touch ? a : b.replace(/<(\w+)>/g, (_, k) => CONTROLS[k === 'arm' ? 'arm' + s : k].say));
 
 const SINGLE = Object.keys(SLOTS).filter(s => SLOTS[s].list !== ARMS); // the places he has one of. G.arms holds the two arms, and G.legs, G.head and so on the rest
 // what a new game starts with
 const freshArms = () => ({ arms: { L: 'human', R: 'human' }, ...Object.fromEntries(SINGLE.map(s => [s, starterFor(s)])), owned: Object.fromEntries(EXTRA.map(k => [k, false])), cond: Object.fromEntries(EXTRA.map(k => [k, 100])), tune: {}, trait: {}, rival: {} }); // tune, trait and rival: see tuning.js
 const G = { yard: false, cells: 0, slot: 'R', fresh: [], turn: 0, intro: [], mode: 'title', auto: true, round: 1, scrap: 0, best: 0, ...freshArms(),
-  robots: [], pool: [], tgt: null, time: 0, stop: 0, slow: 1, slowT: 0, cam: { yaw: 0, d: 7, h: 3 }, fly: [], hints: {}, endT: 0, got: [], smashed: false };
+  robots: [], pool: [], tgt: null, time: 0, stop: 0, slow: 1, slowT: 0, cam: { yaw: 0, d: 7, h: 3, tilt: 0 }, fly: [], hints: {}, endT: 0, got: [], smashed: false };
 const P = { p: new V3(0, 0, 5), v: new V3(), yaw: Math.PI, hp: 100, combo: 0, act: null, buf: null, bufT: 0, held: { L: false, R: false, H: false }, pressT: { L: -9, R: -9 }, chain: { L: null, R: null }, inv: 0, dodgeCd: 0, extra: 0, headCd: 0, calm: 0, queue: [], run: 0, step: 0, pose: {}, spin: 0, roll: 0, blink: 2, fit: Object.fromEntries(Object.keys(SLOTS).map(s => [s, 0])), flash: 0, perfect: false, sharp: 0 };
 let R3, scene, camera, sun, fx, boy, scarves, world, W = 1, H = 1;
 const JOINTS = ['torso', 'head', 'armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR'];

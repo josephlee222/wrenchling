@@ -26,14 +26,14 @@ function finisher() {
 function begin(kind, side, step, mult, fin) {
   const set = hitsOf(kind, usedBy(side)), m = set[step % set.length], a = { kind, side, step: step % set.length, m, t: 0, did: false, mult, fin, from: snap(), speed: fin ? 1.35 : 1 }; P.act = a; const tg = aimAt();
   if (tg) { P.yaw = faceTo(tg); const gap = gapTo(tg.r, tg.part) - m.reach * .72; const l = clamp(gap, 0, fin ? 6 : m.lunge + 1); a.vx = Math.sin(P.yaw) * l / (m.hit / a.speed); a.vz = Math.cos(P.yaw) * l / (m.hit / a.speed); }
-  else { a.vx = Math.sin(P.yaw) * m.lunge / m.hit * .5; a.vz = Math.cos(P.yaw) * m.lunge / m.hit * .5; }
+  else { P.yaw = attackYaw(); a.vx = Math.sin(P.yaw) * m.lunge / m.hit * .5; a.vz = Math.cos(P.yaw) * m.lunge / m.hit * .5; }
   Snd.play(STYLE[kind].swing);
 }
 const snap = () => { const o = { hipY: boy.J.hips.position.y - .64 }; for (const n of JOINTS) { const r = boy.J[n].rotation; o[n] = [r.x, r.y, r.z]; } return o; };
 function startAttack(s) {
   if (s === 'H') { const u = headUse(); if (!u) return; P.headCd = u.wait; P.inv = Math.max(P.inv, u.safe); G.hints[G.head] = 1; return begin(u.move, 'H', 0, 1); }
   const k = movesOf(s);
-  if (armData(s).charge && !isBroken(s)) { P.act = { kind: 'charge', side: s, t: 0, from: snap(), c: armData(s).charge }; const tg = aimAt(); if (tg) P.yaw = faceTo(tg); Snd.play('charge'); return; }
+  if (armData(s).charge && !isBroken(s)) { P.act = { kind: 'charge', side: s, t: 0, from: snap(), c: armData(s).charge }; const tg = aimAt(); P.yaw = tg ? faceTo(tg) : attackYaw(); Snd.play('charge'); return; }
   const c = P.chain[s], step = c && c.k === k && G.time - c.t < .6 ? c.n + 1 : 0; begin(k, s, step, 1);
 }
 function land(a) {
@@ -97,7 +97,7 @@ function snapArm(a) {
   a.r.poise = 0; const limb = a.r.d.limbs[a.part]; if (a.clean) { wordAt('スパッ', t2.copy(p).setY(p.y + .7), '#8ffff0', 1.7); fx.sparks(p, 20, [0x8ffff0, 0xffffff], 7); Snd.play('full'); }
   say(takePart(limb.drop, a.clean, limb.last ? '' : a.r.blind ? ` Now the ${a.r.d.name} can't see you. It only hears you.` : ` Now finish the ${a.r.d.name}.`), a.clean ? 5 : 4); G.hints.tear = 1; save();
 }
-const moveDir = out => { let x = input.x, y = input.y; const k = input.keys; if (k.a || k.arrowleft) x -= 1; if (k.d || k.arrowright) x += 1; if (k.w || k.arrowup) y -= 1; if (k.s || k.arrowdown) y += 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const c = Math.cos(G.cam.yaw), s = Math.sin(G.cam.yaw); return out.set(x * c + y * s, 0, -x * s + y * c); };
+const moveDir = out => { let x = input.x, y = input.y; const on = a => CONTROLS[a].keys.some(k => input.keys[k]); if (on('left')) x -= 1; if (on('right')) x += 1; if (on('up')) y -= 1; if (on('down')) y += 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const c = Math.cos(G.cam.yaw), s = Math.sin(G.cam.yaw); return out.set(x * c + y * s, 0, -x * s + y * c); };
 function loco() { // standing and running poses
   const sp = Math.min(1, P.run / 5.4), w = P.step, a = Math.sin(w), hv = s => armData(s).swing || 1, b = Math.sin(G.time * 3) * .03, near = G.tgt && G.tgt.r.dist() < 7 + (G.tgt.r.d.giant ? 2 : 0);
   const idle = near ? { torso: [.14 + b, -.3, 0], head: [-.05, .3, 0], armL: [-.75, .15, .15], foreL: [-1.35], armR: [-.4 + b, -.2, -.28], foreR: [-.75], legL: [-.42, .1, .08], shinL: [.45], legR: [.3, -.1, -.1], shinR: [.35], hipY: -.05 + b * .5 } : { torso: [.03 + b, 0, 0], armL: [-.08, 0, .16], foreL: [-.3], armR: [-.12, 0, -.18], foreR: [-.4], legL: [-.05, 0, .06], shinL: [.05], legR: [.05, 0, -.06], shinR: [.05], hipY: b * .3 };

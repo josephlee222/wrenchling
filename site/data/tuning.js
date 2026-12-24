@@ -18,7 +18,7 @@ const TUNING = {
     { saw: { name: 'Limb saw', text: 'Limbs come loose sooner.', change: [['bonus.limb', '*', 1.2]] }, spin: { name: 'Big finish', text: 'The last spin does nearly double damage.', change: [['hits.last.dmg', '*', 1.8]] } }
   ],
   volt: [
-    { third: { name: 'Quick freeze', text: 'Every third zap freezes, not every fourth.', change: [['hits.0', 'drop'], ['finisher', '=', [[0, 2.5], [1, 2.5], [2, 3]]], ['lesson.step', '=', 2], ['lesson.text', '=', 'Hold the yellow button. The third zap freezes them.'], ['pro', '=', 'Hold to zap from a distance. Every third zap freezes a robot and jumps to the others.']] }, arc: { name: 'Long arc', text: 'Zaps from further away.', change: [['hits.*.reach', '*', 1.35]] } },
+    { third: { name: 'Quick freeze', text: 'Every third zap freezes, not every fourth.', change: [['hits.0', 'drop'], ['finisher', '=', [[0, 2.5], [1, 2.5], [2, 3]]], ['lesson.step', '=', 2], ['lesson.text', '=', 'Hold [the yellow button|<arm>]. The third zap freezes them.'], ['pro', '=', 'Hold to zap from a distance. Every third zap freezes a robot and jumps to the others.']] }, arc: { name: 'Long arc', text: 'Zaps from further away.', change: [['hits.*.reach', '*', 1.35]] } },
     { deep: { name: 'Deep freeze', text: 'Robots stay frozen for longer.', change: [['hits.last.stun', '+', .7]] }, leap: { name: 'Far jump', text: 'The shock jumps further and stays strong.', change: [['hits.last.chain', '*', 1.6], ['hits.last.pass', '=', .9]] } }
   ],
   magnet: [
