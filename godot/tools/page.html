@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Wrenchling in Godot</title>
-<meta name="claude:search" content="The action game Wrenchling, playable in 3D in the Godot engine. A boy with a wrench explores a scrapyard, opens its gates and finds the way out. He fights three kinds of robots, the Loader, the Courier and the Welder, and a boss, the Foreman, tears off their arms, legs and heads, and wears them. Anime look with flat colours, ink outlines and manga sound words. Works with touch, mouse and keyboard, or a gamepad.">
+<title>Wrenchling</title>
+<meta name="description" content="A boy with a wrench tears parts off robots and wears them. A 3D action game for phones and Windows PCs.">
+<meta name="theme-color" content="#f3b088">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<!-- The two big files. They stand here so that deploy/pack.js can add their fingerprints to the addresses -->
+<link id="engine" rel="game-file" href="index.wasm">
+<link id="game" rel="game-file" href="game.txt">
+<meta name="claude:search" content="The action game Wrenchling, playable in 3D. A boy with a wrench explores a scrapyard, opens its gates and finds the way out. He fights three kinds of robots, the Loader, the Courier and the Welder, and a boss, the Foreman, tears off their arms, legs and heads, and wears them. Anime look with flat colours, ink outlines and manga sound words. Works with touch, mouse and keyboard, or a gamepad.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#f3b088;color:#1c1a2b;font:800 17px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
@@ -17,36 +25,48 @@ $GODOT_HEAD_INCLUDE
 </head>
 <body>
 <canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
-<div id="wait"><h1>Wrenchling</h1><div id="bar"><i></i></div><div id="say" role="status">Loading the Godot version…</div></div>
+<div id="wait"><h1>Wrenchling</h1><div id="bar"><i></i></div><div id="say" role="status">Loading…</div></div>
+<script src="offline.js"></script>
 <script src="$GODOT_URL"></script>
 <script>
 {
   const config = $GODOT_CONFIG, wait = document.getElementById('wait'), bar = document.querySelector('#bar i'), say = document.getElementById('say');
-  const stop = why => { say.textContent = why; document.getElementById('bar').hidden = true; };
+  let failed = false;
+  const stop = why => { failed = true; say.textContent = why; document.getElementById('bar').hidden = true; };
+  const all = { engine: config.fileSizes['index.wasm'], game: config.fileSizes['index.pck'] * 4 / 3 }, got = { engine: 0, game: 0 };
+  const show = () => {
+    if (failed) return;
+    const share = Math.min(1, (got.engine + got.game) / (all.engine + all.game));
+    bar.style.width = share * 100 + '%';
+    say.textContent = share < 1 ? `Loading, ${Math.floor(share * 100)}%` : 'Starting…';
+  };
+
+  // Godot asks for its engine by the bare name. This sends it to the address with the fingerprint, the same one that the offline copy uses.
+  const bare = new URL('index.wasm', document.baseURI).href, get = self.fetch;
+  const big = async id => {
+    const { href } = document.getElementById(id), r = await get.call(self, href); if (!r.ok) throw new Error(`${id}: ${r.status}`);
+    return self.wrench?.first() ? wrench.hand(href, r, part => { got[id] += part; show(); }) : r;
+  };
+  self.fetch = (what, how) => typeof what === 'string' && new URL(what, document.baseURI).href === bare ? big('engine') : get.call(self, what, how);
+
   const missing = Engine.getMissingFeatures({ threads: false });
   addEventListener('contextmenu', e => e.preventDefault());
   if (missing.length) stop('This browser is missing something the game needs: ' + missing.join(', '));
-  else start().then(() => wait.remove(), e => stop('The game could not start: ' + (e.message || e)));
+  else start().then(() => { wait.remove(); self.wrench?.save(); }, e => stop('The game could not start: ' + (e.message || e)));
 
   // Not every website serves Godot's .pck file, so build.sh turns it into text, and this turns it back.
   async function start() {
-    const engine = new Engine(config), name = 'index.pck', all = config.fileSizes[name] * 4 / 3 + config.fileSizes['index.wasm'], got = [0, 0];
-    const show = () => {
-      const share = Math.min(1, (got[0] + got[1]) / all);
-      bar.style.width = share * 100 + '%';
-      say.textContent = share < 1 ? `Loading the Godot version, ${Math.round((got[0] + got[1]) / 1e6)} of ${Math.round(all / 1e6)} MB` : 'Starting…';
-    };
+    const engine = new Engine(config), name = 'index.pck', first = self.wrench?.first();
     const text = async () => {
-      const r = await fetch('game.txt'); if (!r.ok) throw new Error('game.txt: ' + r.status);
-      const out = new Uint8Array(config.fileSizes[name]), reader = r.body.getReader(), read = new TextDecoder(); let at = 0, rest = '';
+      const out = new Uint8Array(config.fileSizes[name]), reader = (await big('game')).body.getReader(), read = new TextDecoder(); let at = 0, rest = '';
       for (;;) {
-        const { done, value } = await reader.read(); if (value) { got[0] += value.length; show(); rest += read.decode(value); }
+        const { done, value } = await reader.read(); if (value) { if (!first) { got.game += value.length; show(); } rest += read.decode(value); }
         const whole = done ? rest.length : rest.length - rest.length % 4, part = atob(rest.slice(0, whole)); rest = rest.slice(whole);
         for (let i = 0; i < part.length; i++) out[at++] = part.charCodeAt(i);
         if (done) return out.buffer;
       }
     };
-    engine.config.update({ onProgress: now => { got[1] = now; show(); } });
+    if (!first) engine.config.update({ onProgress: now => { got.engine = now; show(); } });
     const [pack] = await Promise.all([text(), engine.init('index')]);
     await engine.preloadFile(pack, name);
     await engine.start({ args: ['--main-pack', name] });

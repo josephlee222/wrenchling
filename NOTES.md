@@ -235,7 +235,7 @@ The whole game moves to Godot, in `godot/`. Until the move is finished, `site/` 
 2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears. **Done.**
 3. The Foreman and the Magnet arm, and the new rule that a human part never comes back. **Done.**
 4. The scrapyard, with darkness, hearing and glow through walls. **Done.**
-5. What is left (offline play and updates in the browser, old saves, the speed of the scrapyard on the phone), then the switch.
+5. What is left: offline play and updates in the browser, old saves. **Done.** Then the switch, which waits for a yes and for the playtest of the scrapyard's speed on the phone.
 
 ### Move, step 1: the practice fights
 
@@ -326,12 +326,37 @@ Checked by script: 9 scripted walks give the same result as the browser game at 
 Not checked: a real phone or PC, how it feels, how fast it runs, sound by ear. At most about 320,000 triangles are in view, about as many as in the browser game, and shadows add up to 143,000.
 
 Known gaps:
-- The first time he enters the scrapyard, everything for it is loaded at once. On a phone that may take a moment, and nothing on the screen says so.
-- Saves from the browser game can't be opened yet (step 5).
+- The first time he enters the scrapyard, everything for it is loaded at once. On a phone that may take a moment. Since step 5 the screen says so.
 
 Lessons:
 - Two test programs at the same time share the saved games. Run the ones that save one after another.
 - An untyped `return f()` stops with an error if f gives nothing back.
+
+### Move, step 5: offline play, updates, old saves
+
+Done:
+- **Old saves.** The first time the Godot version runs at an address where the first browser game was played, it takes over its practice fights, its scrapyard and the mouse speed (`godot/scripts/page.gd`, `bring_saves`). It never writes over a save of its own, and it leaves the old ones alone. What is robotic in the old save has no human part any more; what is human still counts as human. The Android app and the Windows program can't read a browser's saves.
+- **Offline play and new versions in the browser.** The title shows "Ready to play offline", "New version: tap to update" and "Add to home screen". The page's half is `godot/tools/web/offline.js`, the game's half is `page.gd`. `deploy/pack.js` and `deploy/sw.js` are the same as for the first game. New in `sw.js`: a file that did not change is not downloaded again, so an update that leaves the engine alone skips its 9.6 MB. On the first visit the page hands the two big files to the saved copy, so nothing is downloaded twice.
+- **The server recipe**, `deploy/godot.Dockerfile`: gets Godot (checked by fingerprint, Intel or ARM), imports and exports the game, packs it, and squeezes the big files once. Not in use yet.
+- The same source always gives the same files (`godot/tools/steady.gd`). Without that, every rebuild would have been offered as an 18 MB update.
+- "Opening the scrapyard…" on the screen while it loads the first time.
+- Mouse speed (1 to 9) and full screen on the pause screen, F11 on Windows. Sound, mouse speed, frame rate and full screen are remembered (`godot/scripts/prefs.gd`, `user://settings.json`). The frame rate is hidden until it is switched on.
+- The pause screen fits a phone held sideways. Before, its last buttons were off the screen.
+
+Checked by script: old saves, broken saves and settings (`godot/test/saves.gd`). In a test browser, with a server that can be switched off: offline play, updates, a spoiled download, taking over from the first game with its saves, and going back to it (`node godot_site.js` in `test/`, after `godot/tools/build.sh Browser`). The server recipe, built and played offline from its own nginx. The fights (4,913 of 4,913 moments), the walks (595 of 595), the scrapyard and all controls once more.
+
+Not checked: a real phone or PC, the recipe on the real server, Cloudflare in front of it.
+
+Known gaps:
+- The first download is about 28 MB. The first browser game was under 2 MB. After that it comes from the saved copy.
+- The first browser game only hears of a new version when the browser looks for one. In the test browser it did so after switching away and back. The Godot version asks each time it starts.
+- The project is still called "Wrenchling Godot trial" inside, and that name is part of where Godot keeps the saves. To change it, keep the folder with `application/config/custom_user_dir_name`.
+
+### The switch (waits for a yes)
+
+1. Merge this branch into `main` with `deploy/godot.Dockerfile` copied over `Dockerfile`. Coolify then builds the Godot version by itself.
+2. `https://wrench.cat2.link/version.txt` shows the new version. On a device that has the first game: open it, wait for "New version", tap it. The saves should be there.
+3. To go back: put the old `Dockerfile` back on `main`. Every device gets the first game again as an update, with the saves it had before the switch.
 
 ## Putting a new version online
 
@@ -378,6 +403,8 @@ Lessons:
 - `deploy/pack.js`: makes the published folder; `deploy/sw.js`: the part that answers when there is no connection; `deploy/nginx.conf` and `Dockerfile`: the web server
 - `deploy/icons.js` draws the icons from the boy's model, `deploy/fonts.py` cuts the fonts down
 - `test/`: scripts that play the game in a headless browser
+- `deploy/godot.Dockerfile`, `deploy/get_godot.py`: the server recipe for the Godot version, and the part that downloads Godot
+- `godot/tools/page.html`, `godot/tools/web/`: the page around the Godot version, its icons, licences and offline play
 
 ## Adding things
 

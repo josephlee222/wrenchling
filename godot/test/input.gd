@@ -228,6 +228,12 @@ func _run() -> void:
 	var turn: float = game.view.yaw
 	move(Vector2(100, 0)); go(0.02)
 	check("moving the mouse looks round (%.2f)" % (game.view.yaw - turn), absf(game.view.yaw - turn + 0.28) < 0.03)
+	var prefs: GDScript = load("res://scripts/prefs.gd")
+	turn = game.view.yaw
+	prefs.now.mouse = 8
+	move(Vector2(100, 0)); go(0.02)
+	prefs.now.mouse = 5
+	check("a faster mouse turns it further (%.2f)" % (game.view.yaw - turn), absf(game.view.yaw - turn + 0.28 * 1.953) < 0.06)
 	turn = game.view.yaw
 	go(3.0)
 	check("and it stays that way while he stands still", absf(game.view.yaw - turn) < 0.01)

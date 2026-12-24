@@ -55,7 +55,9 @@ func _ready() -> void:
 	Game.hud.rest_pressed.connect(func() -> void:
 		if Game.yard: Game.yard.at_bench()
 		open_bench("Patch yourself up and change your parts if you like."))
-	Game.hud.explore_pressed.connect(enter_yard)
+	Game.hud.explore_pressed.connect(func(fresh: bool) -> void:
+		if _yard: enter_yard(fresh)
+		else: Game.hud.wait("Opening the scrapyard…", enter_yard.bind(fresh))) # the first time takes a moment
 	Game.hud.use_pressed.connect(func() -> void: Game.yard.use_bench())
 	Game.hud.keep_pressed.connect(func() -> void: Game.yard.keep_exploring())
 	Game.hud.back_pressed.connect(stop_trying)
@@ -72,6 +74,12 @@ func _ready() -> void:
 	Game.hud.skip_pressed.connect(func() -> void:
 		Game.passed(Game.fight)
 		open_bench("Skipped ahead, for testing."))
+	Prefs.start()
+	Sound.on = Prefs.now.sound
+	if Prefs.now.full and not Page.here() and not Game.hud.phone: get_window().mode = Window.MODE_FULLSCREEN
+	Page.start(func() -> void:
+		if Game.mode == "title": Game.hud.layout())
+	Page.bring_saves()
 	Game.load_save()
 	_dress()
 	show_title()

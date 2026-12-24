@@ -27,7 +27,6 @@ const LOOK := {"mouse": 0.0028, "finger": 0.0075, "pad": 2.6, "follow": 8.0, "so
 
 var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var uses := "touch"              ## touch, keys or pad: whatever was used last, for the hints
-var show_rate := true
 var clicked := false             ## his last attack came from a mouse button
 var words := Control.new()
 var _ui := Control.new()
@@ -300,7 +299,7 @@ func update(dt: float) -> void:
 	_me.value = boy.hp / 100.0; _me.queue_redraw()
 	_combo.value = boy.combo / 100.0; _combo.blink = boy.combo >= 100.0 and beat; _combo.queue_redraw()
 	_meta.text = Game.yard.meta() if Game.yard else "Trying a part" if Game.trying else "Fight %d, scrap %d" % [Game.round_no, Game.scrap]
-	if show_rate: _meta.text += ", %d frames a second" % Engine.get_frames_per_second()
+	if Prefs.now.rate: _meta.text += ", %d frames a second" % Engine.get_frames_per_second()
 	_both.visible = boy.combo >= 100.0
 	var names := {"L": "L", "R": "R", "dodge": "legs", "H": "head"}
 	var keys: Dictionary = BADGES[uses]
@@ -470,7 +469,7 @@ func _aim_at(r: Robot, part: String) -> void:
 func _point_by(d: Vector2) -> void: ## the mouse is an invisible pointer that rests on the limb he aims at. Move it closer to another limb and he aims at that one
 	var r: Robot = Game.foe
 	if not r or not r.ready_to_hit() or Game.boy.doing() == "tear": return
-	_point = (_point + d.limit_length(POINT.jump)).limit_length(_room.y * POINT.reach)
+	_point = (_point + d).limit_length(_room.y * POINT.reach)
 	var at := Game.view.unproject_position(r.part_at(Game.part)) + _point
 	var least := _point.length() * float(POINT.stick)
 	var found := ""
@@ -518,6 +517,7 @@ func _input(e: InputEvent) -> void:
 			else: _keys_down.erase(k)
 		if e.pressed and (WALK.has(k) or KEYS.has(k)): uses = "keys"
 		if _bench_key(e): return
+		if k == KEY_F11 and e.pressed and not Page.here(): full_screen()
 		if KEYS.has(k):
 			if e.pressed: clicked = false
 			act(KEYS[k], e.pressed)
@@ -547,9 +547,10 @@ func _input(e: InputEvent) -> void:
 		act(MOUSE[e.button_index], e.pressed)
 	elif e is InputEventMouseMotion:
 		if uses != "keys" or Game.mode != "fight": return
-		if Game.foe: _point_by(e.relative)
+		var moved: Vector2 = e.relative.clamp(-Vector2.ONE * POINT.jump, Vector2.ONE * POINT.jump) * Prefs.mouse_rate()
+		if Game.foe: _point_by(moved)
 		elif Game.yard:
-			var by: Vector2 = e.relative.clamp(-Vector2.ONE * POINT.jump, Vector2.ONE * POINT.jump) * LOOK.mouse
+			var by := moved * float(LOOK.mouse)
 			Game.view.look(by.x, by.y * 0.7, LOOK.follow, true)
 	elif e is InputEventScreenTouch: _touch(e.index, e.position, e.pressed)
 	elif e is InputEventScreenDrag: _drag(e.index, e.position)
@@ -697,11 +698,82 @@ func _middle(title: String, lines_: Array, buttons: Array) -> Control: ## a pane
 	v.add_theme_constant_override("separation", 10)
 	v.custom_minimum_size.x = minf(_room.x * 0.9, 410.0) - 40.0
 	v.add_child(Widgets.text(title, 25, Widgets.SHOW, Widgets.INK, 0))
-	for t in lines_: v.add_child(Widgets.paragraph(t, 15))
-	for b in buttons: v.add_child(b)
-	p.add_child(v)
+	var flat := _room.y < 460.0 and _room.x > 600.0 and lines_.size() > 2 # a phone held sideways: the buttons go beside the text
+	for t in lines_: v.add_child(Widgets.paragraph(t, 14 if flat else 15))
+	var acts := HFlowContainer.new() # side by side where there is room, or a long list is taller than a phone held sideways
+	acts.add_theme_constant_override("h_separation", 8)
+	acts.add_theme_constant_override("v_separation", 8)
+	for b: Control in buttons:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(b)
+	if flat:
+		v.custom_minimum_size.x = _room.x * 0.46
+		v.add_theme_constant_override("separation", 7)
+		acts.custom_minimum_size.x = _room.x * 0.36
+		acts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var both := HBoxContainer.new()
+		both.add_theme_constant_override("separation", 18)
+		both.add_child(v)
+		both.add_child(acts)
+		p.add_child(both)
+	else:
+		v.add_child(acts)
+		p.add_child(v)
 	c.add_child(p)
 	return c
+
+
+func wait(what: String, then: Callable) -> void: ## says what is going on while the game is busy and can't draw, then does it
+	_open(func() -> Control:
+		var c := CenterContainer.new()
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var back := ColorRect.new()
+		back.color = Widgets.INK
+		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var all := Control.new()
+		all.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		c.add_child(Widgets.text(what, 25, Widgets.SHOW, Color.WHITE, 0))
+		all.add_child(back)
+		all.add_child(c)
+		return all)
+	for i in 2: await RenderingServer.frame_post_draw # the first frame may already be under way
+	then.call()
+
+
+func full_screen() -> void:
+	if Page.here(): return Page.please("full")
+	var w := get_window()
+	w.mode = Window.MODE_WINDOWED if is_full() else Window.MODE_FULLSCREEN
+	Prefs.put("full", is_full())
+
+
+func is_full() -> bool: return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+
+
+func _mouse_speed() -> Control: ## slower, the number, faster
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var number := Widgets.text("", 17, Widgets.PLAIN, Widgets.INK, 0)
+	number.custom_minimum_size.x = 26
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var less := Widgets.button("−")
+	var more := Widgets.button("+")
+	var show := func() -> void:
+		number.text = str(Prefs.now.mouse)
+		less.disabled = Prefs.now.mouse <= 1
+		more.disabled = Prefs.now.mouse >= Prefs.MOUSE.most
+	var by := func(n: int) -> void:
+		Prefs.put("mouse", clampi(Prefs.now.mouse + n, 1, Prefs.MOUSE.most))
+		show.call()
+	_press(less, by.bind(-1))
+	_press(more, by.bind(1))
+	var name_ := Widgets.text("Mouse speed", 17, Widgets.PLAIN, Widgets.INK, 0)
+	name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for c: Control in [name_, less, number, more]: row.add_child(c)
+	show.call()
+	return row
 
 
 func title() -> void:
@@ -737,6 +809,17 @@ func title() -> void:
 			row.add_theme_constant_override("v_separation", 10)
 			for b: Button in line: row.add_child(b)
 			v.add_child(row)
+		var about := HFlowContainer.new() # what the web page can do
+		about.add_theme_constant_override("h_separation", 12)
+		about.add_theme_constant_override("v_separation", 10)
+		if Page.has("update"): about.add_child(_press(Widgets.button(in_words("New version: [tap|click] to update"), false, Widgets.YELLOW), func() -> void: Page.please("update")))
+		if Page.has("install"): about.add_child(_press(Widgets.button(in_words("[Add to home screen|Install on this PC]")), func() -> void: Page.please("install")))
+		if Page.note():
+			var note := Widgets.text(Page.note(), 15, Widgets.PLAIN, Color.WHITE, 6)
+			note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			about.add_child(note)
+		if about.get_child_count(): v.add_child(about)
+		else: about.free()
 		m.add_child(v)
 		return m)
 
@@ -768,12 +851,15 @@ func pause(on: bool) -> void:
 			_press(Widgets.button("Keep going" if Game.yard else "Keep fighting", true), func() -> void: pause(false), true),
 			_press(Widgets.button("Sound is on" if Sound.on else "Sound is off"), func() -> void:
 				Sound.mute(Sound.on)
+				Prefs.put("sound", Sound.on)
 				layout()),
-			_press(Widgets.button("Hide the frame rate" if show_rate else "Show the frame rate"), func() -> void:
-				show_rate = not show_rate
+			_press(Widgets.button("Hide the frame rate" if Prefs.now.rate else "Show the frame rate"), func() -> void:
+				Prefs.put("rate", not Prefs.now.rate)
 				layout()),
-			] + ([_press(Widgets.button("Back to the workbench"), func() -> void: back_pressed.emit())] if Game.trying else [] if Game.yard else [_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit())]) + ([] if not _boss_ahead() else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
-			_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
+			] + ([] if not (Page.has("full") if Page.here() else not phone) else [_press(Widgets.button("Leave full screen" if not Page.here() and is_full() else "Full screen"), func() -> void:
+				full_screen()
+				layout())]) + ([_press(Widgets.button("Back to the workbench"), func() -> void: back_pressed.emit())] if Game.trying else [] if Game.yard else [_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit())]) + ([] if not _boss_ahead() else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
+			_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())] + ([] if uses != "keys" else [_mouse_speed()])))
 	elif not on and Game.mode == "pause":
 		Game.mode = _paused_mode
 		close()

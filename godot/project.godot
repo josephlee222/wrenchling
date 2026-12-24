@@ -24,6 +24,11 @@ window/size/viewport_height=720
 window/handheld/orientation=6
 window/stretch/aspect="expand"
 
+[editor]
+
+; as binary, the scene comes out a little different every time, see tools/steady.gd
+export/convert_text_resources_to_binary=false
+
 [importer_defaults]
 
 scene={

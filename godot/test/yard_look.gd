@@ -25,7 +25,6 @@ func run(args: PackedStringArray) -> void:
 		game.hud.phone = true
 		game.hud.uses = "touch"
 		game.hud.layout()
-	game.hud.show_rate = false
 	await shot("title")
 	var t := Time.get_ticks_msec()
 	enter()
