@@ -54,6 +54,7 @@ const FONT := preload("res://fonts/DelaGothicOne-Regular.woff2")
 var shake := 0.0
 var words: Control                ## the layer the sound words go on
 var _bits: Swarm
+var _arcs := Arcs.new()
 var _dust: Swarm
 var _live: Array = []
 var _stars := {}
@@ -75,7 +76,8 @@ func _ready() -> void:
 	var dust := Look.material("toon painted")
 	_dust = Swarm.new(ball, dust, 60, true)
 	add_child(_dust)
-	for k in ["hit", "heavy", "hurt"]: _stars[k] = load("res://textures/star_%s.png" % k)
+	add_child(_arcs)
+	for k in ["hit", "heavy", "hurt", "cut", "volt"]: _stars[k] = load("res://textures/star_%s.png" % k)
 
 
 func use_layer(layer: Control) -> void:
@@ -93,6 +95,7 @@ func use_layer(layer: Control) -> void:
 
 func update(dt: float, hero: Vector3) -> int:
 	_dust.update(dt, hero)
+	_arcs.update(dt, Game.view.global_position)
 	for f in _live.duplicate():
 		f.t += dt
 		var u: float = f.t / f.life
@@ -113,13 +116,14 @@ func star(p: Vector3, kind: String, size: float) -> void:
 	var s := Sprite3D.new()
 	s.texture = _stars[kind]
 	s.pixel_size = 1.0 / 256.0
-	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	s.no_depth_test = true
 	s.render_priority = 9
 	s.shaded = false
 	s.modulate = Color(1.25, 1.25, 1.25)
-	s.position = p
-	_play(s, 0.16, func(u: float) -> void: s.scale = Vector3.ONE * maxf(0.001, size * (0.55 + 0.6 * sqrt(u)) * ((1.0 - u) / 0.3 if u > 0.7 else 1.0)))
+	var turned := randf() * TAU
+	_play(s, 0.16, func(u: float) -> void:
+		var big := maxf(0.001, size * (0.55 + 0.6 * sqrt(u)) * ((1.0 - u) / 0.3 if u > 0.7 else 1.0))
+		s.transform = Transform3D(Game.view.global_basis.orthonormalized() * Basis(Vector3.BACK, turned) * Basis.from_scale(Vector3.ONE * big), p))
 
 
 func ring(p: Vector3, r: float, color: Color, life := 0.4) -> void:
@@ -145,13 +149,34 @@ func slash(p: Vector3, yaw: float, tilt: float, color: Color, r := 1.7, life := 
 func sparks(p: Vector3, n: int, colors: Array, speed := 6.0) -> void:
 	for i in n:
 		var c: Variant = colors[i % colors.size()]
-		_bits.add(p, Vector3(randf() - 0.5, randf() * 0.8, randf() - 0.5) * speed * 2.0 * (0.4 + randf()), Color(c) if c is String else Color.hex(int(c) << 8 | 0xff), 0.05 + randf() * 0.07, 0.3 + randf() * 0.4)
+		_bits.add(p, Vector3(randf() - 0.5, randf() * 0.8, randf() - 0.5) * speed * 2.0 * (0.4 + randf()), Data.colour(c), 0.05 + randf() * 0.07, 0.3 + randf() * 0.4)
 
 
 func puff(p: Vector3, n: int, r: float, speed := 3.0) -> void:
 	for i in n:
 		var a := float(i) / n * TAU + randf()
 		_dust.add(Vector3(p.x + cos(a) * r, 0.2, p.z + sin(a) * r), Vector3(cos(a) * speed, 0.8 + randf(), sin(a) * speed), Color("f5dcc0"), 0.35 + randf() * 0.4, 0.45 + randf() * 0.25, 0.0)
+
+
+func arc(a: Vector3, b: Vector3, wide := 0.07, life := 0.15, sway := -1.0) -> void: _arcs.add(a, b, wide, life, sway)
+
+
+func crackle(p: Vector3, r: float, wide := 0.03) -> void: ## one small spark around a point
+	_arcs.add(p, p + Vector3(randf_range(-r, r), randf_range(-r, r), randf_range(-r, r)), wide, 0.1)
+
+
+func shockwave(at: Vector3, r: float, from: Array) -> void: ## lightning running out over the ground in every direction
+	var t := randf() * TAU
+	for i in 9:
+		var a := t + i / 9.0 * TAU
+		var way := Vector3(cos(a), 0, sin(a))
+		_arcs.add(at + way * 0.3 + Vector3.UP * 0.12, at + way * r * randf_range(0.82, 1.02) + Vector3.UP * 0.1, 0.13, randf_range(0.3, 0.46), 0.3)
+	for f: Vector3 in from: _arcs.add(f, Vector3(f.x, 0.06, f.z), 0.12, 0.3)
+	ring(at, r * 1.12, Color("fff38a"))
+
+
+func steam(p: Vector3) -> void:
+	_dust.add(p + Vector3(randf_range(-0.35, 0.35), 0.3, randf_range(-0.35, 0.35)), Vector3(randf_range(-0.4, 0.4), 2.4 + randf(), randf_range(-0.4, 0.4)), Color.WHITE, 0.2 + randf() * 0.22, 0.5 + randf() * 0.3, 0.0)
 
 
 func scrap(p: Vector3, n: int) -> void:

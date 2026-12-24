@@ -9,9 +9,14 @@ var _d := 7.0
 var _h := 3.0
 var _at := Vector3.ZERO
 var _to := Vector3.ZERO
+var _cutting := 0 ## frames in which it still jumps to its place instead of gliding there
 
 
 func update(dt: float, cut := false) -> void:
+	if cut: _cutting = 3
+	elif _cutting > 0 and Game.mode == "bench": # the workbench panel only knows its size a moment after it opens
+		_cutting -= 1
+		cut = true
 	var size := get_viewport().get_visible_rect().size
 	var wide := size.x > size.y
 	var boy: Boy = Game.boy
@@ -26,16 +31,19 @@ func update(dt: float, cut := false) -> void:
 		at = Vector3(1.35 + s, 1.0, 8.6) if wide else Vector3(1.0 + s, 1.1, 9.4)
 		to = Vector3(-1.0, 1.75, 0) if wide else Vector3(-0.1, 1.75, 0)
 		angle = 40.0 if wide else 52.0
-	elif Game.mode == "bench": # he stands in the space beside or above the panel
+	elif Game.mode == "bench": # he stands in the space beside or above the panel, and the small parts on his head are shown from closer by
 		angle = 40.0
-		var d := 3.4 if wide else 6.0
+		var free: Rect2 = Game.hud.stage()
+		var s: Dictionary = Data.slots[Game.slot]
+		var d: float = size.y * 2.05 / (2.0 * tan(deg_to_rad(20.0)) * free.size.y) * s.get("zoom", 1.0)
+		var high: float = s.get("high", 0.92)
 		var a := -0.28 + sin(Game.time * 0.5) * 0.03
-		at = BENCH + Vector3(sin(a) * d, 1.15, cos(a) * d)
-		to = BENCH + Vector3(0, 0.92, 0)
+		at = BENCH + Vector3(sin(a) * d, high + 0.23, cos(a) * d)
+		to = BENCH + Vector3(0, high, 0)
 		k = 5.0
 		var tall := 2.0 * d * tan(deg_to_rad(20.0))
-		if wide: h_offset = tall * size.x / size.y * 0.24
-		else: v_offset = -tall * 0.23
+		h_offset = tall * (size.x / 2.0 - free.get_center().x) / size.y
+		v_offset = tall * (free.get_center().y - size.y / 2.0) / size.y
 	else:
 		var tearing := boy.doing() == "tear"
 		var r: Robot = boy.act.robot if tearing else Game.foe

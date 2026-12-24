@@ -11,7 +11,7 @@ var _music := {}
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	for n in ["swing", "punch", "clang", "boom", "charge", "full", "warn", "dodge", "hurt", "loose", "creak", "snap", "fit", "pick", "win", "lose", "tap", "cutair"]:
+	for n in ["swing", "punch", "clang", "boom", "charge", "full", "warn", "dodge", "hurt", "loose", "creak", "snap", "fit", "pick", "win", "lose", "tap", "cutair", "cut", "buzz", "zap", "shock", "hum", "ping"]:
 		_streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()

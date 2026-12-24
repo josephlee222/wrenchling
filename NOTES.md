@@ -225,7 +225,42 @@ Known gaps and lessons:
 - The Android app is signed with a test key. An update must use the same key, or the phone asks to remove the old one first.
 - Import the project once (`godot --headless --path godot --import`) after running the exporter.
 
-Next: compare the two on the phone and the PC, then decide.
+Next: decided, see below.
+
+## Moving to Godot (decided 24 December 2026)
+
+The whole game moves to Godot, in `godot/`. Until the move is finished, `site/` and https://wrench.cat2.link stay as they are, and new story and areas wait. The move goes in five steps, each one playable:
+
+1. The practice fights with the Loader, the Courier and the Welder, and all their parts. **Done.**
+2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears.
+3. The Foreman and the Magnet arm.
+4. The scrapyard, with darkness, hearing and glow through walls.
+5. What is left (offline play and updates in the browser, chimney smoke, blinking lamps, old saves), then the switch.
+
+### Move, step 1: the practice fights
+
+Done:
+- The Courier and the Welder with every attack, and fights 1 to 7. After fight 7 they start again from an earlier one, tougher each time.
+- Up to three robots at once. Tap another robot to go for it, or press Q, D-pad right or the right stick.
+- Swift, Volt and Breaker parts for arms, legs, head, eyes and ears, and the Tracker eyes after fight 5. Tracker eyes mark weak spots, Swift ears show where an attack comes from.
+- A workbench with six places on his body, the parts that fit there, power, wear, repair, and who is next.
+- "Skip this fight" on the pause screen.
+- Everything after `LATER` in `godot/tools/export.js` (the Foreman and the Magnet arm) is not carried over yet.
+
+Checked by script: 21 scripted fights give the same result as the browser game at 2,219 of 2,219 moments (`godot --headless --path godot --script res://test/parity.gd`, names after `--` pick single fights). Touch, mouse, keys and gamepad, three robots and the workbench (`test/input.gd`). Pictures of both robots' attacks and of the workbench, upright and sideways (`test/look.gd`). The browser version starts and runs in a test browser.
+
+Not checked: a real phone, the Windows program, how it feels, how fast it runs, sound by ear.
+
+Known gaps:
+- Volt eyes do little in the practice fights, because glow through walls and darkness come with the scrapyard. Swift ears can't hear buried things yet, for the same reason.
+- No set-ups, tuning or clean-tear bonuses until step 2, so fights are a little plainer than on wrench.cat2.link.
+- There is no fight 8 (the Foreman) until step 3.
+- In the scripted "swift" fight, one slow-motion frame fell on a rounding edge and moved the boy 2 cm. The fight now uses other dice. This looks like rounding, but that isn't proven.
+
+Lessons:
+- After running the exporter, import the project once. The importer defaults in `project.godot` give every new model the right materials.
+- The noise sounds come out slightly different at each export. Put back the ones that didn't really change (`git checkout`).
+- Raise `version/code` in `export_presets.cfg` for every Android app that is handed over.
 
 ## Putting a new version online
 

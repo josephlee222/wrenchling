@@ -3,7 +3,6 @@ extends Node
 ## scenes/main.tscn holds the world, and fight.gd in it moves everything forward from here.
 
 const SAVE := "user://trial.json"
-const PLACES := ["head", "R", "L", "legs"]
 
 var mode := "title"              ## title, fight, won, ko, down, bench, pause
 var round_no := 1
@@ -12,7 +11,11 @@ var worn := {}                   ## place -> part
 var owned := {}
 var cond := {}                   ## condition of each robotic part, 0 to 100
 var got: Array = []              ## what he tore off in this fight
+var fresh: Array = []            ## what he got and hasn't tried on yet
 var smashed := ""
+var fight: Dictionary = {}       ## the entry in Data.fights that is going on
+var meet: Array = []             ## robots he still has to meet alone, because they are newer than his saved game
+var slot := "R"                  ## the place on his body that the workbench shows
 
 var time := 0.0                  ## game time: stands still when a hit lands and slows down with slow motion
 var clock := 0.0                 ## real time
@@ -25,7 +28,7 @@ var hints := {}
 var stick := Vector2.ZERO        ## the way the player pushes, -1 to 1
 
 var boy: Boy
-var robots: Array[Robot] = []
+var robots: Array[Robot] = []    ## the ones in this fight
 var foe: Robot                   ## the robot he is going for, and which part of it
 var part := "body"
 var view: View
@@ -40,16 +43,17 @@ func _init() -> void:
 
 
 func new_game() -> void:
-	round_no = 1; scrap = 0; hints = {}; got = []
-	worn = {"L": "human", "R": "human", "legs": "humanLegs", "head": "humanHead"}
-	for k in ["breaker", "breakerLegs", "breakerHead"]:
+	round_no = 1; scrap = 0; hints = {}; got = []; fresh = []; meet = []; slot = "R"
+	for s in Data.slots: worn[s] = Data.starter(s)
+	for k in Data.parts:
+		if Data.parts[k].get("starter", false): continue
 		owned[k] = false
 		cond[k] = 100.0
 
 
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"round": round_no, "scrap": scrap, "worn": worn, "owned": owned, "cond": cond}))
+	if f: f.store_string(JSON.stringify({"round": round_no, "scrap": scrap, "worn": worn, "owned": owned, "cond": cond, "met": loners().filter(func(t: String) -> bool: return t not in meet)}))
 
 
 func load_save() -> bool:
@@ -57,53 +61,107 @@ func load_save() -> bool:
 	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not s is Dictionary or not s.has("round"): return false
 	round_no = maxi(1, int(s.round)); scrap = int(s.get("scrap", 0))
+	var met: Array = s.get("met", ["loader"])
+	meet = loners().filter(func(t: String) -> bool: return t not in met)
 	for k in owned:
 		owned[k] = bool(s.get("owned", {}).get(k, false))
 		cond[k] = float(s.get("cond", {}).get(k, 100.0))
-	for slot in worn:
-		var k: String = s.get("worn", {}).get(slot, worn[slot])
-		if Data.parts.has(k) and Data.slot_of[k] == ("arm" if slot in ["L", "R"] else slot): worn[slot] = k
+	for place in worn:
+		var k: String = s.get("worn", {}).get(place, worn[place])
+		if Data.lists[place].has(k): worn[place] = k
 	return round_no > 1
 
 
+# ---------- the run of fights ----------
+func loners() -> Array: ## robots he should have met alone by now
+	return Data.fights.slice(0, round_no - 1).filter(func(f: Dictionary) -> bool: return f.robots.size() == 1).map(func(f: Dictionary) -> String: return f.robots[0])
+
+
+func next_fight() -> Dictionary: ## after the last one they repeat, and the robots keep getting tougher
+	if meet.size():
+		for f in Data.fights:
+			if f.robots == [meet[0]]: return f
+	var n: int = Data.fights.size()
+	return Data.fights[round_no - 1 if round_no <= n else Data.repeat_from - 1 + (round_no - n - 1) % (n - Data.repeat_from + 1)]
+
+
+func passed(f: Dictionary) -> void:
+	meet = meet.filter(func(t: String) -> bool: return t not in f.robots)
+	round_no += 1
+
+
 # ---------- parts ----------
-func starter(slot: String) -> String: return {"L": "human", "R": "human", "legs": "humanLegs", "head": "humanHead"}[slot]
-func options(slot: String) -> Array: return (Data.arms if slot in ["L", "R"] else Data.legs if slot == "legs" else Data.heads).keys()
+func tuned(k: String) -> Dictionary: return Data.parts[k] ## a part as it is for him. Upgrades will be worked in here
+func no_room(place: String) -> bool: return place in Data.parts[worn.head].get("closes", []) ## a robotic head has no place for eyes or ears
+func works(place: String) -> bool: return Data.parts[worn[place]].get("starter", false) or cond[worn[place]] > 0.0
+func parts_on() -> Array: return worn.keys().filter(func(s: String) -> bool: return works(s) and not no_room(s)).map(func(s: String) -> String: return worn[s]) ## the ones that work
+
+
+func sense(what: String) -> Variant: ## what his parts let him notice: sees, dark, weak, hears or warns. null if nothing does
+	for k in parts_on():
+		var v: Variant = tuned(k).get(what)
+		if v == null: continue
+		if v is Dictionary: return v.merged({"from": k})
+		return v
+	return null
 
 
 func power_used(w := worn) -> int:
-	return int(PLACES.reduce(func(sum: float, s: String) -> float: return sum + Data.parts[w[s]].power, 0.0))
+	return int(w.values().reduce(func(sum: float, k: String) -> float: return sum + tuned(k).power, 0.0))
 
 
 func take_part(k: String, more: String) -> String: ## a part comes off in one piece. Returns what to tell the player
 	var p: Dictionary = Data.parts[k]
-	var noun: String = Data.slot_of[k]
+	var s: Dictionary = Data.slots[Data.home[k]]
 	if not owned[k]:
 		owned[k] = true
 		got.append(k)
-		return "You got the %s %s!%s" % [p.name, noun, more]
+		return "You got the %s %s!%s" % [p.name, s.noun, more]
 	scrap += int(p.spare)
-	return "A spare %s %s. Stripped for %d scrap." % [p.name, "leg" if noun == "legs" else noun, p.spare]
+	return "%s %s %s. Stripped for %d scrap." % ["Spare" if s.get("many", false) else "A spare", p.name, s.one, p.spare]
 
 
-func put_on(slot: String, k: String) -> String: ## wears a part, and takes others off if he has too little power
-	var note := ""
-	var before := worn.duplicate()
+func plan(place: String, k: String) -> Dictionary: ## what he would wear with k on, and what has to come off for it
+	var w := worn.duplicate()
+	var off: Array = []
+	var room := ""               # the head that has no room for eyes or ears, if that is why
+	var strip := func(o: String) -> void:
+		off.append("%s %s" % [Data.parts[w[o]].name, Data.slots[o].noun])
+		w[o] = Data.starter(o)
 	if not Data.parts[k].get("starter", false):
-		for s in worn:
-			if s != slot and worn[s] == k: worn[s] = starter(s) # there is only one of each
-	worn[slot] = k
-	for s in ["head", "legs", "L", "R"]:
-		if power_used() <= Data.power: break
-		if s == slot or Data.parts[worn[s]].power == 0.0: continue
-		note = "Not enough power for both, so the %s %s came off." % [Data.parts[worn[s]].name, Data.slots[s].noun]
-		worn[s] = starter(s)
+		for o in w:
+			if o != place and w[o] == k: w[o] = Data.starter(o) # there is only one of each
+	w[place] = k
+	if place in Data.parts[w.head].get("closes", []):
+		room = w.head
+		strip.call("head")
+	for o in Data.parts[k].get("closes", []):
+		if not Data.parts[w[o]].get("starter", false):
+			room = k
+			strip.call(o)
+	while power_used(w) > Data.power: # takes off as little as possible to get back under the limit
+		var over := power_used(w) - Data.power
+		var on: Array = w.keys().filter(func(o: String) -> bool: return o != place and tuned(w[o]).power > 0.0)
+		if on.is_empty(): break
+		var order := w.keys()
+		on.sort_custom(func(x: String, y: String) -> bool: return tuned(w[x]).power < tuned(w[y]).power or (tuned(w[x]).power == tuned(w[y]).power and order.find(x) < order.find(y)))
+		var enough := on.filter(func(o: String) -> bool: return tuned(w[o]).power >= over)
+		room = ""
+		strip.call(enough[0] if enough.size() else on[-1])
+	return {"w": w, "off": off, "room": room}
+
+
+func put_on(place: String, k: String) -> String: ## wears a part. Returns what came off for it, or nothing
+	var p := plan(place, k)
 	for s in worn:
-		if worn[s] == before[s]: continue
+		if p.w[s] == worn[s]: continue
+		worn[s] = p.w[s]
 		boy.wear(s, worn[s])
-		boy.fit[s] = 1.0
+		boy.fit[s] = 0.0 if no_room(s) else 1.0
+	fresh.erase(k)
 	boy.glad_until = time + 1.6
-	return note
+	if p.off.is_empty(): return ""
+	return "%s, so the %s came off." % ["A %s head has no room for robotic eyes or ears" % Data.parts[p.room].name if p.room else "Not enough power for both", " and ".join(p.off)]
 
 
 func repair_cost() -> int:
@@ -125,6 +183,7 @@ func fly(o: Node3D, shrink: float) -> void: ## a torn limb on its way to the boy
 
 func scatter(o: Node3D) -> void: ## a piece of a blown-up robot. The physics engine throws it about
 	var body := RigidBody3D.new()
+	body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON # everything else moves once for every picture, not in steps
 	body.mass = 4.0
 	body.position = o.global_position
 	body.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))

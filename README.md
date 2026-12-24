@@ -23,4 +23,4 @@ three.js and the two fonts are included under their own licences, which sit next
 
 See [NOTES.md](NOTES.md) for what works, how the files fit together, and how to add an arm, a robot, a fight or a new yard.
 
-`godot/` holds a trial of the first fight in the Godot engine. It is separate from the game; NOTES.md says what it is for.
+The game is moving to the Godot engine, in `godot/`. Until that is finished, the game online comes from `site/`. NOTES.md says how far the move is.

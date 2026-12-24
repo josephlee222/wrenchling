@@ -107,4 +107,53 @@ func _run() -> void:
 		game.boy.release("R")
 		await go(0.13)
 		await shot("slam")
+	if not fast: await _parts()
 	quit()
+
+
+func _parts() -> void: ## the other robots and parts, each at the moment that shows it best
+	for k in game.owned: game.owned[k] = true
+	for f in [["courier", 2], ["welder", 3]]:
+		game.round_no = f[1]
+		fight.start_fight()
+		await go(3.0)
+		await shot(f[0])
+		var r: Node = game.robots[0]
+		for a in r.d.attacks:
+			if r.d.attacks[a].when.is_empty(): continue
+			r.enter("idle")
+			game.boy.hp = 100.0; game.boy.safe = 0.0; game.boy.act = null
+			game.boy.px = r.px + sin(r.yaw) * 2.6; game.boy.pz = r.pz + cos(r.yaw) * 2.6
+			r.start(a, "L")
+			while r.state == "windup" and r.t < r.a.windup * r.fast * 0.7: await go(0.017)
+			await shot("%s-%s-1" % [f[0], a])
+			while r.state == "windup": await go(0.017)
+			while r.state == "strike" and r.t < 0.12: await go(0.017)
+			await go(0.05)
+			await shot("%s-%s-2" % [f[0], a])
+	game.round_no = 7
+	for w in [{"R": "volt", "L": "human", "legs": "swiftLegs", "head": "humanHead", "eyes": "trackerEyes", "ears": "swiftEars"}, {"R": "swift", "L": "swift", "legs": "breakerLegs", "head": "humanHead", "eyes": "voltEyes", "ears": "humanEars"}]:
+		game.worn = w
+		for s in w: game.boy.wear(s, w[s])
+		game.hud.pads()
+		fight.start_fight()
+		await go(3.5)
+		await shot("three-%s" % w.R)
+		game.boy.hp = 100.0; game.boy.act = null
+		game.boy.press("R")
+		for i in 200:
+			game.boy.hp = 100.0; game.boy.safe = 1.0
+			await go(0.017)
+			if game.boy.act and game.boy.act.m and game.boy.act.step == root.get_node("Data").moves[w.R].size() - 1 and game.boy.act.did: break
+		await shot("last-%s" % w.R)
+		game.boy.release("R")
+		await go(0.4)
+		await shot("after-%s" % w.R)
+	for s in ["head", "eyes", "ears", "R", "L", "legs"]:
+		game.slot = s
+		game.got = []
+		fight.open_bench("Ready when you are.")
+		await go(1.2)
+		await process_frame
+		await go(0.5)
+		await shot("bench-" + s)

@@ -10,6 +10,9 @@ var _scarves: Array[Scarf] = []
 var _gulls: Array = []
 var _slow_frames := 0.0
 var _frames := 0
+var _pool: Array[Robot] = []     ## robots that were built before, used again in later fights
+var _turn := 0.0                 ## how far he has turned at the workbench, to show off a part
+var _senses := Senses.new()
 
 @onready var _sun: DirectionalLight3D = $Sun
 
@@ -24,11 +27,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	Game.boy.setup(load("res://models/boy.glb").instantiate())
-	var loader := Robot.new()
-	loader.name = "Loader"
-	add_child(loader)
-	loader.setup("loader", load("res://models/loader.glb").instantiate())
-	Game.robots = [loader]
+	add_child(_senses)
 	for s in [[1.0, 1.05], [-1.0, 0.85]]:
 		_scarves.append(Scarf.new(s[0], s[1]))
 		add_child(_scarves[-1])
@@ -41,6 +40,9 @@ func _ready() -> void:
 	Game.hud.next_pressed.connect(start_fight)
 	Game.hud.retry_pressed.connect(start_fight)
 	Game.hud.title_pressed.connect(show_title)
+	Game.hud.skip_pressed.connect(func() -> void:
+		Game.passed(Game.fight)
+		open_bench("Skipped ahead, for testing."))
 	var again := Game.load_save()
 	for s in Game.worn: Game.boy.wear(s, Game.worn[s])
 	Game.hud.pads()
@@ -52,6 +54,23 @@ func _tone_down() -> void: ## this renderer can't show anything brighter than wh
 	$Air.environment.glow_enabled = false
 
 
+func _bring(types: Array) -> void: ## the robots for this scene. The others wait out of sight
+	for r in _pool:
+		r.visible = false
+		r.hide_warnings()
+	Game.robots = []
+	for type: String in types:
+		var r: Robot = null
+		for q in _pool:
+			if q.type == type and q not in Game.robots: r = q
+		if not r:
+			r = Robot.new()
+			add_child(r)
+			r.setup(type, load("res://models/%s.glb" % type).instantiate())
+			_pool.append(r)
+		Game.robots.append(r)
+
+
 # ---------- screens ----------
 func show_title(again: bool = Game.round_no > 1) -> void:
 	Game.mode = "title"
@@ -61,6 +80,8 @@ func show_title(again: bool = Game.round_no > 1) -> void:
 	var boy := Game.boy
 	boy.act = null
 	boy.px = 0.55; boy.py = 0.0; boy.pz = 4.6; boy.yaw = 0.15
+	_senses.rest()
+	_bring([Data.fights[0].robots[0]])
 	var r := Game.robots[0]
 	r.reset(1, -1.9, -1.4, 0.0)
 	r.py = 0.0; r.yaw = 0.35
@@ -82,13 +103,17 @@ func start_fight() -> void:
 	var boy := Game.boy
 	boy.hp = 100.0; boy.combo = 0.0; boy.act = null; boy.buffer = ""; boy.queue = []; boy.safe = 1.0; boy.yaw = PI; boy.run = 0.0
 	boy.held = {"L": false, "R": false}
+	boy.extra = 0
 	boy.px = 0.0; boy.py = 0.0; boy.pz = 5.5
 	Game.clear_flying()
 	Game.got = []; Game.smashed = ""
 	Game.view.yaw = -0.3
 	Game.slow = 1.0; Game.slow_time = 0.0; Game.stop = 0.0
 	_cheered = false
-	for r in Game.robots: r.reset(Game.round_no, 0.0, -2.5, 0.35)
+	Game.fight = Game.next_fight()
+	_bring(Game.fight.robots)
+	var n := Game.robots.size()
+	for i in n: Game.robots[i].reset(Game.round_no, (i - (n - 1) / 2.0) * 5.0, -2.5 - (i % 2) * 2.0, 0.35 + i * 0.5)
 	Game.foe = Game.robots[0]
 	Game.part = "body"
 	Game.hud.pads()
@@ -103,9 +128,11 @@ func open_bench(message: String) -> void:
 	Game.foe = null
 	Game.clear_flying()
 	Engine.time_scale = 1.0
-	for r in Game.robots:
-		r.visible = false
-		r.hide_warnings()
+	_bring([])
+	_senses.rest()
+	for k in Game.got:
+		if k not in Game.fresh and k not in Game.worn.values(): Game.fresh.append(k)
+	if Game.got.size(): Game.slot = Data.home[Game.got[-1]] # starts with what he just took
 	var boy := Game.boy
 	boy.act = null; boy.queue = []; boy.hp = 100.0
 	boy.px = View.BENCH.x; boy.py = 0.0; boy.pz = View.BENCH.z; boy.yaw = -0.35
@@ -118,13 +145,25 @@ func open_bench(message: String) -> void:
 
 
 func win() -> void:
-	Game.round_no += 1
-	var t := "The Loader blew up with its arms still on. Next time, tear one off first."
+	var missed := {}             # the first limb he doesn't own yet, and the robot that had it
+	for r in Game.robots:
+		for n in r.limbs:
+			if missed.is_empty() and not Game.owned[r.d.limbs[n].drop]: missed = {"name": r.d.name, "limb": r.d.limbs[n]}
+	Game.passed(Game.fight)
+	var t := ""
 	if Game.got.size():
-		var names: Array = Game.got.map(func(k: String) -> String: return "a %s %s" % [Data.parts[k].name, {"arm": "arm", "legs": "leg", "head": "head"}[Data.slot_of[k]]])
-		t = "You got %s%s" % [" and ".join(names), " and built its twin. Try them on." if Game.got == ["breakerLegs"] else ". Try them on." if Game.got.size() > 1 else " in one piece. Try it on."]
-	elif Game.smashed: t = "You smashed the %s, so you only got scrap. Next time, press Tear when it comes loose." % Game.smashed
-	elif Game.owned.breaker: t = "Loader scrapped."
+		var pair: bool = Game.got.size() == 1 and Data.slots[Data.home[Game.got[0]]].get("pair", false)
+		t = "You got %s%s" % [" and ".join(Game.got.map(Data.one_of)), " and built its twin. Try them on." if pair else ". Try them on." if Game.got.size() > 1 else " in one piece. Try %s on." % Data.it_or_them(Game.got[0])]
+	elif missed.is_empty(): t = "Robots scrapped." if Game.robots.size() > 1 else "%s scrapped." % Game.robots[0].d.name
+	elif Game.smashed: t = "You smashed the %s, so you only got scrap. Next time, press [Tear|<tear>] when it comes loose." % Game.smashed
+	elif missed.limb.get("leg", false): t = "The %s still had its legs. Next time, aim for one and tear it off." % missed.name
+	elif missed.limb.get("head", false): t = "The %s still had its head. Next time, aim for it and tear it off." % missed.name
+	else: t = "The %s blew up with its arms still on. Next time, tear one off first." % missed.name
+	var find: String = Game.fight.get("find", "")
+	if find and not Game.owned[find]:
+		Game.owned[find] = true
+		Game.fresh.append(find)
+		t += " There %s %s on the bench too." % ["were" if Data.slots[Data.home[find]].get("many", false) else "was", Data.one_of(find)]
 	Sound.play("win")
 	open_bench(t)
 
@@ -162,8 +201,10 @@ func step(real: float) -> void: ## real: seconds since the last frame
 			r.joints.body.rotation.x = sin(Game.time * 1.5) * 0.02
 			r.joints.head.rotation.y = sin(Game.time * 0.6) * 0.25
 		elif Game.mode == "bench":
-			boy.rotation.y = boy.yaw + sin(Game.time * 0.6) * 0.06
-			boy.apply_pose(Data.poses.show, 8, dt)
+			var s: Dictionary = Data.slots[Game.slot]
+			_turn = Data.damp(_turn, s.turn, 6, dt)
+			boy.rotation.y = boy.yaw + _turn + sin(Game.time * 0.6) * 0.06
+			boy.apply_pose(Data.poses[s.look], 8, dt)
 		elif Game.mode != "down":
 			for r in Game.robots: r.update(dt)
 			boy.update(dt)
@@ -178,7 +219,7 @@ func step(real: float) -> void: ## real: seconds since the last frame
 		Game.end_time += real
 		if Game.end_time > 0.5 and not _cheered:
 			_cheered = true
-			Game.hud.banner("Loader down")
+			Game.hud.banner("Robots down" if Game.robots.size() > 1 else "%s down" % Game.robots[0].d.name)
 		if Game.end_time > 2.7: win()
 	elif Game.mode == "ko":
 		Game.end_time += real
@@ -187,6 +228,7 @@ func step(real: float) -> void: ## real: seconds since the last frame
 			_tip += 1
 			Game.hud.down(Data.tips[_tip % Data.tips.size()])
 	Game.view.update(short)
+	if dt > 0.0 and Game.mode in ["fight", "won", "ko"]: _senses.update(dt)
 	Game.hud.update(short)
 	Sound.music("fight" if Game.mode == "fight" else "calm")
 

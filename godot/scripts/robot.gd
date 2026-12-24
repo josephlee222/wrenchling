@@ -5,6 +5,7 @@ extends Node3D
 
 const HOME_RADIUS := 12.0
 const RED := Color(0.898, 0.196, 0.231, 0.34)
+const ZAP := "#ffe14d"           ## the colour of electric sound words
 const HOT := Color(1.0, 0.231, 0.122, 0.34)
 
 var type := ""
@@ -48,6 +49,14 @@ var lame := false
 var blind := false
 var heard := {"t": 0.0, "x": 0.0, "z": 0.0}
 var level := 1
+var orbit_way := 1.0             ## which way round it circles
+var orbit_time := 0.0
+var hop_way := 0.0
+var frozen := 0.0                ## seconds it stays frozen by electricity
+var proof := 0.0                 ## seconds until it can be frozen again
+var weak := ""                   ## its weak spot, for eyes that can find one. See senses.gd
+var weak_time := 0.0
+var warned := false              ## his ears have already heard this attack
 var fast := 1.0
 var strength := 1.0
 var _rest: Array = []            ## where every joint belongs, to put a torn robot back together
@@ -60,7 +69,8 @@ func setup(robot_type: String, model: Node3D) -> void:
 	limbs = d.limbs.keys()
 	arm_names = limbs.filter(func(n: String) -> bool: return not d.limbs[n].get("leg", false) and not d.limbs[n].get("head", false))
 	for n in limbs: limb_of[d.limbs[n].root] = n
-	for n in d.joints + ["hips", "core", "tipL", "tipR"]:
+	for n in d.joints + d.debris + d.gait.get("wheels", []) + ["hips", "core", "tipL", "tipR"]:
+		if joints.has(n): continue
 		joints[n] = model.find_child(n, true, false)
 		_rest.append([joints[n], joints[n].get_parent(), joints[n].transform])
 	for m in model.find_children("paint_*", "MeshInstance3D", true, false):
@@ -73,7 +83,7 @@ func setup(robot_type: String, model: Node3D) -> void:
 	lens.set_surface_override_material(0, eye)
 	for n in d.attacks:
 		var atk: Dictionary = d.attacks[n]
-		var mesh := Shapes.sector(1.0, atk.angle if atk.shape == "fan" else PI) if atk.shape != "line" else Shapes.strip(atk.width)
+		var mesh := Shapes.strip(atk.width) if atk.has("length") else Shapes.sector(1.0, atk.angle if atk.shape == "fan" else PI)
 		var base := Shapes.mark(mesh, RED)
 		var fill := Shapes.mark(mesh, HOT)
 		fill.position.y = 0.01
@@ -108,6 +118,9 @@ func reset(round_no: int, x: float, z: float, delay: float) -> void:
 	yaw = atan2(Game.boy.px - x, Game.boy.pz - z)
 	wait = delay; cool = 0.8; poise = 0.0; walk = 0.0; push_x = 0.0; push_z = 0.0
 	attack = ""; a = {}; hit_at = null; alive = true
+	frozen = 0.0; proof = 0.0; weak = ""; weak_time = 0.0; warned = false
+	orbit_way = -1.0 if d.has("orbit") and Data.dice() < 0.5 else 1.0
+	orbit_time = 0.0
 	enter("drop")
 	visible = true
 	hide_warnings()
@@ -129,6 +142,7 @@ func enter(next: String) -> void:
 
 
 func dist() -> float: return Vector2(Game.boy.px - px, Game.boy.pz - pz).length()
+func gap_to(r: Robot) -> float: return Vector2(px - r.px, pz - r.pz).length()
 func out() -> float: return Vector2(px, pz).length()
 func crown() -> Node3D: return joints.core if blind else joints.head
 
@@ -219,25 +233,77 @@ func aim(u: float, near: float) -> void: ## places and fills the warning on the 
 
 
 func strike(near: float, want: float) -> void:
-	Game.fx.kick(0.32)
-	Sound.play("boom")
-	if a.shape == "fan":
-		if near < a.reach and absf(Data.turn(yaw, want)) < a.angle: Game.boy.hurt(a.dmg * strength, self, a.push)
-		Sound.play("swing")
-		slash()
-		Game.fx.word(a.word, joints.core, "#ffffff", 1.2)
-	else:
-		var here := Vector3(hit_at.x, 0, hit_at.y)
-		var far := Vector2(Game.boy.px - hit_at.x, Game.boy.pz - hit_at.y).length()
-		Game.fx.puff(here, 12, a.radius * 0.5, 4)
-		Game.fx.ring(here, a.radius * 1.25, Color("fff0d0"))
-		Game.fx.word(a.word, joints.core, "#ff7f1f", 1.4)
-		if far < a.radius + 0.25: Game.boy.hurt(a.dmg * strength, self, a.push)
+	var fx: Fx = Game.fx
+	var boy: Boy = Game.boy
+	var light: bool = a.get("light", false)
+	var zap: bool = a.get("zap", false)
+	var hit_him := false
+	fx.kick(0.1 if light else 0.32)
+	Sound.play("shock" if zap else "cutair" if light else "boom")
+	if zap: lightning()
+	match a.shape:
+		"strip":
+			var ahead: float = (boy.px - px) * sin(yaw) + (boy.pz - pz) * cos(yaw)
+			var aside: float = (boy.px - px) * cos(yaw) - (boy.pz - pz) * sin(yaw)
+			fx.word(a.word, joints.core, ZAP, 1.2)
+			hit_him = ahead > 0.0 and ahead < a.length + 0.2 and absf(aside) < a.width / 2.0 + 0.2
+		"fan":
+			hit_him = near < a.reach and absf(Data.turn(yaw, want)) < a.angle
+			if not light: Sound.play("swing")
+			slash()
+			fx.word(a.word, joints.core, "#ffffff", 1.2)
+		_:
+			var here := Vector3(hit_at.x, 0, hit_at.y)
+			fx.puff(here, 12, a.radius * 0.5, 4)
+			fx.ring(here, a.radius * 1.25, Color("fff0d0"))
+			fx.word(a.word, joints.core, ZAP if zap else "#ff7f1f", 1.4)
+			hit_him = Vector2(boy.px - hit_at.x, boy.pz - hit_at.y).length() < a.radius + 0.25
+	if hit_him: boy.hurt(a.dmg * strength, self, a.push, a.get("numb", 0.0))
 	finish(a.rest)
 
 
+func tips() -> Array: return sides().map(func(s: String) -> Vector3: return joints["tip" + s].global_position)
+
+
+func lightning() -> void: ## what an electric attack looks like when it goes off
+	if a.shape == "circle": return Game.fx.shockwave(Vector3(hit_at.x, 0, hit_at.y), a.radius, tips())
+	var tip: Vector3 = joints["tip" + side].global_position
+	var long: bool = a.has("length")
+	var ahead: Vector3 = Vector3(sin(yaw), 0, cos(yaw)) * (a.length if long else a.reach)
+	for i in 3:
+		var aside: Vector3 = Vector3(cos(yaw), 0, -sin(yaw)) * (i - 1) * a.get("width", 1.0) * 0.3
+		Game.fx.arc(tip, Vector3(px, 0.1 if long else 1.0, pz) + ahead + aside, 0.16 if i == 1 else 0.09, 0.26 + i * 0.04, 0.45 if long else 0.22)
+
+
+func shock(seconds: float) -> void: ## a stun from electricity. Afterwards it can't be frozen again for a few seconds
+	if not alive or state in ["held", "drop"] or stun: return
+	if d.get("grounded", false): return Game.hud.tell("grounded-" + type, "Electricity can't freeze the %s." % d.name, 3)
+	if proof > 0.0: return
+	cancel()
+	poise = 0.0
+	frozen = seconds
+	proof = seconds + 4.0
+	enter("frozen")
+	Game.fx.word("ビリビリ", crown(), ZAP, 1.3)
+	Sound.play("shock")
+
+
 func slash() -> void:
-	if a.has("slash"): Game.fx.slash(Vector3(px, a.slash.y, pz), yaw, 0.0, Color.WHITE, a.slash.size, 0.2)
+	if not a.has("slash"): return
+	var s: Dictionary = a.slash
+	Game.fx.slash(Vector3(px, s.y, pz), yaw, s.get("tilt", 0.0) * (1.0 if side == "L" else -1.0), Data.colour(s.color), s.size, 0.2)
+
+
+func hop() -> void: ## jumps away from you, or to the side if the fence is behind it
+	var h: Dictionary = d.hop
+	var far := func(way: float) -> float: return Vector2(px + sin(way) * h.speed * h.time, pz + cos(way) * h.speed * h.time).length()
+	hop_way = yaw + PI
+	for turned in [0.8, -0.8, 1.5, -1.5]:
+		var way: float = yaw + PI + turned
+		if far.call(hop_way) >= HOME_RADIUS - 1.0 and far.call(way) < far.call(hop_way): hop_way = way
+	enter("hop")
+	Sound.play("dodge")
+	if h.has("word"): Game.fx.word(h.word, crown(), "#ffffff", 0.9)
 
 
 func listen(dt: float) -> float: ## without a head it only knows roughly where you were a moment ago
@@ -247,9 +313,12 @@ func listen(dt: float) -> float: ## without a head it only knows roughly where y
 	return atan2(heard.x - px, heard.z - pz)
 
 
-func finish(rest: float) -> void:
+func finish(rest: float) -> void: ## rests, or goes straight into the follow-up attack
 	hide_warnings()
 	hit_at = null
+	if a.has("then") and Game.mode == "fight" and dist() < a.thenWithin:
+		var o := "R" if side == "L" else "L"
+		return start(a.then, o if o in sides() else side)
 	rest_time = rest
 	enter("recover")
 
@@ -278,11 +347,13 @@ func update(dt: float) -> void:
 	var pose := {}
 	var k := 9.0
 	var speed := 0.0
+	var way := 0.0               # which way it walks, measured from where it faces
 	poise = maxf(0.0, poise - dt * 14.0)
 	cool -= dt
+	proof -= dt
 	push_x = Data.damp(push_x, 0, 6, dt); push_z = Data.damp(push_z, 0, 6, dt)
 	px += push_x * dt; pz += push_z * dt
-	if py != 0.0 and state != "drop": py = Data.damp(py, 0, 18, dt)
+	if py != 0.0 and state not in ["drop", "hop"]: py = Data.damp(py, 0, 18, dt)
 
 	match state:
 		"drop":
@@ -298,26 +369,44 @@ func update(dt: float) -> void:
 				fx.kick(l.shake)
 				Sound.play(l.sound)
 				fx.word(l.word, joints.core, l.color, 1.5)
+				if d.has("intro"): Game.hud.tell("met-" + type, d.intro, 5)
 			pose = d.poses.drop.duplicate()
 			k = 20.0
 		"idle":
 			yaw += Data.turn(yaw, want) * minf(1.0, dt * d.turn)
 			var pace: float = (d.speed + level * d.grow.speed) * (d.lame if lame else 1.0)
-			if near > (d.stop * 0.8 if lame else d.stop) and fighting: speed = pace
+			if d.has("orbit") and not lame and fighting: # circles round you at arm's length instead of walking straight in
+				var o: Dictionary = d.orbit
+				var wall := out() > HOME_RADIUS - 1.0
+				orbit_time -= dt
+				if orbit_time <= 0.0 or (wall and orbit_time < o.swap[0]):
+					if wall or Data.dice() < 0.5: orbit_way *= -1.0
+					orbit_time = o.swap[0] + Data.dice() * o.swap[1] + (0.6 if wall else 0.0)
+				speed = pace
+				if near <= o.far:
+					speed = pace * o.pace
+					way = orbit_way * (2.2 if near < o.near else PI / 2.0)
+			elif near > (d.stop * 0.8 if lame else d.stop) and fighting: speed = pace
 			if cool <= 0.0 and fighting and Game.boy.doing() != "tear" and not Game.robots.any(func(r: Robot) -> bool: return r != self and r.alive and r.state in ["windup", "strike"]) and (near < d.engage[0] or near > d.engage[1]):
 				choose()
 			pose = d.poses.idle.duplicate()
+			if speed and not way and d.poses.has("run"): pose.merge(d.poses.run, true)
 		"windup":
 			var u: float = minf(1.0, t / (a.windup * fast))
 			if u <= 0.62: yaw += Data.turn(yaw, want) * minf(1.0, dt * d.get("aimTurn", 5.0))
 			aim(u, near)
 			pose = attack_pose("windup")
 			if pose.has("body"): pose.body[2] = sin(Game.time * 60.0) * 0.03 * u
+			if a.get("zap", false) and randf() < dt * (8.0 + u * 16.0):
+				for q in tips(): fx.crackle(q, 0.3 + u * 0.3, 0.035 + u * 0.03)
 			if a.get("smoke", false) and randf() < dt * 20.0: fx.puff(Vector3(px - sin(yaw), 0, pz - cos(yaw)), 1, 0.4, 1)
 			if u >= 1.0:
 				enter("strike")
 				struck = false
 				if hit_at == null: hit_at = Vector2(px, pz)
+				if a.has("go"):
+					Sound.play("cutair")
+					fx.word(a.go, crown(), "#ffffff", 1.2)
 		"strike":
 			k = 30.0
 			pose = attack_pose("strike")
@@ -325,8 +414,10 @@ func update(dt: float) -> void:
 				speed = a.speed * strength
 				if not struck and near < a.reach:
 					struck = true
+					slash()
 					Game.boy.hurt(a.dmg * strength, self, a.push)
 				if randf() < dt * 30.0: fx.puff(Vector3(px, 0, pz), 1, 0.5, 1)
+				if a.has("trail"): fx.sparks(Vector3(px, 1.1, pz), 1, a.trail, 1.5)
 				var wall := out() > HOME_RADIUS - 0.1
 				if t > a.time or wall:
 					if wall and a.has("wallWord"):
@@ -339,16 +430,41 @@ func update(dt: float) -> void:
 				strike(near, truth)
 		"recover":
 			pose = attack_pose("rest")
+			if a.get("steam", false) and randf() < dt * 16.0: fx.steam(joints.core.global_position)
 			if a.get("dizzy", false):
 				pose.body = [0.3, 0.0, sin(Game.time * 5.0) * 0.12]
 				pose.head = [0.2, sin(Game.time * 6.0) * 0.5, 0.0]
 			if t / rest_time >= 1.0:
-				enter("idle")
-				cool = (d.rest[0] + Data.dice() * d.rest[1]) * fast
+				if a.get("hop", false) and not lame: hop()
+				else: _calm()
+		"hop":
+			var h: Dictionary = d.hop
+			var u: float = minf(1.0, t / h.time)
+			px += sin(hop_way) * h.speed * dt
+			pz += cos(hop_way) * h.speed * dt
+			py = sin(u * PI) * h.height
+			yaw += Data.turn(yaw, want) * minf(1.0, dt * d.turn)
+			pose = d.poses.hop.duplicate()
+			k = 18.0
+			if u >= 1.0:
+				py = 0.0
+				_calm()
+				fx.puff(Vector3(px, 0, pz), 5, 0.4, 2)
 		"stagger":
 			pose = (d.poses.fall if stun else d.poses.stagger).duplicate()
 			if t > (stun if stun else d.stagger):
 				stun = 0.0
+				if d.has("hop") and not lame: hop()
+				else:
+					enter("idle")
+					cool = 0.5
+		"frozen":
+			pose = d.poses.stagger.duplicate()
+			pose.body = [Data.at(pose.get("body"), 0) * 0.5, 0.0, sin(Game.time * 75.0) * 0.07]
+			pose.head = [-0.2, sin(Game.time * 60.0) * 0.15, 0.0]
+			k = 26.0
+			if randf() < dt * 22.0: fx.crackle(joints.core.global_position, 0.9, 0.07)
+			if t > frozen:
 				enter("idle")
 				cool = 0.5
 		"held":
@@ -358,8 +474,8 @@ func update(dt: float) -> void:
 	if speed:
 		var w: Dictionary = d.gait
 		var running := state == "strike"
-		px += sin(yaw) * speed * dt
-		pz += cos(yaw) * speed * dt
+		px += sin(yaw + way) * speed * dt
+		pz += cos(yaw + way) * speed * dt
 		var before := walk
 		walk += dt * (w.run if running else w.walk)
 		var s := sin(walk)
@@ -368,9 +484,13 @@ func update(dt: float) -> void:
 		pose.shinL = [maxf(0, c) * w.swing + w.bend]; pose.shinR = [maxf(0, -c) * w.swing + w.bend]
 		pose.hipY = absf(s) * w.get("bob", 0.1) - 0.05
 		if not pose.has("body"): pose.body = [0.08, 0.0, s * 0.05]
+		if way: pose.body = [pose.body[0], 0.0, -sin(way) * 0.16]
+		for n in w.get("wheels", []):
+			rot[n].x += speed * dt / w.size
+			joints[n].rotation = rot[n]
 		if not running and floorf(before / PI) != floorf(walk / PI):
 			fx.puff(Vector3(px, 0, pz), int(w.dust), w.dust * 0.23, 1.2)
-			if near < 7.0: fx.kick(w.shake)
+			if near < 7.0 and w.shake: fx.kick(w.shake)
 	if lame and not stun:
 		var b: Variant = pose.get("body")
 		pose.body = [Data.at(b, 0), Data.at(b, 1), Data.at(b, 2) - 0.13]
@@ -397,18 +517,29 @@ func update(dt: float) -> void:
 		rot[n] = Vector3(Data.damp(r.x, Data.at(g, 0), q, dt), Data.damp(r.y, Data.at(g, 1), q, dt), Data.damp(r.z, Data.at(g, 2) + jitter, q, dt))
 		joints[n].rotation = rot[n]
 	joints.hips.position.y = Data.damp(joints.hips.position.y, d.stand + pose.get("hipY", 0.0), k * 1.3, dt)
-	eye.set_shader_parameter("tint", Color("ff2a1f") if state in ["windup", "strike"] else Color("9fb8c8") if state in ["recover", "stagger"] else Color("ffe08a"))
-	eye.set_shader_parameter("glow", 1.0 if state in ["recover", "stagger"] else 3.0)
+	eye.set_shader_parameter("tint", Color("ff2a1f") if state in ["windup", "strike"] else Color("9fb8c8") if state in ["recover", "stagger", "frozen"] else Data.colour(d.eye))
+	eye.set_shader_parameter("glow", 1.0 if state in ["recover", "stagger", "frozen"] else 3.0)
 	for n in limbs:
 		if is_loose(n) and randf() < dt * 14.0: fx.sparks(joints[d.limbs[n].root].global_position, 2, ["#ffc928", "#ffffff"], 2.4)
 	place()
 
 
+func _calm() -> void: ## done with an attack, and waits a little before the next
+	enter("idle")
+	cool = (d.rest[0] + Data.dice() * d.rest[1]) * fast
+
+
 func hit(part: String, dmg: float, by: String, shove: float) -> void: ## by: which of his parts landed it
 	if not alive: return
 	if gone.get(part, false): part = "body"
-	var bonus: Dictionary = Data.parts[by].get("bonus", {})
+	var bonus: Dictionary = Game.tuned(by).get("bonus", {})
 	if state == "recover" and a.has("open"): dmg *= a.open
+	if weak == part and Game.sense("weak"): # you hit its weak spot
+		var w: Dictionary = Game.sense("weak")
+		dmg *= w.bonus
+		Game.hints[w.from] = true
+		Game.fx.star(part_at(part), "hit", 2.3)
+		Game.fx.sparks(part_at(part), 8, ["#b6ffca", "#ffffff"], 6)
 	if blind: heard = {"t": 0.7, "x": Game.boy.px, "z": Game.boy.pz} # a hit tells it where you are
 	poise += shove
 	flash[part] = 0.07
@@ -431,7 +562,7 @@ func hit(part: String, dmg: float, by: String, shove: float) -> void: ## by: whi
 				Game.fx.word("ガタガタ", joints[l.tip], "#ffc928", 1.1)
 				Game.fx.sparks(part_at(part), 16, ["#ffc928", "#ffffff"], 5)
 				if Game.foe == self and Game.part == part: Game.part = "body"
-				Game.hud.tell("loose", "The %s is loose. Get close and press Tear!" % l.label.to_lower(), 6)
+				Game.hud.tell("loose", "The %s is loose. Get close and press [Tear|<tear>]!" % l.label.to_lower(), 6)
 	if poise > d.poise and state != "held":
 		poise = 0.0
 		cancel()

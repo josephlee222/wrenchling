@@ -87,6 +87,14 @@ func fresh() -> void: ## a new fight, with the Loader standing still
 func middle(c: Control) -> Vector2: return c.position + c.size / 2.0
 
 
+func game_name(s: String) -> String: return root.get_node("Data").slots[s].name
+
+
+func _button(n: Node, starts: String) -> Button: ## the button whose text begins like this
+	for c in n.find_children("*", "Button", true, false): if c.text.begins_with(starts) and c.is_visible_in_tree(): return c
+	return null
+
+
 func _run() -> void:
 	await process_frame
 	game = root.get_node("Game")
@@ -163,6 +171,39 @@ func _run() -> void:
 	check("another window: it pauses and lets go of every key", game.mode == "pause" and hud._move() == Vector2.ZERO)
 	hud.pause(false)
 
+	print("More than one robot, and the workbench")
+	await fresh()
+	game.round_no = 7
+	fight.start_fight()
+	await process_frame
+	go(4.0)
+	check("fight 7 has three robots", game.robots.size() == 3)
+	var first: Node = game.foe
+	var seen := {}
+	for i in 3:
+		key(KEY_Q, true); key(KEY_Q, false)
+		seen[game.foe] = true
+	check("Q goes round all three", seen.size() == 3)
+	first = game.foe
+	pad(JOY_BUTTON_DPAD_RIGHT, true); pad(JOY_BUTTON_DPAD_RIGHT, false)
+	check("the D-pad goes to the next robot", game.foe != first)
+	for k in game.owned: game.owned[k] = true
+	fight.open_bench("")
+	await process_frame
+	var press := func(b: Button) -> void:
+		var p: Vector2 = b.get_global_transform_with_canvas() * (b.size / 2.0)
+		click(MOUSE_BUTTON_LEFT, true, p); click(MOUSE_BUTTON_LEFT, false, p)
+	for s in game.worn:
+		var b := _button(hud, game_name(s))
+		if b: press.call(b)
+		await process_frame
+		check("the workbench opens the place: %s" % s, game.slot == s)
+		var other: String = root.get_node("Data").lists[s].keys().filter(func(k: String) -> bool: return k != game.worn[s])[0]
+		b = _button(hud, root.get_node("Data").parts[other].name) if not root.get_node("Data").parts[other].has("label") else null
+		if not b: continue
+		press.call(b)
+		await process_frame
+		check("and a click puts on: %s" % other, game.worn[s] == other)
 	print("Gamepad")
 	await fresh()
 	was = Vector2(boy.px, boy.pz)

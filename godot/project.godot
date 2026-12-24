@@ -26,6 +26,12 @@ window/stretch/aspect="expand"
 
 [importer_defaults]
 
+scene={
+"gltf/texture_map_mode": 0,
+"import_script/path": "res://scripts/import_model.gd",
+"meshes/ensure_tangents": false,
+"meshes/light_baking": 0
+}
 texture={
 "compress/mode": 0,
 "mipmaps/generate": true,

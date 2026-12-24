@@ -5,6 +5,7 @@ const INK := Color("1c1a2b")
 const PAPER := Color("fff7e6")
 const RED := Color("e5323b")
 const YELLOW := Color("ffc928")
+const GREEN := Color("38d98a")
 const SHOW := preload("res://fonts/DelaGothicOne-Regular.woff2")
 const PLAIN := preload("res://fonts/MPLUSRounded1c-ExtraBold.woff2")
 
@@ -28,6 +29,10 @@ static func wrap(t: String, font: Font, size: int, most: float) -> String: ## br
 		if lines[-1] != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > most: lines.append(word)
 		else: lines[-1] = longer
 	return "\n".join(lines)
+
+
+static func diamond(c: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
 
 
 static func box(fill: Color, border := 4, corner := 14, pad := 12) -> StyleBoxFlat:
@@ -128,6 +133,7 @@ class PartButton extends Control: ## one part of the robot: its condition, and a
 	var color := Color("ff7f1f")
 	var value := 1.0
 	var aimed := false
+	var weak := false            ## its weak spot, for eyes that can find one
 	var loose := false
 	var gone := false
 	var blink := false
@@ -146,13 +152,18 @@ class PartButton extends Control: ## one part of the robot: its condition, and a
 				draw_rect(Rect2(3, 3, w, size.y - 6), c)
 				draw_rect(Rect2(3, 3, w, size.y / 2.0 - 3), Color(1, 1, 1, 0.25))
 			draw_style_box(_edge(), all)
+		if weak and not gone:
+			draw_style_box(_edge(GREEN, 4), all.grow(-3))
+			draw_colored_polygon(Widgets.diamond(Vector2(size.x - 9, 9), 8), INK)
+			draw_colored_polygon(Widgets.diamond(Vector2(size.x - 9, 9), 5), GREEN)
 		var t := "Gone" if gone else "Loose" if loose else label
 		var y := size.y / 2.0 + 5.0
 		draw_string_outline(PLAIN, Vector2(0, y), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, 6, INK)
 		draw_string(PLAIN, Vector2(0, y), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color.WHITE)
 
-	func _edge() -> StyleBoxFlat:
-		var s := Widgets.box(Color.TRANSPARENT, 3, 9, 0)
+	func _edge(color_ := INK, wide := 3) -> StyleBoxFlat:
+		var s := Widgets.box(Color.TRANSPARENT, wide, 9, 0)
+		s.border_color = color_
 		s.draw_center = false
 		return s
 
@@ -171,6 +182,45 @@ class Aim extends Control: ## the mark on the part he is going for
 		for i in 4:
 			var v := Vector2.RIGHT.rotated(i * PI / 2.0)
 			draw_line(c + v * 15.0, c + v * 27.0, color, 4.0, true)
+
+
+class Weak extends Control: ## the green mark on a robot's weak spot
+	func _init() -> void:
+		size = Vector2.ONE * 54
+		pivot_offset = size / 2.0
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		for e in [[INK, 9.0], [GREEN, 5.0]]:
+			var d := Widgets.diamond(c, 21)
+			d.append(d[0])
+			d.append(d[1])
+			draw_polyline(d, e[0], e[1], true)
+			for v: Vector2 in [Vector2.RIGHT, Vector2.DOWN]: draw_line(c - v * 8.0, c + v * 8.0, e[0], e[1], true)
+
+
+class Sensor extends Control: ## robotic eyes or ears that he wears: a small round sign that empties as they wear out
+	var icon: Texture2D
+	var fill := PAPER
+	var value := 1.0
+	var broken := false
+
+	func _init() -> void:
+		size = Vector2.ONE * 36
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		draw_circle(c, 18, INK, true, -1.0, true)
+		draw_circle(c, 15, Color("8c8794") if broken else PAPER, true, -1.0, true)
+		if not broken and value > 0.97: draw_circle(c, 15, fill, true, -1.0, true)
+		elif not broken and value > 0.02: # filled up to the level of its condition
+			var a := acos(clampf(1.0 - 2.0 * value, -1.0, 1.0))
+			var p := PackedVector2Array()
+			for i in 33: p.append(c + Vector2.DOWN.rotated(lerpf(-a, a, i / 32.0)) * 15.0)
+			draw_colored_polygon(p, fill)
+		draw_texture_rect(icon, Rect2(c - Vector2.ONE * 11.0, Vector2.ONE * 22.0), false)
 
 
 class Stick extends Control: ## where the left thumb is

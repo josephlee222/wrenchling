@@ -24,6 +24,14 @@ static func sector(radius: float, half: float, inner := 0.0, steps := 40) -> Arr
 	return _mesh(p)
 
 
+static func arrow(size: float) -> ArrayMesh: ## a chunky pointer that lies on the ground and points towards +z
+	var p := PackedVector3Array()
+	var c := [Vector2(0, 0.42), Vector2(0.4, -0.1), Vector2(0.17, -0.05), Vector2(0, 0.1), Vector2(-0.17, -0.05), Vector2(-0.4, -0.1)]
+	for t in [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]:
+		for i in t: p.append(Vector3(c[i].x, 0, c[i].y) * size)
+	return _mesh(p)
+
+
 static func strip(width: float) -> ArrayMesh: ## one metre long, from here towards +z
 	var w := width / 2.0
 	return _mesh(PackedVector3Array([Vector3(-w, 0, 0), Vector3(w, 0, 0), Vector3(w, 0, 1), Vector3(-w, 0, 0), Vector3(w, 0, 1), Vector3(-w, 0, 1)]))

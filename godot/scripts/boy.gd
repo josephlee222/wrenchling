@@ -4,7 +4,7 @@ extends Node3D
 ## A port of site/boy.js: same timing, same numbers.
 
 const EDGE := 12.6               ## how far from the middle he can walk
-const REACH := 3.9               ## how far away a loose limb can be
+const REACH := 3.9               ## how far away a loose limb can be, unless an arm reaches further
 
 class Act: ## what he is doing right now
 	var kind := ""
@@ -29,6 +29,7 @@ class Act: ## what he is doing right now
 	var start := Vector2.ZERO
 	var goal := Vector2.ZERO
 	var up := 0.0
+	var numb := 0.0              ## seconds longer that a shock keeps him from acting
 
 var px := 0.0
 var py := 0.0
@@ -44,6 +45,7 @@ var press_time := {"L": -9.0, "R": -9.0}
 var chain := {"L": null, "R": null, "H": null}
 var safe := 0.0
 var dodge_wait := 0.0
+var extra := 0                   ## dodges he has left before he has to wait
 var head_wait := 0.0
 var calm := 0.0
 var queue: Array = []
@@ -52,7 +54,7 @@ var step := 0.0
 var perfect := false
 var flash_time := 0.0
 var blink := 2.0
-var fit := {"L": 0.0, "R": 0.0, "legs": 0.0, "head": 0.0}
+var fit := {"head": 0.0, "eyes": 0.0, "ears": 0.0, "R": 0.0, "L": 0.0, "legs": 0.0} ## 1 when a new part starts to slide into place
 var glad_until := 0.0
 
 var joints := {}
@@ -67,7 +69,7 @@ var _mood := ""
 func setup(boy_model: Node3D) -> void:
 	model = boy_model
 	add_child(model)
-	for n in ["hips", "torso", "head", "legL", "shinL", "legR", "shinR", "socketL", "socketR", "lamps", "bits_head"]: joints[n] = model.find_child(n, true, false)
+	for n in ["hips", "torso", "head", "legL", "shinL", "legR", "shinR", "socketL", "socketR", "lamps", "bits_head", "bits_eyes", "bits_ears"]: joints[n] = model.find_child(n, true, false)
 	for n in Data.JOINTS: rot[n] = Vector3.ZERO
 	var own := {}
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -80,9 +82,7 @@ func setup(boy_model: Node3D) -> void:
 			m.set_surface_override_material(0, _face)
 	skin.assign(own.values())
 	for k in ["calm", "shut", "grit", "hurt", "glad"]: _faces[k] = load("res://textures/face_%s.png" % k)
-	for side in ["L", "R"]: wear(side, "human")
-	wear("legs", "humanLegs")
-	wear("head", "humanHead")
+	for s in Data.slots: wear(s, Data.starter(s))
 
 
 func wear(slot: String, part: String) -> void: ## shows one part in a place on his body and hides the others
@@ -100,17 +100,20 @@ func wear(slot: String, part: String) -> void: ## shows one part in a place on h
 				for s in ["L", "R"]:
 					node.call("%s_leg%s" % [k, s]).visible = k == part
 					node.call("%s_shin%s" % [k, s]).visible = k == part
-		"head":
-			for k in Data.heads: node.call(k).visible = k == part
+		_:
+			for k in Data.lists[slot]:
+				var o: Node3D = node.call(k)
+				if o: o.visible = k == part # his own eyes are painted on
+			if slot == "head":
+				for s in ["eyes", "ears"]: joints["bits_" + s].visible = s not in Data.parts[part].get("closes", [])
 
 
 # ---------- his parts ----------
 func doing() -> String: return act.kind if act else ""
-func arm(side: String) -> Dictionary: return Data.arms[Game.worn[side]]
-func works(slot: String) -> bool: return Data.parts[Game.worn[slot]].get("starter", false) or Game.cond[Game.worn[slot]] > 0.0
-func is_broken(side: String) -> bool: return not works(side)
-func legs() -> Dictionary: return Data.legs[Game.worn.legs] if works("legs") else Data.broken_legs
-func head_use() -> Variant: return Data.heads[Game.worn.head].get("use") if works("head") else null
+func arm(side: String) -> Dictionary: return Game.tuned(Game.worn[side])
+func is_broken(side: String) -> bool: return not Game.works(side)
+func legs() -> Dictionary: return Game.tuned(Game.worn.legs) if Game.works("legs") else Data.broken_legs
+func head_use() -> Variant: return Game.tuned(Game.worn.head).get("use") if Game.works("head") else null
 func used_by(side: String) -> String: return Game.worn.head if side == "H" else Game.worn[side]
 func moves_of(side: String) -> String: return "broken" if is_broken(side) else Data.sided(arm(side).moves, side)
 
@@ -222,7 +225,11 @@ func land(x: Act) -> void: ## the moment an attack connects
 	var r := aim_at()
 	var part: String = Game.part
 	var fx: Fx = Game.fx
-	if m.has("arc"): fx.slash(here + ahead * 0.5 + Vector3.UP, yaw, m.arc * (-1.0 if x.side == "L" else 1.0), Color.hex(int(look.trail) << 8 | 0xff), look.trailSize)
+	var spin: bool = m.get("spin", false)
+	var zap: bool = m.get("zap", false)
+	var big: bool = m.get("big", false)
+	if m.has("arc"): fx.slash(here + ahead * 0.5 + Vector3.UP, yaw, m.arc * (-1.0 if x.side == "L" else 1.0), Data.colour(look.trail), look.trailSize + (0.5 if spin else 0.0))
+	var hand: Vector3 = joints["tip" + x.side].global_position if zap else Vector3.ZERO
 	var in_reach := func(q: Robot) -> bool: return q.ready_to_hit() and gap_to(q) < m.reach + 0.5
 	var slam: bool = m.get("slam", false)
 	if slam:
@@ -233,20 +240,27 @@ func land(x: Act) -> void: ## the moment an attack connects
 		r = others[0] if others.size() else null
 		part = "body"
 	if not r:
+		if zap:
+			fx.arc(hand, here + ahead * 2.8 + Vector3.UP * 0.1, 0.05)
+			Sound.play("zap")
 		if slam:
 			Sound.play("boom")
 			fx.kick(0.2)
 		if look.has("miss"): fx.word(look.miss, joints.head, "#ffffff", 1)
 		return
 	if r.gone.get(part, false): part = "body"
-	var heavy: bool = slam or m.get("big", false)
+	var heavy: bool = slam or big
 	var dmg: float = m.dmg * x.mult
-	var p := r.part_at(part).lerp(Vector3(px, 1.1, pz), 0.32)
-	fx.star(p, look.get("star", "heavy" if heavy else "hit"), look.starSize * (2.2 if m.get("big", false) else 1.0) if look.has("starSize") else 2.6 + x.mult * 0.5 if heavy else 1.7)
+	if zap:
+		fx.arc(hand, r.part_at(part), 0.2 if big else 0.1, 0.3 if big else 0.13)
+		if big:
+			for i in 2: fx.arc(hand, r.part_at(part), 0.06, 0.26, 0.7)
+	var p := r.part_at(part).lerp(Vector3(px, 1.1, pz), 0.1 if zap else 0.32)
+	fx.star(p, look.get("star", "heavy" if heavy else "hit"), look.starSize * (2.2 if big else 1.0) + (1.0 if spin else 0.0) if look.has("starSize") else 2.6 + x.mult * 0.5 if heavy else 1.7)
 	fx.sparks(p, 18 if heavy else 6, look.sparks, 7.0 if heavy else 4.5)
 	if m.get("word", ""): fx.word_at(m.word, p, look.word, 1.1 + x.mult * 0.22 if heavy else 0.85)
 	Sound.play(look.hit)
-	if m.get("big", false): Sound.play("punch")
+	if big: Sound.play("shock" if zap else "punch")
 	Game.stop = m.stop * (0.7 + x.mult * 0.45 if slam else 1.0)
 	fx.kick(m.shake * (0.5 + x.mult * 0.45 if slam else 1.0))
 	if slam and x.mult > 1.8: Game.hud.lines()
@@ -260,12 +274,33 @@ func land(x: Act) -> void: ## the moment an attack connects
 				if (q == r and n == part) or q.gone.get(n, false) or q.loose.get(n, 0.0) or (n != "body" and q.d.limbs[n].get("head", false)): continue
 				if gap_to(q) < wide: q.hit(n, dmg * 0.3, by, 0.0)
 	r.hit(part, dmg, by, m.poise * x.mult)
+	if m.has("stun"):
+		r.shock(m.stun)
+		if m.has("chain"): _jump(r, m, dmg * m.pass, by)
 	if not x.fin: combo = minf(100.0, combo + m.gain)
+
+
+func _jump(from: Robot, m: Dictionary, dmg: float, by: String) -> void: ## the shock leaps from robot to robot, always to the closest one left
+	var left: Array = Game.robots.filter(func(q: Robot) -> bool: return q != from and q.ready_to_hit())
+	while left.size():
+		var next: Robot = left[0]
+		for q: Robot in left:
+			if q.gap_to(from) < next.gap_to(from): next = q
+		if next.gap_to(from) > m.chain: return
+		left.erase(next)
+		var p := next.part_at("body")
+		for i in 2: Game.fx.arc(from.part_at("body"), p, 0.09 if i else 0.22, 0.4, 0.5 + i * 0.3)
+		Game.fx.star(p, "volt", 2.2)
+		next.hit("body", dmg, by, 0.0)
+		next.shock(m.stun)
+		from = next
 
 
 func dodge() -> void:
 	var how: Dictionary = legs().dodge
-	if dodge_wait > 0.0 or doing() == "tear" or (act and act.fin) or queue.size() or not Game.mode in ["fight", "won"]: return
+	var again := dodge_wait > 0.0
+	if again and (extra <= 0 or (doing() == "dodge" and act.t < 0.16)): return
+	if doing() == "tear" or (act and act.fin) or queue.size() or not Game.mode in ["fight", "won"]: return
 	var way := move_dir()
 	if way.length_squared() < 0.05: way = Vector2(-sin(yaw), -cos(yaw))
 	way = way.normalized()
@@ -276,6 +311,8 @@ func dodge() -> void:
 	act = x
 	if not x.back: yaw = atan2(way.x, way.y)
 	safe = how.safe; perfect = true; dodge_wait = how.wait; buffer = ""
+	extra = extra - 1 if again else int(how.get("extra", 0))
+	if again: Game.hints[Game.worn.legs] = true
 	Sound.play("dodge")
 	Game.fx.puff(Vector3(px, 0, pz), 5, 0.2, 2)
 
@@ -298,7 +335,7 @@ func stomp(s: Dictionary) -> void: ## Breaker legs land hard
 		Game.hints[Game.worn.legs] = true
 
 
-func hurt(dmg: float, r: Robot, push: float) -> void:
+func hurt(dmg: float, r: Robot, push: float, numb := 0.0) -> void: ## numb: extra seconds before he can act again
 	if hp <= 0.0 or Game.mode != "fight" or py > 1.2: return
 	if safe > 0.0:
 		if doing() == "dodge" and perfect:
@@ -319,15 +356,16 @@ func hurt(dmg: float, r: Robot, push: float) -> void:
 	Game.hud.ouch()
 	Game.fx.star(Vector3(px, 1.1, pz), "hurt", 2.4)
 	Game.stop = 0.07
-	Game.fx.word("ぐっ", joints.head, "#ff8a7a", 1)
+	if numb: Game.fx.word("ビリビリ", joints.head, "#ffe14d", 1.2)
+	else: Game.fx.word("ぐっ", joints.head, "#ff8a7a", 1)
 	for s in Game.worn:
 		var k: String = Game.worn[s]
-		var p: Dictionary = Data.parts[k]
+		var p := Game.tuned(k)
 		if p.get("starter", false) or Game.cond[k] <= 0.0: continue
 		Game.cond[k] = maxf(0.0, Game.cond[k] - dmg * p.wear)
 		if Game.cond[k] <= 0.0:
-			Game.fx.word("バキン", joints.torso, "#ff7f1f", 1.3)
-			Game.hud.say("Your %s %s broke. Repair %s after the fight." % [p.name, Data.slots[s].noun, "them" if s == "legs" else "it"], 3)
+			Game.fx.word("バキン", joints[Data.slots[s].at], "#ff7f1f", 1.3)
+			Game.hud.say("Your %s %s broke. Repair %s at the workbench." % [p.name, Data.slots[s].noun, Data.it_or_them(k)], 3)
 			Game.hud.pads()
 	if hp <= 0.0:
 		hp = 0.0
@@ -347,12 +385,16 @@ func hurt(dmg: float, r: Robot, push: float) -> void:
 		var away := Vector2(px - r.px, pz - r.pz)
 		away /= away.length() if away.length() > 0.0 else 1.0
 		act = Act.new()
-		act.kind = "hurt"; act.vx = away.x * 7.0 * push; act.vz = away.y * 7.0 * push; act.from = snap()
+		act.kind = "hurt"; act.vx = away.x * 7.0 * push; act.vz = away.y * 7.0 * push; act.numb = numb; act.from = snap()
 		queue = []
-		safe = 0.75
+		safe = 0.75 + numb
 
 
 # ---------- tearing ----------
+func tear_reach() -> float:
+	return ["L", "R"].reduce(func(far: float, s: String) -> float: return maxf(far, 0.0 if is_broken(s) else arm(s).get("tear", 0.0)), REACH)
+
+
 func tearable() -> Array: ## [robot, limb] for the closest loose limb, or nothing
 	if Game.mode != "fight" or hp <= 0.0 or py > 1.0: return []
 	var best := []
@@ -360,7 +402,7 @@ func tearable() -> Array: ## [robot, limb] for the closest loose limb, or nothin
 	for r: Robot in Game.robots:
 		if not r.ready_to_hit(): continue
 		for n in r.limbs:
-			if not r.is_loose(n) or r.dist() >= REACH: continue
+			if not r.is_loose(n) or r.dist() >= tear_reach(): continue
 			var far: float = r.joints[r.d.limbs[n].root].global_position.distance_to(Vector3(px, py, pz))
 			if far < least:
 				least = far
@@ -463,8 +505,7 @@ func update(dt: float) -> void:
 	var roll := 0.0
 	if live and hp > 0.0 and calm > 3.5: # human parts heal on their own
 		var heals := 0.0
-		for s in Game.worn:
-			if works(s): heals += Data.parts[Game.worn[s]].get("heals", 0.0)
+		for k in Game.parts_on(): heals += Game.tuned(k).get("heals", 0.0)
 		hp = minf(100.0, hp + dt * heals)
 
 	# what to do next
@@ -496,10 +537,13 @@ func update(dt: float) -> void:
 			var t := x.t * x.speed
 			if t < x.m.hit:
 				vx = x.vx; vz = x.vz
+			elif x.m.has("walk") and not x.fin:
+				vx = way.x * x.m.walk; vz = way.y * x.m.walk
 			if not x.did and t >= x.m.hit:
 				x.did = true
 				land(x)
 			pose = Data.keyed(x.keys, t, x.from, base)
+			if x.m.get("spin", false): spin = Data.ease_in_out(clampf(t / 0.3, 0.0, 1.0)) * TAU * (-1.0 if x.side == "L" else 1.0)
 			if x == act and t >= x.m.d:
 				chain[x.side] = {"k": x.kind, "n": x.step, "t": Game.time}
 				act = null
@@ -524,7 +568,7 @@ func update(dt: float) -> void:
 					if (not held[x.side] and x.t > x.c.min) or x.t > x.c.max:
 						Game.hud.charge(x.side, 0.0)
 						begin(moves_of(x.side), x.side, 0, 1.0 + c * x.c.power)
-						if c > 0.6: Game.hints[Game.worn[x.side]] = true
+						if c > arm(x.side).get("lesson", {}).get("charge", 9.0): Game.hints[Game.worn[x.side]] = true
 				"dodge":
 					var u: float = x.t / x.dodge.time
 					var f := 1.0 - u * 0.55
@@ -538,7 +582,10 @@ func update(dt: float) -> void:
 					var u := minf(1.0, x.t / 0.42)
 					vx = x.vx * (1.0 - u); vz = x.vz * (1.0 - u)
 					pose = Data.toward(Data.poses.hurt, x.from, base, x.t / 0.07)
-					if x.t >= 0.42: act = null
+					if x.numb:
+						pose.torso[2] += sin(Game.time * 80.0) * 0.09
+						if randf() < dt * 26.0: fx.crackle(Vector3(px, 0.9, pz), 0.5)
+					if x.t >= 0.42 + x.numb: act = null
 				"tear": pose = _tearing(x, base, dt)
 				"ko": pose = Data.toward(Data.poses.down, x.from, base, x.t / 0.5)
 	elif live and hp > 0.0 and way.length_squared() > 0.02:
@@ -623,27 +670,9 @@ func apply_pose(pose: Dictionary, k: float, dt: float) -> void:
 		rot[n] = Vector3(Data.damp(r.x, Data.at(p, 0), k, dt), Data.damp(r.y, Data.at(p, 1), k, dt), Data.damp(r.z, Data.at(p, 2), k, dt))
 		joints[n].rotation = rot[n]
 	joints.hips.position.y = Data.damp(joints.hips.position.y, 0.64 + pose.get("hipY", 0.0), k, dt)
-	for s in fit: # a new part slides into place and clicks
-		if fit[s] <= 0.0: continue
-		fit[s] = maxf(0.0, fit[s] - dt / 0.22)
-		var u: float = fit[s]
-		var big := Vector3.ONE * (1.0 + sin(u * PI) * 0.22)
-		match s:
-			"L", "R":
-				joints["socket" + s].position.x = (1.0 if s == "L" else -1.0) * (0.27 + u * u * 0.9)
-				joints["socket" + s].scale = big
-			"legs":
-				for e in [["legL", 1.0], ["legR", -1.0]]:
-					joints[e[0]].position.x = e[1] * (0.1 + u * u * 0.7)
-					joints[e[0]].scale = big
-			"head": joints.bits_head.position.y = u * u * 0.7
-		if u == 0.0:
-			var spot: Vector3 = joints[{"L": "armL", "R": "armR", "legs": "shinL", "head": "head"}[s]].global_position
-			Game.fx.kick(0.12)
-			Sound.play("fit")
-			Game.fx.star(spot, "hit", 0.8)
-			Game.fx.word_at("カチッ", spot, "#ffffff", 1)
-			Game.fx.sparks(spot, 10, ["#ffffff", "#ffc928"], 2.5)
+	for s in fit: _slide_in(s, dt)
+	for s in ["L", "R"]:
+		if arm(s).get("crackle", false) and not is_broken(s) and randf() < dt * 5.0: Game.fx.crackle(joints["tip" + s].global_position, 0.11, 0.014)
 	blink -= dt
 	var shut := blink < 0.0 or doing() in ["hurt", "ko"]
 	if blink < -0.11: blink = randf_range(1.6, 4.6)
@@ -653,3 +682,35 @@ func apply_pose(pose: Dictionary, k: float, dt: float) -> void:
 		_mood = mood
 		_face.set_shader_parameter("map", _faces[mood])
 	for m in skin: m.set_shader_parameter("flash", Color("ff5a4a") if flash_time > 0.0 else Color.BLACK)
+
+
+func spot_of(slot: String) -> Vector3: ## where on his body a place for a part is
+	var s: Dictionary = Data.slots[slot]
+	var j: Node3D = joints[s.at]
+	return j.to_global(Vector3(s.dot[0], s.dot[1], s.dot[2])) if s.has("dot") else j.global_position
+
+
+func _slide_in(slot: String, dt: float) -> void: ## a new part slides into place and clicks
+	if fit[slot] <= 0.0: return
+	var s: Dictionary = Data.slots[slot]
+	var small: bool = s.has("from") # eyes, ears and heads
+	fit[slot] = maxf(0.0, fit[slot] - dt / (0.24 if small else 0.22))
+	var u: float = fit[slot]
+	var big := Vector3.ONE * (1.0 + sin(u * PI) * (0.12 if small else 0.22))
+	if small:
+		joints["bits_" + slot].position = Vector3(s.from[0], s.from[1], s.from[2]) * u * u
+		joints["bits_" + slot].scale = big
+	elif slot == "legs":
+		for e in [["legL", 1.0], ["legR", -1.0]]:
+			joints[e[0]].position.x = e[1] * (0.1 + u * u * 0.7)
+			joints[e[0]].scale = big
+	else:
+		joints["socket" + slot].position.x = (1.0 if slot == "L" else -1.0) * (0.27 + u * u * 0.9)
+		joints["socket" + slot].scale = big
+	if u > 0.0: return
+	var spot: Vector3 = joints["arm" + slot].global_position if slot in ["L", "R"] else spot_of(slot)
+	Game.fx.kick(0.12)
+	Sound.play("fit")
+	Game.fx.star(spot, Data.parts[Game.worn[slot]].get("snap", "hit"), 0.8)
+	Game.fx.word_at("カチッ", spot, "#ffffff", 1)
+	Game.fx.sparks(spot, 10, ["#ffffff", "#ffc928"], 2.5)

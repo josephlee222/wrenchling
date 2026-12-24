@@ -6,14 +6,16 @@ signal start_pressed
 signal next_pressed
 signal retry_pressed
 signal title_pressed
+signal skip_pressed
 
 ## The same action on every kind of control. To change a key, change it here.
 ## The mouse and the keys are the same as in the browser version (site/data/controls.js).
-const KEYS := {KEY_J: "L", KEY_K: "R", KEY_F: "H", KEY_L: "H", KEY_SPACE: "dodge", KEY_E: "tear", KEY_R: "both", KEY_T: "aim", KEY_P: "pause", KEY_ESCAPE: "pause"}
+const KEYS := {KEY_J: "L", KEY_K: "R", KEY_F: "H", KEY_L: "H", KEY_SPACE: "dodge", KEY_E: "tear", KEY_R: "both", KEY_T: "aim", KEY_Q: "robot", KEY_P: "pause", KEY_ESCAPE: "pause"}
 const MOUSE := {MOUSE_BUTTON_LEFT: "L", MOUSE_BUTTON_RIGHT: "R", MOUSE_BUTTON_WHEEL_DOWN: "aim", MOUSE_BUTTON_WHEEL_UP: "aim back"}
 const WALK := {KEY_W: Vector2.UP, KEY_S: Vector2.DOWN, KEY_A: Vector2.LEFT, KEY_D: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN, KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT}
-const GAMEPAD := {JOY_BUTTON_A: "dodge", JOY_BUTTON_X: "L", JOY_BUTTON_Y: "R", JOY_BUTTON_B: "tear", JOY_BUTTON_LEFT_SHOULDER: "H", JOY_BUTTON_RIGHT_SHOULDER: "aim", JOY_BUTTON_START: "pause"}
+const GAMEPAD := {JOY_BUTTON_A: "dodge", JOY_BUTTON_X: "L", JOY_BUTTON_Y: "R", JOY_BUTTON_B: "tear", JOY_BUTTON_LEFT_SHOULDER: "H", JOY_BUTTON_RIGHT_SHOULDER: "aim", JOY_BUTTON_RIGHT_STICK: "robot", JOY_BUTTON_DPAD_RIGHT: "robot", JOY_BUTTON_START: "pause"}
 const BADGES := {"touch": {}, "keys": {"L": "Left click", "R": "Right click", "dodge": "Space", "H": "F", "tear": " (E)", "both": " (R)"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "H": "LB", "tear": " (B)", "both": " (X+Y)"}}
+const SAY := {"keys": {"L": "the left mouse button", "R": "the right mouse button", "dodge": "Space", "head": "F", "tear": "E"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "head": "LB", "tear": "B"}} ## how a hint names them
 const POINT := {"stick": 0.8, "reach": 0.4, "settle": 3.0, "jump": 160.0, "wheel": 0.11} ## how the mouse picks a limb
 
 var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -48,6 +50,8 @@ var _hint_now := ""
 var _hint_text := Widgets.text("", 16, Widgets.PLAIN, Widgets.INK, 0)
 var _aim := Widgets.Aim.new()
 var _stick := Widgets.Stick.new()
+var _weak := Widgets.Weak.new()
+var _sensors := {"eyes": Widgets.Sensor.new(), "ears": Widgets.Sensor.new()}
 var _tear := Widgets.button("Tear!", false, Widgets.YELLOW)
 var _both := Widgets.text("Press both!", 15)
 var _pause := Widgets.button("II")
@@ -91,7 +95,7 @@ func _ready() -> void:
 	for b in [_tear, _pause]:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.focus_mode = Control.FOCUS_NONE
-	for c in [_aim, _me, _combo, _meta, _hint, _stick, _pads.dodge, _pads.L, _pads.R, _pads.H, _tear, _both, _pause]: _fight.add_child(c)
+	for c in [_weak, _aim, _sensors.eyes, _sensors.ears, _me, _combo, _meta, _hint, _stick, _pads.dodge, _pads.L, _pads.R, _pads.H, _tear, _both, _pause]: _fight.add_child(c)
 	_both.add_theme_color_override("font_color", Widgets.YELLOW)
 	Game.fx.use_layer(words)
 	get_window().size_changed.connect(layout)
@@ -134,6 +138,10 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	_pads.L.position = corner + Vector2(-190, -86)
 	_pads.dodge.position = corner + Vector2(-152, -170)
 	_pads.H.position = corner + Vector2(-68, -190)
+	var up := 130.0
+	for s in _sensors:
+		_sensors[s].position = corner + Vector2(-180, -up)
+		up += 41.0
 	_tear.position = corner + Vector2(-128, -290) if tall else corner + Vector2(-330, -210)
 	_tear.size = Vector2(124 if phone else 170, 58)
 	if not phone: _tear.position = Vector2((room.x - 170.0) / 2.0, room.y - 154.0)
@@ -148,8 +156,21 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 
 
 # ---------- messages ----------
+func in_words(t: String, side := "R") -> String: ## a text such as "[Tap it|Press <tear>]" says the first half for touch, and names the button in the second
+	var out := t
+	while out.contains("["):
+		var a := out.find("[")
+		var b := out.find("]", a)
+		var half := out.substr(a + 1, b - a - 1).split("|")
+		out = out.substr(0, a) + (half[0] if uses == "touch" else half[1]) + out.substr(b + 1)
+	if uses != "touch":
+		out = out.replace("<arm>", SAY[uses][side])
+		for k in SAY[uses]: out = out.replace("<%s>" % k, SAY[uses][k])
+	return out
+
+
 func say(t: String, seconds: float) -> void:
-	_set_hint(t)
+	_set_hint(in_words(t))
 	_say_time = seconds
 
 
@@ -202,10 +223,16 @@ func pads() -> void: ## the buttons take the colour and the picture of what he w
 		_pads[s].fill = Color(a.color)
 		_pads[s].broken = Game.boy.is_broken(s)
 	_pads.dodge.fill = Color(Data.legs[Game.worn.legs].color)
-	_pads.dodge.broken = not Game.boy.works("legs")
-	_pads.H.visible = Data.heads[Game.worn.head].has("use")
-	_pads.H.fill = Color(Data.heads[Game.worn.head].color)
-	_pads.H.broken = not Game.boy.works("head")
+	_pads.dodge.broken = not Game.works("legs")
+	_pads.H.visible = Data.parts[Game.worn.head].has("use")
+	_pads.H.fill = Color(Data.parts[Game.worn.head].color)
+	_pads.H.broken = not Game.works("head")
+	for s in _sensors:
+		var p: Dictionary = Data.parts[Game.worn[s]]
+		_sensors[s].visible = not p.get("starter", false) and not Game.no_room(s)
+		_sensors[s].icon = load("res://icons/%s.svg" % p.icon)
+		_sensors[s].fill = Color(p.color)
+		_sensors[s].broken = not Game.works(s)
 
 
 # ---------- every frame ----------
@@ -231,8 +258,12 @@ func update(dt: float) -> void:
 		p.note = "" if Data.parts[worn].get("starter", false) else "%d%%" % ceili(Game.cond[worn])
 		p.key = keys.get(k, "")
 		p.glow = k in ["L", "R"] and boy.combo >= 100.0 and beat
-		if k == "H" and Data.heads[worn].has("use"): p.charge = clampf(boy.head_wait / Data.heads[worn].use.wait, 0.0, 1.0)
+		if k == "H" and Game.tuned(worn).has("use"): p.charge = clampf(boy.head_wait / Game.tuned(worn).use.wait, 0.0, 1.0)
 		p.queue_redraw()
+	for s in _sensors:
+		if not _sensors[s].visible: continue
+		_sensors[s].value = Game.cond[Game.worn[s]] / 100.0
+		_sensors[s].queue_redraw()
 	_stick.visible = uses == "touch"
 	_stick.nub = _touch_stick
 	_stick.queue_redraw()
@@ -245,6 +276,7 @@ func update(dt: float) -> void:
 		b.gone = r.gone.get(b.part, false)
 		b.loose = r.is_loose(b.part)
 		b.aimed = Game.part == b.part
+		b.weak = r.weak == b.part
 		b.blink = beat
 		b.queue_redraw()
 	_aim.visible = r != null and r.state != "drop" and boy.doing() != "tear" and not Game.view.is_position_behind(r.part_at(Game.part))
@@ -253,10 +285,14 @@ func update(dt: float) -> void:
 		_aim.rotation += dt * TAU / 5.0
 		_aim.color = Widgets.YELLOW if r.is_loose(Game.part) else Widgets.RED
 		_aim.queue_redraw()
+	_weak.visible = r != null and r.weak != "" and boy.doing() != "tear" and not Game.view.is_position_behind(r.part_at(r.weak))
+	if _weak.visible:
+		_weak.position = Game.view.unproject_position(r.part_at(r.weak)) - _weak.size / 2.0
+		_weak.scale = Vector2.ONE * (1.0 + 0.1 * sin(Game.clock * TAU / 0.8))
 	_tear.visible = boy.tearable().size() > 0 and boy.doing() != "tear"
 	_tear.scale = Vector2.ONE * (1.0 + 0.09 * absf(sin(Game.clock * TAU)))
 	_say_time -= dt
-	if _say_time <= 0.0: _set_hint(_lesson() if Game.mode == "fight" else "")
+	if _say_time <= 0.0: _set_hint(in_words(_lesson()) if Game.mode == "fight" else "")
 
 
 func _lesson() -> String: ## teaches one thing at a time
@@ -268,13 +304,22 @@ func _lesson() -> String: ## teaches one thing at a time
 		return {"touch": "Drag anywhere on the left to move.", "keys": "Move with W A S D.", "pad": "Move with the left stick."}[uses]
 	if not h.has("aim") and r:
 		if Game.part != "body": h.aim = true
-		return {"touch": "Tap the Loader's arm, leg or head to aim at it.", "keys": "Move the mouse to an arm, a leg or the head to aim at it, or turn the wheel.", "pad": "Press RB to aim at an arm, a leg or the head."}[uses]
+		var names: Array = []
+		for n in r.limbs:
+			var l: String = r.d.limbs[n].label.to_lower()
+			if l not in names: names.append(l)
+		var what := "the %s's %s or %s" % [r.d.name, ", ".join(names.slice(0, -1)), names[-1]]
+		return {"touch": "Tap %s to aim at it.", "keys": "Move the mouse to %s to aim at it, or turn the wheel.", "pad": "Press RB to aim at %s."}[uses] % what
 	if not h.has("loose"): return "Hit one limb until it comes loose. Dodge when the ground turns red."
-	if not h.has("tear") and Game.boy.tearable().size(): return "A limb is loose. Get close and press Tear!"
+	if not h.has("tear") and Game.robots.any(func(q: Robot) -> bool: return q.alive and q.limbs.any(func(n: String) -> bool: return q.is_loose(n))): return "A limb is loose. Get close and press [Tear|<tear>]!"
 	if Game.boy.combo >= 100.0 and not h.has("both"): return "Finisher ready. Press both arm buttons together!" if uses != "keys" else "Finisher ready. Press R!"
-	if "breaker" in [worn.L, worn.R] and Game.cond.breaker > 0.0 and not h.has("breaker"): return "Hold %s to charge, let go to slam." % ("the orange button" if uses == "touch" else BADGES[uses]["R" if worn.R == "breaker" else "L"].to_lower())
-	if worn.legs == "breakerLegs" and Game.cond.breakerLegs > 0.0 and not h.has("breakerLegs"): return "Dodge towards a robot. Your Breaker legs stomp when you land."
-	if worn.head == "breakerHead" and Game.cond.breakerHead > 0.0 and not h.has("breakerHead"): return "Press %s to charge in head first." % ("the small orange button" if uses == "touch" else BADGES[uses].H)
+	for s in ["L", "R", "head", "eyes", "ears", "legs"]: # how to use a part he hasn't mastered yet
+		var k: String = worn[s]
+		var l: Variant = Game.tuned(k).get("lesson")
+		if l == null or h.has(k) or not Game.works(s) or Game.no_room(s): continue
+		if l is Dictionary and l.has("step") and Game.boy.doing() == k and Game.boy.act.step >= l.step: h[k] = true
+		return in_words(l.text if l is Dictionary else l, s if s in ["L", "R"] else "R")
+	if Game.round_no == 1 and h.has("tear") and r: return "Now finish the %s." % r.d.name
 	return ""
 
 
@@ -319,6 +364,7 @@ func act(what: String, down: bool) -> void:
 		"both": if down and Game.mode == "fight" and Game.boy.combo >= 100.0 and Game.boy.doing() != "tear" and Game.foe: Game.boy.finisher()
 		"aim": if down: _next_limb(1)
 		"aim back": if down: _next_limb(-1)
+		"robot": if down: _next_robot()
 	if _pads.has(what): _pads[what].down = down
 
 
@@ -326,6 +372,14 @@ func _next_limb(way: int) -> void:
 	if not Game.foe: return
 	var o: Array = (["body"] + Game.foe.limbs).filter(func(n: String) -> bool: return not Game.foe.gone.get(n, false))
 	_aim_at(Game.foe, o[posmod(o.find(Game.part) + way, o.size())])
+
+
+func _next_robot() -> void: ## the next one round, closest first
+	var all: Array = Game.robots.filter(func(r: Robot) -> bool: return r.ready_to_hit())
+	all.sort_custom(func(x: Robot, y: Robot) -> bool: return x.dist() < y.dist())
+	if all.is_empty(): return
+	var next: Robot = all[(all.find(Game.foe) + 1) % all.size()]
+	if next != Game.foe: _aim_at(next, "body")
 
 
 func _aim_at(r: Robot, part: String) -> void:
@@ -342,16 +396,20 @@ func _point_by(d: Vector2) -> void: ## the mouse is an invisible pointer that re
 	var at := Game.view.unproject_position(r.part_at(Game.part)) + _point
 	var least := _point.length() * float(POINT.stick)
 	var found := ""
+	var on: Robot = null
 	var spot := Vector2.ZERO
-	for n: String in ["body"] + r.limbs:
-		if n == Game.part or r.gone.get(n, false): continue
-		var there := Game.view.unproject_position(r.part_at(n))
-		if there.distance_to(at) < least:
-			least = there.distance_to(at)
-			found = n
-			spot = there
+	for q: Robot in Game.robots:
+		if not q.ready_to_hit(): continue
+		for n: String in ["body"] + q.limbs:
+			if (q == r and n == Game.part) or q.gone.get(n, false) or Game.view.is_position_behind(q.part_at(n)): continue
+			var there := Game.view.unproject_position(q.part_at(n))
+			if there.distance_to(at) < least:
+				least = there.distance_to(at)
+				found = n
+				on = q
+				spot = there
 	if found:
-		_aim_at(r, found)
+		_aim_at(on, found)
 		_point = (at - spot) * 0.5
 
 
@@ -458,7 +516,7 @@ func _pick(p: Vector2) -> void: ## a tap aims at the closest limb, with generous
 	for r: Robot in Game.robots:
 		if not r.ready_to_hit(): continue
 		for n in ["body"] + r.limbs:
-			if r.gone.get(n, false): continue
+			if r.gone.get(n, false) or Game.view.is_position_behind(r.part_at(n)): continue
 			var spots := [r.part_at(n)]
 			if n != "body" and not r.d.limbs[n].has("lift"): spots.append(r.joints[r.d.limbs[n].mid].global_position)
 			for s in spots:
@@ -553,12 +611,12 @@ func title(again: bool) -> void:
 		var v := VBoxContainer.new()
 		var name_ := Widgets.text("Wrenchling", int(clampf(minf(_room.x * 0.14, _room.y * 0.12), 40, 96)), Widgets.SHOW, Color.WHITE, 22)
 		v.add_child(name_)
-		v.add_child(Widgets.text("Godot trial: the first fight", 18, Widgets.PLAIN, Color.WHITE, 8))
+		v.add_child(Widgets.text("The practice fights, in Godot", 18, Widgets.PLAIN, Color.WHITE, 8))
 		var gap := Control.new()
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(gap)
 		v.add_theme_constant_override("separation", 14)
-		var b := _press(Widgets.button("Workbench and fight %d" % Game.round_no if again else "Fight the Loader", true), func() -> void: start_pressed.emit(), true)
+		var b := _press(Widgets.button("Go to workbench" if again else "Practice fights", true), func() -> void: start_pressed.emit(), true)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		b.custom_minimum_size.x = 230
 		v.add_child(b)
@@ -583,8 +641,8 @@ func pause(on: bool) -> void:
 		_paused_mode = Game.mode
 		Game.mode = "pause"
 		var how: Array = {"touch": ["Drag on the left: move. Arm buttons: attack, or hold.", "Blue button: dodge. Tap a limb, or its bar at the top: aim.", "Both arms when the yellow bar is full: finisher."],
-			"keys": ["W A S D: move. Move the mouse, or turn the wheel: aim.", "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head.", "Both buttons, or R, when the yellow bar is full: finisher."],
-			"pad": ["Left stick: move. X and Y: left and right arm, or hold.", "A: dodge. B: tear. RB: aim. LB: a robotic head.", "X and Y together when the yellow bar is full: finisher."]}[uses]
+			"keys": ["W A S D: move. Move the mouse, or turn the wheel: aim.", "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head. Q: next robot.", "Both buttons, or R, when the yellow bar is full: finisher."],
+			"pad": ["Left stick: move. X and Y: left and right arm, or hold.", "A: dodge. B: tear. RB: aim. LB: a robotic head. D-pad right: next robot.", "X and Y together when the yellow bar is full: finisher."]}[uses]
 		_open(func() -> Control: return _middle("Paused", how, [
 			_press(Widgets.button("Keep fighting", true), func() -> void: pause(false), true),
 			_press(Widgets.button("Sound is on" if Sound.on else "Sound is off"), func() -> void:
@@ -593,6 +651,7 @@ func pause(on: bool) -> void:
 			_press(Widgets.button("Hide the frame rate" if show_rate else "Show the frame rate"), func() -> void:
 				show_rate = not show_rate
 				layout()),
+			_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit()),
 			_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
 	elif not on and Game.mode == "pause":
 		Game.mode = _paused_mode
@@ -612,50 +671,113 @@ func bench(message: String) -> void: ## a small workbench: put on what he tore o
 		if wide: v.custom_minimum_size.x = minf(_room.x * 0.5, 460.0)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.add_theme_constant_override("separation", 7)
-		var head := HBoxContainer.new()
-		var name_ := Widgets.text("Workbench", 24, Widgets.SHOW, Widgets.INK, 0)
-		name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(name_)
-		head.add_child(Widgets.text("Power %d of %d" % [Game.power_used(), Data.power], 15, Widgets.PLAIN, Widgets.INK, 0))
-		v.add_child(head)
-		v.add_child(_paragraph(told[0], 15))
 		var redraw := func() -> void: _panel.get_meta("build").call()
-		for s in Game.PLACES:
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
-			var l := Widgets.text(Data.slots[s].name, 15, Widgets.PLAIN, Widgets.INK, 0)
-			l.custom_minimum_size.x = 78
-			row.add_child(l)
-			for k in Game.options(s):
-				var part: Dictionary = Data.parts[k]
-				var mine: bool = part.get("starter", false) or Game.owned[k]
-				var on: bool = Game.worn[s] == k
-				var words_: String = (Data.sided(part.label, s) if part.has("label") else part.name) if part.get("starter", false) else "%s %d%%" % [part.name, ceili(Game.cond[k])] if mine else "Not yet"
-				var b := _press(Widgets.button(words_, false, Color(part.get("pick", part.color)) if on else Color.WHITE), func() -> void:
-					if Game.worn[s] == k: return
-					Sound.play("swing")
-					var note := Game.put_on(s, k)
-					told[0] = note if note else Data.sided(part.pro, s)
-					Game.save()
-					redraw.call())
-				b.disabled = not mine
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				b.clip_text = true
-				row.add_child(b)
-			v.add_child(row)
-		var last := HBoxContainer.new()
-		last.add_theme_constant_override("separation", 10)
-		var need := Game.repair_cost()
-		var fix := _press(Widgets.button("All repaired" if not need else "Repair: %d of %d scrap" % [mini(need, Game.scrap), Game.scrap] if Game.scrap else "Repair needs scrap"), func() -> void:
-			Game.repair_all()
-			Sound.play("fit")
-			Game.save()
-			redraw.call())
-		fix.disabled = not need or not Game.scrap
-		last.add_child(fix)
-		var next := _press(Widgets.button("Start fight %d" % Game.round_no, true), func() -> void: next_pressed.emit(), true)
-		next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		last.add_child(next)
-		v.add_child(last)
+		v.add_child(_bench_top(told[0]))
+		v.add_child(_bench_places(redraw))
+		v.add_child(_bench_parts(told, redraw))
+		var on: Dictionary = Data.parts[Game.worn[Game.slot]]
+		var none := Game.no_room(Game.slot)
+		v.add_child(_paragraph("The %s head is all one piece, so there is no room for %s. Picking any here puts his own head back." % [Data.parts[Game.worn.head].name, Data.slots[Game.slot].noun] if none else "%s %s" % [Data.sided(on.pro, Game.slot), Data.sided(on.con, Game.slot)], 14))
+		v.add_child(_bench_last(told, redraw))
 		p.add_child(v)
 		return p)
+
+
+func stage() -> Rect2: ## the part of the screen that the workbench leaves free
+	if not _panel or not _panel is PanelContainer: return Rect2(Vector2.ZERO, _room)
+	if _room.x > _room.y: return Rect2(0, 14, maxf(120.0, _room.x - _panel.size.x), _room.y - 24)
+	return Rect2(0, 14, _room.x, maxf(_room.y * 0.38, _room.y - _panel.size.y - 24))
+
+
+func _bench_top(message: String) -> Control:
+	var v := VBoxContainer.new()
+	var head := HBoxContainer.new()
+	var name_ := Widgets.text("Workbench", 22, Widgets.SHOW, Widgets.INK, 0)
+	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_)
+	head.add_child(Widgets.text("Power %d of %d" % [Game.power_used(), Data.power], 15, Widgets.PLAIN, Widgets.INK, 0))
+	v.add_child(head)
+	v.add_child(_paragraph(in_words(message), 15))
+	return v
+
+
+func _small(b: Button, size_: int, tall: float) -> Button: ## for a row of buttons that share the width
+	b.add_theme_font_size_override("font_size", size_)
+	b.custom_minimum_size.y = tall
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	for k in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var s: StyleBoxFlat = b.get_theme_stylebox(k).duplicate()
+		s.set_content_margin_all(4)
+		b.add_theme_stylebox_override(k, s)
+	return b
+
+
+func _bench_places(redraw: Callable) -> Control: ## the places on his body. A dot means something new for that place
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 7)
+	for s in Data.slots:
+		var k: String = Game.worn[s]
+		var on: bool = s == Game.slot
+		var new_: bool = not on and Game.fresh.any(func(f: String) -> bool: return Data.lists[s].has(f))
+		var b := _press(Widgets.button("%s\n%s" % [Data.slots[s].name + (" (new)" if new_ else ""), "None" if Game.no_room(s) else _part_name(s, k)], false, Color("ffd15c") if on else Color("bff3e2") if new_ else Color.WHITE), func() -> void:
+			if Game.slot == s: return
+			Game.slot = s
+			Sound.play("tap")
+			redraw.call())
+		g.add_child(_small(b, 13, 44))
+	return g
+
+
+func _part_name(s: String, k: String) -> String:
+	var p: Dictionary = Data.parts[k]
+	return Data.sided(p.label, s) if p.has("label") else p.name
+
+
+func _bench_parts(told: Array, redraw: Callable) -> Control: ## every part that fits in the chosen place
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var s := Game.slot
+	var many: bool = Data.lists[s].size() > 3 # narrow buttons: one thing on each line
+	for k: String in Data.lists[s]:
+		var part: Dictionary = Data.parts[k]
+		var starter: bool = part.get("starter", false)
+		var mine: bool = starter or Game.owned[k]
+		var on: bool = Game.worn[s] == k and not Game.no_room(s)
+		var under := "Not yet" if not mine else "Free" if starter else ("%d%%\n%d power" if many else "%d%%, %d power") % [ceili(Game.cond[k]), int(part.power)]
+		var b := _press(Widgets.button("%s\n%s" % [_part_name(s, k), under], false, Color(part.get("pick", part.color)) if on else Color.WHITE if mine else Color("c9bfae")), func() -> void:
+			if on: return
+			if not mine:
+				Sound.play("tap")
+				var from := Data.droppers(k)
+				told[0] = "Tear one off the %s to get %s." % [from[0], "these" if Data.it_or_them(k) == "them" else "this"] if from.size() else "Win the fight against the Welder and the Courier to find these."
+				return redraw.call()
+			Sound.play("swing")
+			var note := Game.put_on(s, k)
+			told[0] = note if note else "Ready when you are."
+			Game.save()
+			redraw.call())
+		row.add_child(_small(b, 13, 64 if many else 50))
+	return row
+
+
+func _bench_last(told: Array, redraw: Callable) -> Control: ## repairs, and on to the next fight
+	var last := HBoxContainer.new()
+	last.add_theme_constant_override("separation", 10)
+	var need := Game.repair_cost()
+	var fix := _press(Widgets.button("All repaired" if not need else "Repair\n%d of %d scrap" % [mini(need, Game.scrap), Game.scrap] if Game.scrap else "Repair\nneeds scrap"), func() -> void:
+		Game.repair_all()
+		Sound.play("fit")
+		told[0] = "Ready when you are."
+		Game.save()
+		redraw.call())
+	fix.disabled = not need or not Game.scrap
+	last.add_child(_small(fix, 14, 54))
+	var foes: Array = Game.next_fight().robots.map(func(t: String) -> String: return Data.robots[t].name)
+	var who: String = foes[0] if foes.size() == 1 else "%s and %s" % [", ".join(foes.slice(0, -1)), foes[-1]]
+	var next := _small(_press(Widgets.button("Start fight %d\n%s" % [Game.round_no, who], true), func() -> void: next_pressed.emit(), true), 15, 54)
+	next.size_flags_stretch_ratio = 1.5
+	last.add_child(next)
+	return last

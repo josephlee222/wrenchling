@@ -7,17 +7,19 @@ const JOINTS := ["torso", "head", "armL", "foreL", "armR", "foreR", "legL", "shi
 var robots: Dictionary
 var arms: Dictionary
 var legs: Dictionary
-var heads: Dictionary
 var broken_legs: Dictionary
-var slots: Dictionary      ## head, R, L, legs: the places on his body that take a part
+var slots: Dictionary      ## head, eyes, ears, R, L, legs: the places on his body that take a part, in the order of the workbench
+var lists := {}            ## place -> every part that fits there
 var parts := {}            ## every part by name
-var slot_of := {}          ## which kind of place a part goes in: "arm", "legs" or "head"
+var home := {}             ## part -> the place it goes in, from slots. For an arm that is the right one
 var moves: Dictionary
 var charge: Dictionary
 var style: Dictionary
 var poses: Dictionary
 var finishers: Dictionary
 var tips: Array
+var fights: Array
+var repeat_from: int       ## after the last fight they start again from this one
 var power: float
 var repair: float
 
@@ -26,12 +28,39 @@ var fixed_dice := -1.0     ## test/parity.gd sets this, so that nothing is rando
 
 func _init() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/game.json"))
-	robots = d.robots; arms = d.arms; legs = d.legs; heads = d.heads; broken_legs = d.brokenLegs
+	robots = d.robots; arms = d.arms; legs = d.legs; broken_legs = d.brokenLegs
 	slots = d.slots; moves = d.moves; charge = d.charge; style = d.style; poses = d.poses
 	finishers = d.finishers; tips = d.tips; power = d.power; repair = d.repair
-	for k in arms: parts[k] = arms[k]; slot_of[k] = "arm"
-	for k in legs: parts[k] = legs[k]; slot_of[k] = "legs"
-	for k in heads: parts[k] = heads[k]; slot_of[k] = "head"
+	fights = d.fights; repeat_from = int(d.repeatFrom)
+	lists = {"head": d.heads, "eyes": d.eyes, "ears": d.ears, "R": arms, "L": arms, "legs": legs}
+	for s in slots:
+		for k in lists[s]:
+			parts[k] = lists[s][k]
+			if not home.has(k): home[k] = s
+
+
+func starter(slot: String) -> String: ## what he has there without any robotic part
+	for k in lists[slot]:
+		if lists[slot][k].get("starter", false): return k
+	return ""
+
+
+func one_of(k: String) -> String: ## "a Breaker arm", "Volt eyes"
+	var s: Dictionary = slots[home[k]]
+	return "%s%s %s" % ["" if s.get("many", false) else "a ", parts[k].name, s.one]
+
+
+func it_or_them(k: String) -> String:
+	var s: Dictionary = slots[home[k]]
+	return "them" if s.get("pair", false) or s.get("many", false) else "it"
+
+
+func droppers(k: String) -> Array: ## the names of the robots that carry a part
+	return robots.values().filter(func(r: Dictionary) -> bool: return r.limbs.values().any(func(l: Dictionary) -> bool: return l.get("drop") == k)).map(func(r: Dictionary) -> String: return r.name)
+
+
+static func colour(v: Variant) -> Color: ## colours in the data are "#ffc928" or a number
+	return Color(v) if v is String else Color.hex(int(v) << 8 | 0xff)
 
 
 func dice() -> float: ## a random number from 0 up to 1, for anything that changes the fight
