@@ -10,10 +10,10 @@
   "L": "His own left arm costs no power and heals him a little in fights.",
   "legs": "Both of his own legs go at once. They cost no power and heal him a little in fights."
  },
- "fits": "Every robotic part goes with every other one. A head never leaves out eyes or ears: what it 'brings' is built in and used until robotic ones go there. 'mount' says where those sit on it.",
+ "fits": "Every robotic part goes with every other one. A head never leaves out eyes or ears: what it 'brings' is built in and used until robotic ones go there. All heads have them in the same places (site/data/fit.js); 'mount' can move them on a head that is different.",
  "words": {
   "humanHead": {"pro": "Free. Robotic eyes and ears fit on it."},
-  "breakerHead": {"con": "Costs him his own eyes and ears as well. It has simple ones, and all robotic ones fit.", "brings": ["eyes", "ears"], "mount": {"eyes": {"at": [0, 0.03, 0.02]}, "ears": {"size": [1.08, 1, 1]}}}
+  "breakerHead": {"con": "Costs him his own eyes and ears as well. It has simple ones, and all robotic ones fit.", "brings": ["eyes", "ears"]}
  },
  "built_in": {
   "name": "Built in",

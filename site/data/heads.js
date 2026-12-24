@@ -1,4 +1,4 @@
-// Every head, pair of eyes and pair of ears the boy can wear. To add one: write its look in art-head.js, then an entry here.
+// Every head, pair of eyes and pair of ears the boy can wear. To add one: write its look in art-worn.js, then an entry here.
 // pro, con: shown on the workbench. where: how to get it, if no robot carries it.
 // closes: places this part leaves no room for. A robotic head is all in one piece, so it can't hold robotic eyes or ears.
 // use:    a head with a button of its own. move: its attack in moves.js, wait: seconds until the next one, safe: seconds he can't be hit.

@@ -377,6 +377,23 @@ Not checked: a real phone. Only a playtest can say whether it is roomy enough.
 
 Known: his own head, eyes, ears, arms and legs still never come back. There is one of each robotic part, so he can't wear two Breaker arms.
 
+## Version 0.8: parts that join seamlessly (25 December 2026)
+
+Asked by the director, with a picture of a Breaker and Swift mix: can the player's robotic models match seamlessly? Read as: any mix looks like one body, and each kind keeps its colours and character. The enemy robots were not part of it.
+
+Done:
+- Every robotic part he wears is rebuilt on one shared frame: all four arms, both pairs of legs, the Breaker head, both pairs of eyes and the Swift ears. Shoulders, upper arms, elbows, wrists, hips, knees and ankles have the same height, width and dark metal rings on every kind. The Breaker arm set the size, as decided in step 1.1.
+- The measurements and the colours of each kind are data, in `site/data/fit.js`. `site/art-worn.js` turns them into shapes. It replaces `art-head.js` and the worn half of `art-parts.js`.
+- Where metal meets clothes: his jacket has a hem and a metal ring that a robotic arm turns in (`mountL` and `mountR` in the model, shown by `Boy.wear`). The hem of his shorts closes round a ring at the hip.
+- Heads: eyes and ears sit at the same place on every head, so nothing has to be moved or stretched for the Breaker head any more. Its face is rounder, so that a visor lies flat on it. Robotic eyes sit on a band that runs round to the ears. The Swift fins are shorter and folded back.
+- Swift and Breaker feet are smaller. The running blade starts lower, below a full shin.
+
+Checked by script: `node seams.js` measures every part at every joint, also parts added later. All 195 joints are where they were (`joints.js`), so no pose or reach changed. 4,913 of 4,913 moments in the fights and 595 of 595 in the walks as before, all 48 combinations of parts, the scrapyard, saves, controls, offline play and updates. Pictures from several sides, in motion and at the workbench at phone size.
+
+Not checked: a real phone. A full set of parts is a few thousand triangles more than before.
+
+Known: the Android app and the Windows program are still version 0.7. Colours are not matched between kinds: an orange arm next to a white one stays that way.
+
 Next: the first chapter of the story with the rail hub (a proposal in the concept doc).
 
 ## Putting a new version online
@@ -409,10 +426,11 @@ Next: the first chapter of the story with the rail hub (a proposal in the concep
 - `site/data/controls.js` and `site/pc.js`: which key and mouse button does what, mouse and screen size settings, and the code for playing on a computer
 - `site/data/setups.js` and `site/setups.js`: which parts set each other up, and the code that runs them
 - `site/data/tuning.js` and `site/tuning.js`: upgrades and bonuses, and how they change a part
-- `site/art-parts.js`: robotic arms and legs, for the robots and for the boy
+- `site/art-parts.js`: robotic arms and legs of the robots
+- `site/data/fit.js`: the frame that all robotic parts he wears share, and the colours of each kind
+- `site/art-worn.js`: every robotic part he wears: arms, legs, heads, eyes and ears
 - `site/art-robots.js`: the Loader, the Courier and the Welder
 - `site/art-boy.js`: the boy himself, his clothes, his faces and his wrench
-- `site/art-head.js`: his robotic heads, eyes and ears
 - `site/senses.js`: glowing through walls, weak spots, attack arrows, hearing and the dark
 - `site/art-foreman.js`: the model of the boss
 - `site/giant.js`: the engine for giant robots: feet that stay planted, legs that break, a crane that reaches anywhere
@@ -429,13 +447,13 @@ Next: the first chapter of the story with the rail hub (a proposal in the concep
 
 ## Adding things
 
-- New arm: write a model builder in `art-parts.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
+- New arm: add its colours to `LIVERY` in `data/fit.js`. Write a model builder in `art-worn.js` that starts with `frameArm`, adds what is special and ends with `armDone`. Then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
 - New set-up: an entry in `data/setups.js`. New state for a robot to be in: an entry in `STATES` in the same file.
 - Another key for something: `CONTROLS` in `data/controls.js`. A new action also needs a line in `DO` in `pc.js`.
 - A hint that differs between touch and PC: write `[Tap it|Press <tear>]`. The first half is for touch. `<tear>` becomes the key, and `<arm>` the button of the arm it is about.
 - New upgrade or bonus: an entry in `TUNING` or `TRAITS` in `data/tuning.js`. It can change any number in a part's own entry or in its attacks. A new robotic part needs two steps in `TUNING`.
-- New legs: a model builder in `art-parts.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
-- New head, eyes or ears: a model builder in `art-head.js`, then an entry in `data/heads.js`. `sees`, `dark`, `weak`, `hears` and `warns` work on any part in any place, so a new part can mix them without code. `use` gives a head a button with an attack from `data/moves.js`, and `closes` says which places it leaves no room for.
+- New legs: the same with `frameLeg` and `legDone`, then an entry in `data/legs.js`.
+- New head, eyes or ears: a model builder in `art-worn.js` that uses `earMount` and `eyeBand`, then an entry in `data/heads.js`. `sees`, `dark`, `weak`, `hears` and `warns` work on any part in any place, so a new part can mix them without code. `use` gives a head a button with an attack from `data/moves.js`, and `closes` says which places it leaves no room for.
 - Something hidden: an entry in `finds` with `inside: true`, and `hides` on the crate or buried spot it is in, both in `data/yard.js`.
 - New place on the body: its own list of parts, then a line in `SLOTS` in `data/parts.js`, which also says where its tag goes on the workbench (three a side fit on a small phone) and how he poses for it. The workbench, saves, repairs and power limit follow.
 - New look on his face: an entry in `FACES` in `art-boy.js`, then say when he shows it in `moodNow` in `boy.js`.
@@ -449,13 +467,14 @@ Next: the first chapter of the story with the rail hub (a proposal in the concep
 - New kind of yard: an entry in `LOOKS` in `art-yard.js` that says which walls stand round it and what towers over them, then use its name as `look`.
 - New sign, poster or stain: a `D(...)` line in `art-decals.js`, then its name in `marks` on a floor, in `STUCK` for the walls, or `.stick(...)` on a model.
 - `node heavy.js` in `test/` says how much there is to draw. Keep the busiest view near 300,000 triangles.
+- `node seams.js` in `test/` says whether a new part joins up with all the others. Then carry the models over with `node godot/tools/export.js models`.
 - `test/ext.js` adds a robot and an arm from data only, as a working example.
 
 ## Run it
 
 Playable link: https://wrench.cat2.link (the older https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn stays at step 7.2)
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node pc.js` (real mouse and keys: every control, aiming, pausing, the workbench, six window sizes, switching to touch and back), `node setups.js` (every set-up on the robots it should and shouldn't work on), `node tuning.js` (every upgrade, buying and undoing with real taps, clean tears, odd saves, and does it fit on seven screens), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
+Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node pc.js` (real mouse and keys: every control, aiming, pausing, the workbench, six window sizes, switching to touch and back), `node setups.js` (every set-up on the robots it should and shouldn't work on), `node tuning.js` (every upgrade, buying and undoing with real taps, clean tears, odd saves, and does it fit on seven screens), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). `node seams.js` (do all worn parts join). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
 
 ## Decisions
 
@@ -471,3 +490,4 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node offline.j
 - In the Godot version a Breaker arm also opens the jammed shutter: a proposal, still open to change (24 December 2026).
 - Holding a button to confirm, trying a part first, and switching parts off are proposals, still open to change (24 December 2026).
 - All robotic parts, now and later, go with one another. Asked by the director (25 December 2026). Read as: any part for a place goes with any part in the other places. A part still only fits its own kind of place.
+- All robotic parts he wears share one frame, so that any mix joins seamlessly. Asked by the director (25 December 2026). That each kind keeps its own colours is a proposal, still open to change.

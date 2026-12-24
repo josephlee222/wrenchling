@@ -1,4 +1,4 @@
-// Every pair of legs the boy can wear. To add one: write its look in art-parts.js, then an entry here.
+// Every pair of legs the boy can wear. To add one: write its look in art-worn.js, then an entry here.
 // pro, con: shown on the workbench.
 // run:    running speed. lean: how far he leans into a run. step: dust and shake of each footstep.
 // dodge:  speed, time: how far and how long. safe: seconds he can't be hit. wait: seconds until the next one.
