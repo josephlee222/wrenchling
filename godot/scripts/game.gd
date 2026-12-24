@@ -2,9 +2,10 @@ extends Node
 ## What is going on right now: the fight, his parts, his scrap, and what the player presses.
 ## scenes/main.tscn holds the world, and fight.gd in it moves everything forward from here.
 
-const SAVE := "user://trial.json"
+const SAVE := "user://trial.json"   ## the practice fights
+const SAVE_YARD := "user://yard.json" ## the scrapyard has a saved game of its own
 
-var mode := "title"              ## title, fight, won, ko, down, bench, pause
+var mode := "title"              ## title, fight, won, ko, down, bench, pause, done
 var round_no := 1
 var scrap := 0
 var worn := {}                   ## place -> part
@@ -22,6 +23,8 @@ var smashed := ""
 var fight: Dictionary = {}       ## the entry in Data.fights that is going on
 var meet: Array = []             ## robots he still has to meet alone, because they are newer than his saved game
 var trying: Dictionary = {}      ## while he tries a part on a practice robot: how everything was before, and which part it is
+var yard: Yard                   ## the scrapyard, while he is in it. Nothing in the practice fights
+var cells := 0                   ## batteries he found: each adds 1 to the power he can use
 var slot := "R"                  ## the place on his body that the workbench shows
 
 var time := 0.0                  ## game time: stands still when a hit lands and slows down with slow motion
@@ -52,7 +55,7 @@ func _init() -> void:
 
 func new_game() -> void:
 	round_no = 1; scrap = 0; hints = {}; got = []; fresh = []; meet = []; slot = "R"
-	tune = {}; trait_of = {}; rival = {}; setups_done = 0; gone = {}; idle = {}; trying = {}
+	tune = {}; trait_of = {}; rival = {}; setups_done = 0; gone = {}; idle = {}; trying = {}; cells = 0
 	for s in Data.slots: worn[s] = Data.starter(s)
 	for k in Data.parts:
 		if Data.parts[k].get("starter", false): continue
@@ -61,20 +64,25 @@ func new_game() -> void:
 
 
 func pack() -> Dictionary: ## everything a saved game holds
-	return {"round": round_no, "scrap": scrap, "worn": worn, "gone": gone, "idle": idle, "owned": owned, "cond": cond, "tune": tune, "trait": trait_of, "rival": rival, "met": loners().filter(func(t: String) -> bool: return t not in meet)}.duplicate(true)
+	var all := {"round": round_no, "scrap": scrap, "worn": worn, "gone": gone, "idle": idle, "owned": owned, "cond": cond, "tune": tune, "trait": trait_of, "rival": rival, "met": loners().filter(func(t: String) -> bool: return t not in meet)}.duplicate(true)
+	if yard: all.yard = yard.pack().duplicate(true)
+	return all
 
 
 func save() -> void:
 	if trying: return            # nothing that happens while he tries a part is kept
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f := FileAccess.open(SAVE_YARD if yard else SAVE, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(pack()))
 
 
+func read_save(file: String) -> Dictionary: ## nothing if there is none
+	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+	return s if s is Dictionary and s.has("round") else {}
+
+
 func load_save() -> bool:
-	if not FileAccess.file_exists(SAVE): return false
-	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if not s is Dictionary or not s.has("round"): return false
-	unpack(s)
+	var s := read_save(SAVE)
+	if s: unpack(s)
 	return round_no > 1
 
 
@@ -146,6 +154,9 @@ func sense(what: String) -> Variant: ## what his parts let him notice: sees, dar
 	return null
 
 
+func power_max() -> int: return int(Data.power) + cells
+
+
 func power_used(w := worn, off := idle) -> int:
 	var closed: Array = Data.parts[w.head].get("closes", [])
 	return int(w.keys().reduce(func(sum: float, s: String) -> float: return sum + (0.0 if s in closed or off.has(w[s]) else tuned(w[s]).power), 0.0))
@@ -166,8 +177,8 @@ func plan(place: String, k: String) -> Dictionary: ## what happens if he puts k 
 	w[place] = k
 	if not Data.is_human(k): p.lost = ([place] + Data.parts[k].get("closes", [])).filter(func(o: String) -> bool: return not gone.has(o))
 	var closed: Array = Data.parts[w.head].get("closes", [])
-	while power_used(w, p.idle) > Data.power: # switches off as little as possible to get back under the limit
-		var over := power_used(w, p.idle) - Data.power
+	while power_used(w, p.idle) > power_max(): # switches off as little as possible to get back under the limit
+		var over := power_used(w, p.idle) - power_max()
 		var on: Array = w.keys().filter(func(o: String) -> bool: return o != place and o not in closed and not p.idle.has(w[o]) and tuned(w[o]).power > 0.0)
 		if on.is_empty(): break
 		var order := w.keys()
@@ -191,6 +202,11 @@ func wear_all(p: Dictionary) -> Array: ## does what a plan says. Returns the nam
 		if k not in worn.values(): idle.erase(k) # what is on the shelf is ready to use
 	boy.glad_until = time + 1.6
 	return p.off
+
+
+func keep_fresh() -> void: ## what he got and hasn't tried on yet is marked at the workbench
+	for k in got:
+		if k not in fresh and k not in worn.values(): fresh.append(k)
 
 
 func put_on(place: String, k: String) -> String: ## wears a part, or switches it on. Returns what was switched off for it, or nothing

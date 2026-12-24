@@ -27,12 +27,12 @@ func _ready() -> void:
 		_music[n] = p
 
 
-func play(sound: String) -> void:
+func play(sound: String, pitch := 1.0) -> void:
 	if not on or not _streams.has(sound): return
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[sound]
-	p.pitch_scale = randf_range(0.97, 1.03) if sound in ["clang", "punch", "pick"] else 1.0
+	p.pitch_scale = randf_range(0.97, 1.03) if sound in ["clang", "punch", "pick"] else pitch
 	p.play()
 
 

@@ -48,7 +48,7 @@ func _run() -> void:
 		game.hud.uses = "touch"
 		game.hud.layout()
 	game.new_game()
-	fight.show_title(false)
+	fight.show_title()
 	await go(0.3)
 	await shot("title")
 	for k in game.owned: game.owned[k] = k != "magnet"

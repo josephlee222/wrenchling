@@ -14,7 +14,7 @@ var _mesh := ImmediateMesh.new()
 func _ready() -> void:
 	mesh = _mesh
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 40, 80))
+	custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 80, 400))
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/arc.gdshader")
 	m.render_priority = 3

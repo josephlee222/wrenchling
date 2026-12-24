@@ -53,8 +53,8 @@ func setup(robot_type: String, model: Node3D) -> void:
 		add_child(_wreck)
 
 
-func reset(round_no: int, x: float, z: float, delay: float) -> void:
-	super(round_no, x, z, delay)
+func reset(round_no: int, x: float, z: float, delay: float, place_ := HOME) -> void:
+	super(round_no, x, z, delay, place_)
 	var e: Dictionary = d.enter
 	from = e.near if Game.hints.has("met-" + type) else e.from # it walks in all the way only the first time
 	opened = 0; bang = 0.0; stamp = null; landed = false

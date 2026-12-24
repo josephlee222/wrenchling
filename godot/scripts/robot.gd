@@ -3,7 +3,7 @@ extends Node3D
 ## Runs any robot described in data/game.json and knows nothing about a particular one.
 ## A port of site/robot.js: same states, same timing, same numbers. Giants change parts of it in giant.gd.
 
-const HOME_RADIUS := 12.0
+const HOME := Vector3(0, 0, 12)   ## the arena of the practice fights: x and z of the middle, and how far from it a robot goes
 const RED := Color(0.898, 0.196, 0.231, 0.34)
 const ZAP := "#ffe14d"           ## the colour of electric sound words
 const HOT := Color(1.0, 0.231, 0.122, 0.34)
@@ -55,6 +55,7 @@ var hop_way := 0.0
 var frozen := 0.0                ## seconds it stays frozen by electricity
 var proof := 0.0                 ## seconds until it can be frozen again
 var weak := ""                   ## its weak spot, for eyes that can find one. See senses.gd
+var glow: Array = []             ## what is seen of it through walls
 var weak_time := 0.0
 var clean := 0.0                 ## until when tearing a limb off it counts as a clean tear
 var open := {}                   ## part -> until when its wires are bare. See setups.gd
@@ -67,6 +68,10 @@ var air := {}                    ## where it flies to while it is thrown
 var phase := 1                   ## giants go through several. See giant.gd
 var hips_at := 0.0               ## how high its hips are when it stands
 var shown := {}                  ## which set-ups were already named, and until when
+var home := HOME                 ## the yard it belongs to
+var group := ""                  ## the robots it stands with there. See yard.gd
+var awake := true                ## it has seen him
+var watch := 0.0                 ## which way it looks as long as it hasn't
 var warned := false              ## his ears have already heard this attack
 var fast := 1.0
 var strength := 1.0
@@ -109,8 +114,9 @@ func setup(robot_type: String, model: Node3D) -> void:
 		warnings[n] = {"node": holder, "fill": fill}
 
 
-func reset(round_no: int, x: float, z: float, delay: float) -> void:
+func reset(round_no: int, x: float, z: float, delay: float, place_ := HOME) -> void:
 	level = round_no
+	home = place_; awake = true; group = ""
 	for r in _rest:
 		var j: Node3D = r[0]
 		if j.get_parent() != r[1]: j.reparent(r[1], false)
@@ -158,7 +164,7 @@ func enter(next: String) -> void:
 
 func dist() -> float: return Vector2(Game.boy.px - px, Game.boy.pz - pz).length()
 func gap_to(r: Robot) -> float: return Vector2(px - r.px, pz - r.pz).length()
-func out() -> float: return Vector2(px, pz).length()
+func out() -> float: return Vector2(px - home.x, pz - home.y).length() ## how far it is from the middle of its yard
 func crown() -> Node3D: return joints.core if blind else joints.head
 
 
@@ -340,11 +346,11 @@ func slash() -> void:
 
 func hop() -> void: ## jumps away from you, or to the side if the fence is behind it
 	var h: Dictionary = d.hop
-	var far := func(way: float) -> float: return Vector2(px + sin(way) * h.speed * h.time, pz + cos(way) * h.speed * h.time).length()
+	var far := func(way: float) -> float: return Vector2(px - home.x + sin(way) * h.speed * h.time, pz - home.y + cos(way) * h.speed * h.time).length()
 	hop_way = yaw + PI
 	for turned in [0.8, -0.8, 1.5, -1.5]:
 		var way: float = yaw + PI + turned
-		if far.call(hop_way) >= HOME_RADIUS - 1.0 and far.call(way) < far.call(hop_way): hop_way = way
+		if far.call(hop_way) >= home.z - 1.0 and far.call(way) < far.call(hop_way): hop_way = way
 	enter("hop")
 	Sound.play("dodge")
 	if h.has("word"): Game.fx.word(h.word, crown(), "#ffffff", 0.9)
@@ -387,7 +393,7 @@ func update(dt: float) -> void:
 	var near := dist()
 	var truth := atan2(Game.boy.px - px, Game.boy.pz - pz)
 	var want := listen(dt) if blind else truth
-	var fighting: bool = Game.mode == "fight" and Game.boy.hp > 0.0
+	var fighting: bool = Game.mode == "fight" and Game.boy.hp > 0.0 and awake
 	var pose := {}
 	var k := 9.0
 	var speed := 0.0
@@ -418,11 +424,11 @@ func update(dt: float) -> void:
 			pose = d.poses.drop.duplicate()
 			k = 20.0
 		"idle":
-			yaw += Data.turn(yaw, want) * minf(1.0, dt * d.turn)
+			yaw += Data.turn(yaw, want if awake else watch + sin(Game.time * 0.5 + px) * 0.8) * minf(1.0, dt * (d.turn if awake else 1.0))
 			var pace: float = (d.speed + level * d.grow.speed) * (d.lame if lame else 1.0)
 			if d.has("orbit") and not lame and fighting: # circles round you at arm's length instead of walking straight in
 				var o: Dictionary = d.orbit
-				var wall := out() > HOME_RADIUS - 1.0
+				var wall := out() > home.z - 1.0
 				orbit_time -= dt
 				if orbit_time <= 0.0 or (wall and orbit_time < o.swap[0]):
 					if wall or Data.dice() < 0.5: orbit_way *= -1.0
@@ -463,7 +469,7 @@ func update(dt: float) -> void:
 					Game.boy.hurt(a.dmg * strength, Vector2(px, pz), a.push)
 				if randf() < dt * 30.0: fx.puff(Vector3(px, 0, pz), 1, 0.5, 1)
 				if a.has("trail"): fx.sparks(Vector3(px, 1.1, pz), 1, a.trail, 1.5)
-				var wall := out() > HOME_RADIUS - 0.1
+				var wall := out() > home.z - 0.1
 				if t > a.time or wall:
 					if wall and a.has("wallWord"):
 						fx.kick(0.4)
@@ -559,9 +565,9 @@ func update(dt: float) -> void:
 		pose.body = [Data.at(b, 0), Data.at(b, 1), Data.at(b, 2) - 0.13]
 		if not pose.has("legL"): pose.legL = [-0.1, 0.0, -0.1]
 	var o := out()
-	if o > HOME_RADIUS:
-		px *= HOME_RADIUS / o
-		pz *= HOME_RADIUS / o
+	if o > home.z:
+		px = home.x + (px - home.x) * home.z / o
+		pz = home.y + (pz - home.y) * home.z / o
 	for r: Robot in Game.robots:
 		if r == self or not r.alive or air or r.air: continue
 		var gap := Vector2(px - r.px, pz - r.pz)
@@ -594,6 +600,11 @@ func _calm() -> void: ## done with an attack, and waits a little before the next
 
 func hit(part: String, dmg: float, by: String, shove: float) -> void: ## by: which of his parts landed it
 	if not alive: return
+	if not awake: # it didn't see him coming
+		var sneak: Variant = Game.sense("sneak")
+		dmg *= 2.0 + (float(sneak) if sneak else 0.0)
+		Game.fx.word("！？", crown(), "#ffffff", 1.6)
+		Game.yard.wake(group)
 	if gone.get(part, false): part = "body"
 	var bonus: Dictionary = Game.tuned(by).get("bonus", {})
 	if state == "recover" and a.has("open"): dmg *= a.open
@@ -677,7 +688,7 @@ func die() -> void:
 	var p := part_at("body")
 	var fx: Fx = Game.fx
 	fx.star(p, "heavy", 6.5)
-	fx.puff(p, 18, 1, 6)
+	fx.puff(Vector3(p.x, 0, p.z), 18, 1, 6)
 	fx.ring(p, 5.5, Color("ffe0a0"), 0.5)
 	fx.sparks(p, 40, ["#ff7f1f", "#ffc928", "#ffffff"], 9)
 	fx.scrap(p, int(d.scrap))
@@ -690,6 +701,7 @@ func die() -> void:
 	Game.slow_time = 0.55
 	Game.slow = 0.22
 	if Game.foe == self: Game.foe = null
-	if not Game.robots.any(func(r: Robot) -> bool: return r.alive):
+	if Game.yard: Game.yard.beaten(self)
+	elif not Game.robots.any(func(r: Robot) -> bool: return r.alive):
 		Game.mode = "won"
 		Game.end_time = 0.0

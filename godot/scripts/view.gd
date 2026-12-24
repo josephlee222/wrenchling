@@ -2,10 +2,14 @@ class_name View
 extends Camera3D
 ## The camera: keeps the boy and the robot in sight, and shakes when something heavy lands. A port of site/view.js.
 
-const BENCH := Vector3(8.4, 0, -8.2)
+const BENCH := Vector3(8.4, 0, -8.2) ## where the workbench of the practice fights is
 const BACK := 9.0 ## the furthest it goes back at the workbench
 
 var yaw := 0.0
+var tilt := 0.0                  ## how far the player looks up or down
+var bench := BENCH               ## the workbench he is at
+var _free := 0.0                 ## seconds before it swings round behind him again, after the player looked round
+var _room := 1.0                 ## how much of its way back is free of walls
 var _d := 7.0
 var _h := 3.0
 var _at := Vector3.ZERO
@@ -43,8 +47,8 @@ func update(dt: float, cut := false) -> void:
 			d = BACK
 		var high: float = s.get("high", 0.92)
 		var a := -0.28 + sin(Game.time * 0.5) * 0.03
-		at = BENCH + Vector3(sin(a) * d, high + 0.23, cos(a) * d)
-		to = BENCH + Vector3(0, high, 0)
+		at = bench + Vector3(sin(a) * d, high + 0.23, cos(a) * d)
+		to = bench + Vector3(0, high, 0)
 		k = 5.0
 		var tall := 2.0 * d * tan(deg_to_rad(angle / 2.0))
 		h_offset = tall * (size.x / 2.0 - free.get_center().x) / size.y
@@ -72,14 +76,27 @@ func update(dt: float, cut := false) -> void:
 		if Game.mode in ["ko", "down"]:
 			dist = 4.4
 			high = 1.7
-		yaw += Data.turn(yaw, want) * (1.0 if cut else 1.0 - exp(-2.6 * dt))
+		var rate := 2.6
+		if Game.yard and not r: # walking about: it swings round behind him, unless the player has just looked round
+			want = boy.yaw + PI
+			_free -= dt
+			rate = 0.0 if cut or _free > 0.0 or boy.run < 1.0 else 1.1 * minf(1.0, boy.run / 5.0) * sin(absf(Data.turn(yaw, want)))
+		elif cut: rate = INF
+		yaw += Data.turn(yaw, want) * (1.0 - exp(-rate * dt) if rate < INF else 1.0)
+		if r: tilt = 0.0 if cut else Data.damp(tilt, 0, 4, dt)
 		_d = dist if cut else Data.damp(_d, dist, 4, dt)
 		_h = high if cut else Data.damp(_h, high, 4, dt)
 		to = Vector3(boy.px, 1.25, boy.pz)
 		if r: to = Vector3(lerpf(boy.px, r.px, mid), 1.45 + minf(1.5, r.py * 0.15) + big.get("look", 0.0) * (0.3 if r.low() else 1.0), lerpf(boy.pz, r.pz, mid))
-		at = Vector3(boy.px + sin(yaw) * _d, _h, boy.pz + cos(yaw) * _d)
+		at = Vector3(boy.px, 1.25, boy.pz) + _orbit()
+		if tilt: at.y = maxf(0.3, at.y)
 		var q := Vector2(at.x, at.z).length()
-		if q > 16.5: at = Vector3(at.x * 16.5 / q, at.y + (q - 16.5) * 0.35, at.z * 16.5 / q)
+		if Game.yard: # pulled in when a wall would be in the way
+			var free := Game.yard.inside_view(at, tilt < 0.0)
+			_room = free if cut else Data.damp(_room, free, 9 if free < _room else 2.5, dt)
+			at = Vector3(lerpf(boy.px, at.x, _room), at.y + (1.0 - _room) * 1.7 + boy.py, lerpf(boy.pz, at.z, _room))
+			to.y += boy.py * (0.5 if r else 1.0)
+		elif q > 16.5: at = Vector3(at.x * 16.5 / q, at.y + (q - 16.5) * 0.35, at.z * 16.5 / q)
 	_at = at if cut else _at.lerp(at, 1.0 - exp(-k * dt))
 	_to = to if cut else _to.lerp(to, 1.0 - exp(-(k + 2.0) * dt))
 	look_at_from_position(_at, _to)
@@ -89,3 +106,22 @@ func update(dt: float, cut := false) -> void:
 		position += Vector3(randf() - 0.5, randf() - 0.5, 0) * s * 0.7
 		rotation.z += (randf() - 0.5) * s * 0.06
 		Game.fx.shake *= exp(-9.0 * dt)
+
+
+func _orbit() -> Vector3: ## from his chest to the camera
+	var up := atan2(_h - 1.25, _d) + tilt
+	var far := Vector2(_d, _h - 1.25).length()
+	return Vector3(sin(yaw) * cos(up), sin(up), cos(yaw) * cos(up)) * far
+
+
+func look(across: float, down: float, hold: float, at_once := false) -> void: ## the player looks round. It stays that way for a while, and at_once leaves out the smoothing, for a mouse
+	var was := _orbit()
+	yaw -= across
+	tilt = clampf(tilt + down, -0.24, 0.8)
+	_free = hold
+	if at_once: _at += (_orbit() - was) * _room
+
+
+func behind() -> void: ## a new start: nothing the player looked at before counts
+	tilt = 0.0
+	_free = 0.0

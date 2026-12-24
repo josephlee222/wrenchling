@@ -28,6 +28,7 @@ class Act: ## what he is doing right now
 	var part := ""
 	var start := Vector2.ZERO
 	var goal := Vector2.ZERO
+	var ledge: Terrain.Ledge     ## the container he is pulled up to
 	var up := 0.0
 	var clean := false
 	var numb := 0.0              ## seconds longer that a shock keeps him from acting
@@ -132,16 +133,25 @@ func face_to(r: Robot, part: String) -> float:
 	return atan2(q.x - px, q.y - pz)
 
 
-func aim_at() -> Robot: ## the robot he is going for. Game.part says which part of it
+func aim_at() -> Robot: ## what he is going for. Game.part says which part of it, if it is a robot
 	if not Game.foe or not Game.foe.alive or (Game.part != "body" and Game.foe.gone.get(Game.part, false)):
 		if not Game.foe or not Game.foe.alive:
-			var near: Array = Game.robots.filter(func(r: Robot) -> bool: return r.ready_to_hit())
+			var near: Array = Game.robots.filter(func(r: Robot) -> bool: return r.ready_to_hit() and (not Game.yard or r.dist() < (16.0 if r.awake else 6.0)))
 			near.sort_custom(func(x: Robot, y: Robot) -> bool: return x.dist() < y.dist())
 			Game.foe = near[0] if near.size() else null
 		Game.part = "body"
 		Game.aimed = -9.0
 	if Game.foe: Game.part = Game.foe.aim_part(Game.part)
+	if Game.yard and not (Game.foe and (Game.foe.awake or Game.foe.dist() < 4.0)): # no fight going on: a gate or a crate right in front of him comes first
+		var thing := Game.yard.thing_near()
+		if thing: return thing
 	return Game.foe
+
+
+func free_yaw() -> float: ## with nothing to aim at, a click hits where he walks, or else where the player looks
+	if not Game.hud.clicked: return yaw
+	var way := move_dir()
+	return atan2(way.x, way.y) if way.length_squared() > 0.05 else Game.view.yaw + PI
 
 
 # ---------- buttons ----------
@@ -197,6 +207,7 @@ func begin(kind: String, side: String, n: int, mult: float, fin := false) -> voi
 		x.vx = sin(yaw) * l / (x.m.hit / x.speed)
 		x.vz = cos(yaw) * l / (x.m.hit / x.speed)
 	else:
+		yaw = free_yaw()
 		x.vx = sin(yaw) * x.m.lunge / x.m.hit * 0.5
 		x.vz = cos(yaw) * x.m.lunge / x.m.hit * 0.5
 	Sound.play(Data.style[kind].swing)
@@ -221,7 +232,7 @@ func start_attack(side: String) -> void:
 		act = Act.new()
 		act.kind = "charge"; act.side = side; act.from = snap(); act.c = arm(side).charge
 		var r := aim_at()
-		if r: yaw = face_to(r, Game.part)
+		yaw = face_to(r, Game.part) if r else free_yaw()
 		Sound.play("charge")
 		return
 	var c: Variant = chain[side]
@@ -235,7 +246,7 @@ func land(x: Act) -> void: ## the moment an attack connects
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
 	var here := Vector3(px, 0, pz)
 	var r := aim_at()
-	var part: String = Game.part
+	var part: String = "body" if r is Thing else Game.part
 	var fx: Fx = Game.fx
 	var spin: bool = m.get("spin", false)
 	var zap: bool = m.get("zap", false)
@@ -312,7 +323,42 @@ func land(x: Act) -> void: ## the moment an attack connects
 	if not x.fin: combo = minf(100.0, combo + m.gain)
 
 
+func climb(l: Terrain.Ledge, side: String) -> void: ## pulled up on a container by the Magnet arm
+	var x := Act.new()
+	x.kind = "climb"; x.side = side; x.ledge = l; x.from = snap()
+	x.start = Vector2(px, pz)
+	x.goal = l.outer(0.0, l.d / 2.0 - 0.9)
+	x.up = py
+	act = x
+	held = {"L": false, "R": false}
+	queue = []
+	buffer = ""
+	Game.hints.climb = true
+	Sound.play("hum")
+
+
+func _climbing(x: Act, base: Dictionary, dt: float) -> Dictionary:
+	var u := clampf((x.t - 0.1) / 0.5, 0.0, 1.0)
+	var k := Data.ease_in_out(u)
+	var along := clampf(k * 1.5 - 0.5, 0.0, 1.0) * 0.75 + k * 0.25
+	px = lerpf(x.start.x, x.goal.x, along)
+	pz = lerpf(x.start.y, x.goal.y, along)
+	py = lerpf(x.up, x.ledge.h + sin(u * PI) * 0.7, k)
+	yaw += Data.turn(yaw, atan2(x.goal.x - x.start.x, x.goal.y - x.start.y)) * minf(1.0, dt * 14.0)
+	var pose := Data.toward(Data.poses.climb if u < 0.75 else Data.poses.tuck, x.from, base, x.t / 0.1)
+	if x.side == "L": pose.merge({"armL": Data.flip(pose.armR, -1), "foreL": pose.foreR, "armR": Data.flip(pose.armL, -1), "foreR": pose.foreL}, true)
+	if u >= 1.0:
+		act = null
+		Game.yard.stand_on(x.ledge)
+		Game.fx.puff(Vector3(px, py, pz), 8, 0.4, 3)
+		Game.fx.kick(0.15)
+		Sound.play("fit")
+		Game.fx.word("スタッ", joints.hips, "#ffffff", 1.1)
+	return pose
+
+
 func _grab(x: Act, r: Robot, part: String) -> void: ## the Magnet arm: light robots come to him, and he flies to heavy ones
+	if r is Thing: return r.pull(x)
 	var q := r.at(part)
 	var to := Vector2(q.x - px, q.y - pz)
 	var far := to.length() if to.length() > 0.0 else 1.0
@@ -364,7 +410,7 @@ func dodge() -> void:
 	extra = extra - 1 if again else int(how.get("extra", 0))
 	if again: Game.hints[Game.worn.legs] = true
 	Sound.play("dodge")
-	Game.fx.puff(Vector3(px, 0, pz), 5, 0.2, 2)
+	Game.fx.puff(Vector3(px, py, pz), 5, 0.2, 2)
 
 
 func stomp(s: Dictionary) -> void: ## Breaker legs land hard
@@ -563,7 +609,7 @@ func update(dt: float) -> void:
 	if live and hp > 0.0 and calm > 3.5: # human parts heal on their own
 		var heals := 0.0
 		for k in Game.parts_on(): heals += Game.tuned(k).get("heals", 0.0)
-		hp = minf(100.0, hp + dt * heals)
+		hp = minf(100.0, hp + dt * heals * (3.0 if Game.yard and not Game.yard.hot else 1.0))
 
 	# what to do next
 	if live and hp > 0.0 and (not before or (before.m and before.t * before.speed >= before.m.go)):
@@ -646,6 +692,7 @@ func update(dt: float) -> void:
 						if randf() < dt * 26.0: fx.crackle(Vector3(px, 0.9, pz), 0.5)
 					if x.t >= 0.42 + x.numb: act = null
 				"tear": pose = _tearing(x, base, dt)
+				"climb": pose = _climbing(x, base, dt)
 				"ko": pose = Data.toward(Data.poses.down, x.from, base, x.t / 0.5)
 	elif live and hp > 0.0 and way.length_squared() > 0.02:
 		var s: float = legs().run
@@ -660,7 +707,7 @@ func update(dt: float) -> void:
 	step += dt * run * 2.5
 	if run > 3.0 and floorf(s0 / PI) != floorf(step / PI):
 		var f: Dictionary = legs().step
-		fx.puff(Vector3(px, 0, pz), int(f.dust), 0.1, 0.6)
+		fx.puff(Vector3(px, py, pz), int(f.dust), 0.1, 0.6)
 		if f.shake: fx.kick(f.shake)
 	px += vx * dt
 	pz += vz * dt
@@ -674,7 +721,8 @@ func update(dt: float) -> void:
 				px = o.x + gap.x / far * room
 				pz = o.y + gap.y / far * room
 	var out := Vector2(px, pz).length()
-	if out > EDGE:
+	if Game.yard: Game.yard.walk(dt)
+	elif out > EDGE:
 		px *= EDGE / out
 		pz *= EDGE / out
 	apply_pose(pose if pose else base, 60.0 if pose else 16.0, dt)
@@ -739,7 +787,7 @@ func apply_pose(pose: Dictionary, k: float, dt: float) -> void:
 	var shut := blink < 0.0 or doing() in ["hurt", "ko"]
 	if blink < -0.11: blink = randf_range(1.6, 4.6)
 	joints.lamps.scale.y = 0.15 if shut else 1.0
-	var mood := "hurt" if doing() in ["hurt", "ko"] else "grit" if act and doing() != "dodge" else "shut" if shut else "glad" if Game.mode == "won" or (Game.mode == "bench" and Game.time < glad_until) else "calm"
+	var mood := "hurt" if doing() in ["hurt", "ko"] else "grit" if act and doing() not in ["dodge", "climb"] else "shut" if shut else "glad" if Game.mode == "won" or (Game.mode == "bench" and Game.time < glad_until) else "calm"
 	if mood != _mood:
 		_mood = mood
 		_face.set_shader_parameter("map", _faces[mood])

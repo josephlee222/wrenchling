@@ -24,6 +24,7 @@ static func ready_with(on: Array) -> Array: ## the ones he can do when these par
 
 
 static func completed(r: Robot, part: String, by: String, step: int) -> Dictionary: ## the set-up that this hit would complete, or nothing
+	if r is Thing: return {}
 	for u: Dictionary in Data.setups.values():
 		if by in u.by and int(u.get("step", step)) == step and is_on(u.when, r, part): return u
 	return {}
@@ -40,7 +41,7 @@ static func announce(u: Dictionary, r: Robot, part: String) -> void: ## the name
 
 
 static func cut_open(r: Robot, part: String, n: float) -> void: ## blades lay the wires bare after a few hits on the same spot
-	if not r.alive or r.gone.get(part, false): return
+	if r is Thing or not r.alive or r.gone.get(part, false): return
 	if r.open.get(part, 0.0) <= Game.time:
 		var before: Variant = r.cuts.get(part)
 		r.cuts[part] = {"n": before.n + n if before and Game.time - before.t < 3.0 else n, "t": Game.time}

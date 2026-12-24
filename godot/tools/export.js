@@ -2,10 +2,14 @@
 // It opens the browser game, and writes what it finds there:
 //   models/*.glb     the boy with every part he can wear, the robots, what a robot throws, and the quay. Joints keep their names and places
 //   textures/*.png   everything painted: signs, faces, the ground, the sky
+//   models/scrapyard.glb, models/things.glb   the scrapyard to explore, and everything in it that opens, breaks or can be picked up
+//   data/yard.json   where everything in the scrapyard is: site/data/yard.js, and what the browser game worked out from it
+//   data/quay.json   the wires round the quay, and the small things that move there
 //   data/game.json   robots, arms, legs, heads, moves and poses, straight from site/data. Both versions share these numbers
 //   sounds/*.wav     every sound and both pieces of music
 //   icons/*.svg      the icons on the buttons
 //   data/check/*.json what the browser game does in a set of scripted fights, for test/parity.gd to compare with
+//   data/walks/*.json the same for scripted walks through the scrapyard, for test/yard.gd
 'use strict';
 const fs = require('fs'), path = require('path'), run = require('../../test/run.js');
 const OUT = path.join(__dirname, '..'), put = (f, d) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, d); };
@@ -55,12 +59,26 @@ function models() {
     const far = scene.children.filter(o => o.isMesh && o.castShadow === false && o.geometry.attributes.smoothN && o !== world.town || o.isMesh && o.material.color?.getHex() === 0xa7a86a);
     const list = [world.sky, scene.children.find(o => o.isMesh && o.material.map === world.sea), ...far, world.quay, world.plug, world.town]; ['sky', 'sea', ...far.map((_, i) => 'far' + (i || '')), 'yard', 'plug', 'town'].forEach((n, i) => names.set(list[i], n));
     out.quay = { name: 'quay', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: list.map((o, i) => tree(o, names, x => life.has(x), names.get(o))) };
-    out.wires = [...scene.children.find(o => o.isLineSegments).geometry.attributes.position.array].map(v => +v.toFixed(3));
+    out.quayMore = { wires: [...scene.children.find(o => o.isLineSegments).geometry.attributes.position.array].map(v => +v.toFixed(3)), life: world.life.o };
   }
   { const b = new Builder(), g = new THREE.Mesh(new THREE.IcosahedronGeometry(.5, 1), new THREE.MeshBasicMaterial()); out.puff = { name: 'puff', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: [tree(g, new Map([[g, 'ball']]))] }; }
   { const h = new THREE.Mesh(horseshoe(new Builder(), .1, 1.7).geo(), new THREE.MeshBasicMaterial({ vertexColors: true })); out.horseshoe = { name: 'horseshoe', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: [tree(h, new Map([[h, 'hook']]))] }; } // the hand of the Magnet arm in flight
   for (const k in fx.tex) texture(fx.tex[k], 'star_' + k);
   return { out, textures };
+}
+
+function scrapyard() { // runs after models(), so that a picture both use keeps its name
+  const { tree, textures } = EXPORT, id = { name: '', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1] }, line = o => o.isLineSegments; buildOnce(); const B = Y.built, names = new Map(), kids = [], n = B.chunks.length - Y.things.length - Object.keys(Y.ledges).length;
+  const add = (o, name, to = kids, m = names) => { m.set(o, name); to.push(tree(o, m, line, name)); };
+  B.root.children[0].children.forEach((o, i) => add(o, i ? 'slabs' : 'soil')); add(B.root.children.find(o => o.isMesh), 'far_yard');
+  const benches = Object.keys(YARD.benches).filter(k => k !== 'quay'); B.shelters.forEach((s, i) => { const k = 'shelter_' + benches[i]; names.set(s.g, k); const [legs, lid, board] = s.g.children; names.set(legs, k + '_legs').set(lid, k + '_lid').set(board, k + '_board'); board.material.map = B.shelters[0].g.children[2].material.map; });
+  B.chunks.slice(0, n).forEach((c, i) => add(c.g, 'chunk_' + i)); const ledges = Object.keys(Y.ledges); ledges.forEach((k, i) => add(B.chunks[n + i].g, 'ledge_' + k));
+  B.life.cloth.forEach((o, i) => add(o, 'cloth_' + i)); B.life.blades.forEach((o, i) => { names.set(o, 'blades_' + i); add(o.parent, 'turbine_' + i); });
+  const things = [], put = (name, o, more = []) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); add(o, name, things, new Map(more)); };
+  for (const q of Y.things) { const name = q.id && q.width ? q.id : q.kind; if (things.some(o => o.name === name)) continue; q.reset(); q.g.visible = true; put(name, q.g, [...q.parts.map((o, i) => [o, `${name}_part${i}`]), ...(q.lamp ? [[q.lamp, name + '_lamp']] : [])]); }
+  for (const [kind, gives] of [['toy'], ['battery'], ['can'], ...YARD.finds.filter(f => f.gives).map(f => [f.kind, f.gives])]) { const f = makeFind(kind, gives); f.g.remove(f.halo); put('find_' + (gives || kind), f.g, [[f.m, `find_${gives || kind}_model`]]); }
+  const plain = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'number' ? isFinite(v) ? +v.toFixed(6) : 1e9 : v)), wires = B.root.children.find(line).geometry.attributes.position.array;
+  return { out: { scrapyard: { ...id, name: 'scrapyard', kids }, things: { ...id, name: 'things', kids: things } }, textures, data: plain({ kinds: KINDS, ...YARD, chunks: B.chunks.slice(0, n).map(c => [c.x, c.z, c.r]), solid: B.bumps.map(q => [q.x, q.z, q.r]), shelters: B.shelters.map((s, i) => ({ at: benches[i], x: s.x, z: s.z, turn: s.ry, w: s.w, d: s.d, veil: s.veil.map(q => [q.x, q.z]) })), lid: LID, wires: [...wires], gateColours: GATE }) };
 }
 
 // ---------- one model as a .glb file ----------
@@ -148,16 +166,19 @@ function scripted([c, PLAIN]) {
 }
 
 (async () => {
-  const [what, ...names] = process.argv.slice(2); // nothing for everything, 'models' or 'fights' for only that half. After 'fights': the names of the only ones to do again
-  if (what !== 'fights') {
+  const [what, ...names] = process.argv.slice(2); // nothing for everything, or only one of 'models', 'yard' (the models and the data of the scrapyard), 'fights'. After 'fights': the names of the only ones to do again
+  const yard = async p => { const { out, textures, data } = await p.evaluate(scrapyard); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); for (const k in out) put(`models/${k}.glb`, glb(out[k])); put('data/yard.json', JSON.stringify(data, null, 1)); };
+  if (what === 'yard') await run({ w: 412, h: 780 }, async p => { await p.evaluate(collect); await p.evaluate(models); await yard(p); });
+  if (!what || what === 'models') {
     await run({ w: 412, h: 780 }, async p => {
-      await p.evaluate(collect); const { out, textures } = await p.evaluate(models); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); put('data/wires.json', JSON.stringify(out.wires)); delete out.wires; for (const k in out) put(`models/${k}.glb`, glb(out[k]));
+      await p.evaluate(collect); const { out, textures } = await p.evaluate(models); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); put('data/quay.json', JSON.stringify(out.quayMore)); delete out.quayMore; for (const k in out) put(`models/${k}.glb`, glb(out[k]));
       put('data/game.json', JSON.stringify(await p.evaluate(numbers), null, 1)); const snd = await p.evaluate(sounds); for (const k in snd) put(`sounds/${k}.wav`, Buffer.from(snd[k], 'base64'));
       const icons = await p.evaluate(() => ICON); for (const k in icons) put(`icons/${k}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 24 24" fill="none" stroke="#1c1a2b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>\n`);
+      await yard(p);
     });
     for (const f of ['DelaGothicOne-Regular.woff2', 'DelaGothicOne-OFL.txt', 'MPLUSRounded1c-ExtraBold.woff2', 'MPLUSRounded1c-OFL.txt']) put('fonts/' + f, fs.readFileSync(path.join(OUT, '../site/fonts', f))); put('icon.png', fs.readFileSync(path.join(OUT, '../site/icons/icon-512.png')));
   }
-  if (what !== 'models') { // four at a time
+  if (!what || what === 'fights') { // four at a time
     if (!names.length) fs.rmSync(path.join(OUT, 'data/check'), { recursive: true, force: true }); const left = CASES.filter(c => !names.length || names.includes(c.name)), seen = {};
     await Promise.all([1, 2, 3, 4].map(async () => { for (let c; (c = left.shift());) await run({ w: 412, h: 780 }, async p => {
       const log = await p.evaluate(scripted, [c, PLAIN]); put(`data/check/${c.name}.json`, JSON.stringify({ ...c, worn: { ...PLAIN, ...c.worn }, log })); for (const e of log) for (const t of e.s) seen[t] = 1; console.log(c.name, log.length, log.at(-1).s.join(' '));

@@ -7,6 +7,12 @@ const TOON_BOTH := preload("res://shaders/toon_both.gdshader")
 const STICKER := preload("res://shaders/toon_sticker.gdshader")
 const FLAT := preload("res://shaders/flat.gdshader")
 const INK := preload("res://shaders/ink.gdshader")
+const FRONT := {TOON: preload("res://shaders/toon_front.gdshader"), TOON_BOTH: preload("res://shaders/toon_both_front.gdshader"), INK: preload("res://shaders/ink_front.gdshader")}
+
+
+static func in_front(m: ShaderMaterial) -> ShaderMaterial: ## for him and the robots. See glow.gdshader
+	m.shader = FRONT.get(m.shader, m.shader)
+	return m
 
 
 static func material(look: String) -> ShaderMaterial:

@@ -16,7 +16,7 @@ class Swarm extends MultiMeshInstance3D: ## many small tumbling pieces drawn in 
 		material_override = mat
 		shrink = shrinks
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 40, 80))
+		custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 80, 400))
 		for i in n:
 			list.append({"life": 0.0})
 			multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
@@ -157,7 +157,7 @@ func sparks(p: Vector3, n: int, colors: Array, speed := 6.0) -> void:
 func puff(p: Vector3, n: int, r: float, speed := 3.0) -> void:
 	for i in n:
 		var a := float(i) / n * TAU + randf()
-		_dust.add(Vector3(p.x + cos(a) * r, 0.2, p.z + sin(a) * r), Vector3(cos(a) * speed, 0.8 + randf(), sin(a) * speed), Color("f5dcc0"), 0.35 + randf() * 0.4, 0.45 + randf() * 0.25, 0.0)
+		_dust.add(Vector3(p.x + cos(a) * r, 0.2 + maxf(p.y, 0.0), p.z + sin(a) * r), Vector3(cos(a) * speed, 0.8 + randf(), sin(a) * speed), Color("f5dcc0"), 0.35 + randf() * 0.4, 0.45 + randf() * 0.25, 0.0)
 
 
 func arc(a: Vector3, b: Vector3, wide := 0.07, life := 0.15, sway := -1.0) -> void: _arcs.add(a, b, wide, life, sway)

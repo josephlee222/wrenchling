@@ -32,6 +32,13 @@ static func arrow(size: float) -> ArrayMesh: ## a chunky pointer that lies on th
 	return _mesh(p)
 
 
+static func dart(size: float) -> ArrayMesh: ## a slimmer pointer, for the way to go
+	var c := [Vector2(0, 0.34), Vector2(0.26, -0.12), Vector2(0, 0), Vector2(-0.26, -0.12)]
+	var p := PackedVector3Array()
+	for i in [0, 1, 2, 0, 2, 3]: p.append(Vector3(c[i].x, 0, c[i].y) * size)
+	return _mesh(p)
+
+
 static func strip(width: float) -> ArrayMesh: ## one metre long, from here towards +z
 	var w := width / 2.0
 	return _mesh(PackedVector3Array([Vector3(-w, 0, 0), Vector3(w, 0, 0), Vector3(w, 0, 1), Vector3(-w, 0, 0), Vector3(w, 0, 1), Vector3(-w, 0, 1)]))

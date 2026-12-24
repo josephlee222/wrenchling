@@ -8,6 +8,9 @@ uniform sampler2D map : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform float warm = 0.0;            // softer, warmer shade, for skin and clothes
 uniform vec3 flash : source_color = vec3(0.0); // added when it is hit
 uniform float flash_power = 1.0;
+#ifdef CLEAR
+uniform float see = 1.0;             // how much of it is left while you look through it
+#endif
 
 const vec3 SKY = vec3(1.0, 0.815, 0.671);        // light from above, and from below
 const vec3 GROUND = vec3(0.254, 0.174, 0.392);
@@ -30,9 +33,12 @@ void fragment() {
 		vec4 dot_ = texture(map, UV);
 		paint *= from_colour(dot_.rgb);
 #ifdef CLEAR
-		ALPHA = dot_.a;
+		ALPHA = dot_.a * see;
 #endif
 	}
+#ifdef CLEAR
+	else { ALPHA = see; }
+#endif
 	float rim = 1.0 - abs(dot(normalize(VIEW), NORMAL));
 	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	already = paint * fill_light(world_normal) + smoothstep(0.70, 0.74, rim) * paint * vec3(0.55, 0.34, 0.2) + from_colour(flash) * flash_power;

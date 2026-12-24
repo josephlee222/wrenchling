@@ -9,6 +9,10 @@ signal title_pressed
 signal skip_pressed
 signal boss_pressed
 signal back_pressed              ## from trying a part
+signal rest_pressed              ## to the workbench, after he was knocked out
+signal explore_pressed(fresh: bool) ## into the scrapyard
+signal use_pressed               ## the workbench he stands at
+signal keep_pressed              ## stay in the scrapyard, although he found the way out
 
 ## The same action on every kind of control. To change a key, change it here.
 ## The mouse and the keys are the same as in the browser version (site/data/controls.js).
@@ -19,10 +23,12 @@ const GAMEPAD := {JOY_BUTTON_A: "dodge", JOY_BUTTON_X: "L", JOY_BUTTON_Y: "R", J
 const BADGES := {"touch": {}, "keys": {"L": "Left click", "R": "Right click", "dodge": "Space", "H": "F", "tear": " (E)", "both": " (R)"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "H": "LB", "tear": " (B)", "both": " (X+Y)"}}
 const SAY := {"keys": {"L": "the left mouse button", "R": "the right mouse button", "dodge": "Space", "head": "F", "tear": "E", "pause": "Esc"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "head": "LB", "tear": "B", "pause": "Start"}} ## how a hint names them
 const POINT := {"stick": 0.8, "reach": 0.4, "settle": 3.0, "jump": 160.0, "wheel": 0.11} ## how the mouse picks a limb
+const LOOK := {"mouse": 0.0028, "finger": 0.0075, "pad": 2.6, "follow": 8.0, "soon": 1.4} ## looking round in the scrapyard, and for how many seconds the view then stays that way
 
 var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var uses := "touch"              ## touch, keys or pad: whatever was used last, for the hints
 var show_rate := true
+var clicked := false             ## his last attack came from a mouse button
 var words := Control.new()
 var _ui := Control.new()
 var _fight := Control.new()
@@ -36,6 +42,7 @@ var _stick_from := Vector2.ZERO
 var _touch_stick := Vector2.ZERO
 var _keys_down := {}
 var _pad_stick := Vector2.ZERO
+var _pad_look := Vector2.ZERO
 var _point := Vector2.ZERO       ## where the mouse is, seen from the limb he aims at
 var _wheel_at := -9.0
 var _held := false               ## the mouse belongs to the fight now, not to the menus
@@ -55,6 +62,8 @@ var _stick := Widgets.Stick.new()
 var _weak := Widgets.Weak.new()
 var _sensors := {"eyes": Widgets.Sensor.new(), "ears": Widgets.Sensor.new()}
 var _tear := Widgets.button("Tear!", false, Widgets.YELLOW)
+var _use := Widgets.button("Workbench", false, Widgets.YELLOW)
+var _dark := ColorRect.new()
 var _both := Widgets.text("Press both!", 15)
 var _pause := Widgets.button("II")
 var _banner := Widgets.text("", 48, Widgets.SHOW, Color.WHITE, 16)
@@ -105,10 +114,16 @@ func _ready() -> void:
 	_pads.dodge.fill = Color("c9d6f2")
 	_tear.add_theme_font_override("font", Widgets.SHOW)
 	_tear.add_theme_font_size_override("font_size", 25)
-	for b in [_tear, _pause]:
+	_use.add_theme_font_size_override("font_size", 20)
+	_dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dark.material = ShaderMaterial.new()
+	_dark.material.shader = preload("res://shaders/dark.gdshader")
+	_dark.visible = false
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for b in [_tear, _use, _pause]:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.focus_mode = Control.FOCUS_NONE
-	for c in [_weak, _aim, _sensors.eyes, _sensors.ears, _me, _combo, _meta, _hint, _stick, _pads.dodge, _pads.L, _pads.R, _pads.H, _tear, _both, _pause]: _fight.add_child(c)
+	for c in [_dark, _weak, _aim, _sensors.eyes, _sensors.ears, _me, _combo, _meta, _hint, _stick, _pads.dodge, _pads.L, _pads.R, _pads.H, _tear, _use, _both, _pause]: _fight.add_child(c)
 	_both.add_theme_color_override("font_color", Widgets.YELLOW)
 	Game.fx.use_layer(words)
 	get_window().size_changed.connect(layout)
@@ -160,6 +175,8 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	_tear.size = Vector2(148 if phone else 170, 58)
 	if not phone: _tear.position = Vector2((room.x - 170.0) / 2.0, room.y - 154.0)
 	_tear.pivot_offset = _tear.size / 2.0
+	_use.position = _tear.position
+	_use.size = _tear.size
 	_both.position = corner + Vector2(-104, -226)
 	_banner.position = Vector2(0, room.y * 0.34)
 	_banner.size = Vector2(room.x, 60)
@@ -188,6 +205,11 @@ func in_words(t: String, side := "R") -> String: ## a text such as "[Tap it|Pres
 func say(t: String, seconds: float) -> void:
 	_set_hint(in_words(t))
 	_say_time = seconds
+
+
+func quiet() -> void: ## nothing left to say
+	_say_time = 0.0
+	_set_hint("")
 
 
 func tell(key: String, t: String, seconds: float) -> void: ## only the first time
@@ -277,7 +299,7 @@ func update(dt: float) -> void:
 	var beat := fmod(Game.clock, 0.3) < 0.15
 	_me.value = boy.hp / 100.0; _me.queue_redraw()
 	_combo.value = boy.combo / 100.0; _combo.blink = boy.combo >= 100.0 and beat; _combo.queue_redraw()
-	_meta.text = "Trying a part" if Game.trying else "Fight %d, scrap %d" % [Game.round_no, Game.scrap]
+	_meta.text = Game.yard.meta() if Game.yard else "Trying a part" if Game.trying else "Fight %d, scrap %d" % [Game.round_no, Game.scrap]
 	if show_rate: _meta.text += ", %d frames a second" % Engine.get_frames_per_second()
 	_both.visible = boy.combo >= 100.0
 	var names := {"L": "L", "R": "R", "dodge": "legs", "H": "head"}
@@ -332,6 +354,8 @@ func update(dt: float) -> void:
 			Widgets.paint(_tear, Color("8ffff0") if clean else Widgets.YELLOW)
 			_tear.add_theme_font_size_override("font_size", (16 if phone else 19) if clean else 25)
 	_tear.scale = Vector2.ONE * (1.0 + 0.09 * absf(sin(Game.clock * TAU)))
+	_use.visible = Game.yard != null and Game.yard.near_bench != "" and not Game.yard.hot
+	if _use.visible: _use.text = "Workbench" + keys.get("tear", "")
 	_say_time -= dt
 	if _say_time <= 0.0: _set_hint(in_words(_lesson()) if Game.mode == "fight" else "")
 
@@ -343,7 +367,8 @@ func _lesson() -> String: ## teaches one thing at a time
 	if r and r.d.get("giant", false): return in_words(r.guide())
 	if not h.has("move"):
 		if Game.moved > 0.5: h.move = true
-		return {"touch": "Drag anywhere on the left to move.", "keys": "Move with W A S D.", "pad": "Move with the left stick."}[uses]
+		return {"touch": "Drag anywhere on the left to move.", "keys": "Move with W A S D." + (" Look round with the mouse." if Game.yard else ""), "pad": "Move with the left stick." + (" Look round with the right one." if Game.yard else "")}[uses]
+	if Game.yard and not (r and r.awake): return Game.yard.hint()
 	if not h.has("aim") and r:
 		if Game.part != "body": h.aim = true
 		var names: Array = []
@@ -361,7 +386,7 @@ func _lesson() -> String: ## teaches one thing at a time
 		if l == null or h.has(k) or not Game.works(s) or Game.no_room(s): continue
 		if l is Dictionary and l.has("step") and Game.boy.doing() == k and Game.boy.act.step >= l.step: h[k] = true
 		return in_words(l.text if l is Dictionary else l, s if s in ["L", "R"] else "R")
-	if Game.round_no == 1 and h.has("tear") and r: return "Now finish the %s." % r.d.name
+	if Game.round_no == 1 and h.has("tear") and r and not Game.yard: return "Now finish the %s." % r.d.name
 	return ""
 
 
@@ -402,7 +427,9 @@ func act(what: String, down: bool) -> void:
 			else: Game.boy.release(what)
 		"H": if down: Game.boy.press("H")
 		"dodge": if down: Game.boy.dodge()
-		"tear": if down: Game.boy.tear()
+		"tear":
+			if down and _use.visible: use_pressed.emit()
+			elif down: Game.boy.tear()
 		"both": if down and Game.mode == "fight" and Game.boy.combo >= 100.0 and Game.boy.doing() != "tear" and Game.foe: Game.boy.finisher()
 		"aim": if down: _next_limb(1)
 		"aim back": if down: _next_limb(-1)
@@ -411,18 +438,24 @@ func act(what: String, down: bool) -> void:
 
 
 func _next_limb(way: int) -> void:
-	if not Game.foe: return
+	if not Game.foe: return _next_robot()
 	var o: Array = (["body"] + Game.foe.limbs).filter(func(n: String) -> bool: return not Game.foe.gone.get(n, false) and not Game.foe.shut(n))
 	if o.is_empty(): return
 	_aim_at(Game.foe, o[posmod(o.find(Game.part) + way, o.size())])
 
 
 func _next_robot() -> void: ## the next one round, closest first
-	var all: Array = Game.robots.filter(func(r: Robot) -> bool: return r.ready_to_hit())
+	var all: Array = Game.robots.filter(func(r: Robot) -> bool: return r.ready_to_hit() and (not Game.yard or r.dist() < (16.0 if r.awake else 9.0)))
 	all.sort_custom(func(x: Robot, y: Robot) -> bool: return x.dist() < y.dist())
-	if all.is_empty(): return
+	if all.is_empty() or (Game.mode != "fight" and not Game.foe): return
+	if Game.foe and not Game.foe.awake and all.back() == Game.foe: # it hasn't seen him, so he can still leave it alone
+		Game.foe = null
+		return Sound.play("tap")
 	var next: Robot = all[(all.find(Game.foe) + 1) % all.size()]
 	if next != Game.foe: _aim_at(next, "body")
+
+
+func _in_sight(r: Robot) -> bool: return r.ready_to_hit() and (not Game.yard or r.dist() < 14.0) ## close enough to pick
 
 
 func _aim_at(r: Robot, part: String) -> void:
@@ -443,7 +476,7 @@ func _point_by(d: Vector2) -> void: ## the mouse is an invisible pointer that re
 	var on: Robot = null
 	var spot := Vector2.ZERO
 	for q: Robot in Game.robots:
-		if not q.ready_to_hit(): continue
+		if not _in_sight(q): continue
 		for n: String in ["body"] + q.limbs:
 			if (q == r and n == Game.part) or q.gone.get(n, false) or q.shut(n) or Game.view.is_position_behind(q.part_at(n)): continue
 			var there := Game.view.unproject_position(q.part_at(n))
@@ -459,6 +492,7 @@ func _point_by(d: Vector2) -> void: ## the mouse is an invisible pointer that re
 
 func _hold_mouse(dt: float) -> void: ## hides the mouse and keeps it in the window during a fight
 	_point *= exp(-POINT.settle * dt)
+	if _pad_look and Game.yard and Game.mode == "fight" and not Game.foe: Game.view.look(_pad_look.x * LOOK.pad * dt, _pad_look.y * LOOK.pad * 0.5 * dt, LOOK.follow)
 	var want: bool = uses != "touch" and Game.mode in ["fight", "won", "ko"]
 	var has := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if want and _held and not has and OS.has_feature("web"): # Esc in a browser frees the mouse, and the game never sees the key
@@ -484,16 +518,20 @@ func _input(e: InputEvent) -> void:
 		if e.pressed and (WALK.has(k) or KEYS.has(k)): uses = "keys"
 		if _bench_key(e): return
 		if KEYS.has(k):
+			if e.pressed: clicked = false
 			act(KEYS[k], e.pressed)
 			if Game.mode == "fight": get_viewport().set_input_as_handled()
 	elif e is InputEventJoypadButton and GAMEPAD.has(e.button_index):
 		uses = "pad"
+		clicked = false
 		if _bench_key(e): return
 		act(GAMEPAD[e.button_index], e.pressed)
 	elif e is InputEventJoypadMotion:
 		if e.axis == JOY_AXIS_LEFT_X: _pad_stick.x = e.axis_value if absf(e.axis_value) > 0.2 else 0.0
 		if e.axis == JOY_AXIS_LEFT_Y: _pad_stick.y = e.axis_value if absf(e.axis_value) > 0.2 else 0.0
-		if _pad_stick.length() > 0.3: uses = "pad"
+		if e.axis == JOY_AXIS_RIGHT_X: _pad_look.x = e.axis_value if absf(e.axis_value) > 0.2 else 0.0
+		if e.axis == JOY_AXIS_RIGHT_Y: _pad_look.y = e.axis_value if absf(e.axis_value) > 0.2 else 0.0
+		if maxf(_pad_stick.length(), _pad_look.length()) > 0.3: uses = "pad"
 	elif e is InputEventMouseButton:
 		if e.pressed: uses = "keys"
 		if not MOUSE.has(e.button_index) or not Game.mode in ["fight", "won", "ko"]:
@@ -504,9 +542,14 @@ func _input(e: InputEvent) -> void:
 		if String(MOUSE[e.button_index]).begins_with("aim"): # one notch, one limb
 			if Game.clock - _wheel_at < POINT.wheel: return
 			_wheel_at = Game.clock
+		if e.pressed: clicked = true
 		act(MOUSE[e.button_index], e.pressed)
 	elif e is InputEventMouseMotion:
-		if uses == "keys" and Game.mode == "fight": _point_by(e.relative)
+		if uses != "keys" or Game.mode != "fight": return
+		if Game.foe: _point_by(e.relative)
+		elif Game.yard:
+			var by: Vector2 = e.relative.clamp(-Vector2.ONE * POINT.jump, Vector2.ONE * POINT.jump) * LOOK.mouse
+			Game.view.look(by.x, by.y * 0.7, LOOK.follow, true)
 	elif e is InputEventScreenTouch: _touch(e.index, e.position, e.pressed)
 	elif e is InputEventScreenDrag: _drag(e.index, e.position)
 
@@ -533,8 +576,10 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 		return
 	if not Game.mode in ["fight", "won"]: return
 	uses = "touch"
+	clicked = false
 	if Rect2(_pause.position, _pause.size).grow(6).has_point(p): return pause(true)
 	if _tear.visible and Rect2(_tear.position, _tear.size).grow(10).has_point(p): return Game.boy.tear()
+	if _use.visible and Rect2(_use.position, _use.size).grow(10).has_point(p): return use_pressed.emit()
 	for b: Widgets.PartButton in _foe:
 		if b.visible and not b.gone and Rect2(b.position, b.size).grow(3).has_point(p):
 			Game.part = b.part
@@ -546,7 +591,7 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 			_pressed_by[finger] = k
 			act(k, true)
 			return
-	_taps[finger] = {"at": p, "t": Game.clock, "moved": false}
+	_taps[finger] = {"at": p, "last": p.x, "t": Game.clock, "moved": false}
 	if _stick_finger < 0 and p.x < _room.x * 0.55:
 		_stick_finger = finger
 		_stick_from = p
@@ -554,7 +599,11 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 
 func _drag(finger: int, p: Vector2) -> void:
 	if _taps.has(finger) and p.distance_to(_taps[finger].at) > 14.0: _taps[finger].moved = true
-	if finger != _stick_finger: return
+	if finger != _stick_finger: # the other thumb looks round
+		if _taps.has(finger):
+			if _taps[finger].moved and Game.yard: Game.view.look((p.x - _taps[finger].last) * LOOK.finger, 0.0, LOOK.soon)
+			_taps[finger].last = p.x
+		return
 	var d := p - _stick_from
 	if d.length() < 8.0 and _touch_stick == Vector2.ZERO: return
 	if d.length() > 75.0: # the stick follows the thumb
@@ -567,7 +616,7 @@ func _drag(finger: int, p: Vector2) -> void:
 func _pick(p: Vector2) -> void: ## a tap aims at the closest limb, with generous room for thumbs
 	var least := 95.0
 	for r: Robot in Game.robots:
-		if not r.ready_to_hit(): continue
+		if not _in_sight(r): continue
 		for n in ["body"] + r.limbs:
 			if r.gone.get(n, false) or (n != "body" and r.shut(n)) or Game.view.is_position_behind(r.part_at(n)): continue
 			var spots := [r.part_at(n)]
@@ -596,6 +645,7 @@ func _let_go() -> void:
 	_keys_down = {}; _pressed_by = {}; _taps = {}
 	_stick_finger = -1
 	_touch_stick = Vector2.ZERO
+	_pad_look = Vector2.ZERO
 	for k in _pads: _pads[k].down = false
 	if Game.boy:
 		Game.boy.release("L")
@@ -651,7 +701,9 @@ func _middle(title: String, lines_: Array, buttons: Array) -> Control: ## a pane
 	return c
 
 
-func title(again: bool) -> void:
+func title() -> void:
+	var again := Game.round_no > 1
+	var yard := not Game.read_save(Game.SAVE_YARD).is_empty()
 	_open(func() -> Control:
 		var m := MarginContainer.new()
 		m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -659,52 +711,75 @@ func title(again: bool) -> void:
 		var v := VBoxContainer.new()
 		var name_ := Widgets.text("Wrenchling", int(clampf(minf(_room.x * 0.14, _room.y * 0.12), 40, 96)), Widgets.SHOW, Color.WHITE, 22)
 		v.add_child(name_)
-		v.add_child(Widgets.text("The practice fights, in Godot", 18, Widgets.PLAIN, Color.WHITE, 8))
+		v.add_child(Widgets.text("Tear parts off robots. Wear them.", 18, Widgets.PLAIN, Color.WHITE, 8))
 		var gap := Control.new()
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(gap)
 		v.add_theme_constant_override("separation", 14)
-		var b := _press(Widgets.button("Go to workbench" if again else "Practice fights", true), func() -> void: start_pressed.emit(), true)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		b.custom_minimum_size.x = 230
-		v.add_child(b)
-		if again:
-			var f := _press(Widgets.button("Start over"), func() -> void:
-				Game.new_game()
-				for s in Game.worn: Game.boy.wear(s, Game.worn[s])
-				Game.save()
-				start_pressed.emit())
-			f.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			v.add_child(f)
+		var go := _press(Widgets.button("Back to the scrapyard" if yard else "Enter the scrapyard", true), func() -> void: explore_pressed.emit(false), true)
+		var over := Widgets.button("Start over")
+		_press(over, func() -> void: # erases a saved game, so it asks once more
+			if over.has_meta("sure"): return explore_pressed.emit(true)
+			over.set_meta("sure", true)
+			over.text = in_words("[Tap|Press] again to erase it"))
+		var fights := _press(Widgets.button("Practice fights: workbench" if again else "Practice fights"), func() -> void: start_pressed.emit())
+		var first := _press(Widgets.button("Practice from fight 1"), func() -> void:
+			Game.new_game()
+			for s in Game.worn: Game.boy.wear(s, Game.worn[s])
+			Game.save()
+			start_pressed.emit())
+		for line in [[go] + ([over] if yard else []), [fights] + ([first] if again else [])]:
+			var row := HFlowContainer.new()
+			row.add_theme_constant_override("h_separation", 12)
+			row.add_theme_constant_override("v_separation", 10)
+			for b: Button in line: row.add_child(b)
+			v.add_child(row)
 		m.add_child(v)
 		return m)
 
 
 func down(tip: String) -> void:
-	_open(func() -> Control: return _middle("Knocked out", [tip], [_press(Widgets.button("Try again", true), func() -> void: retry_pressed.emit(), true)]))
+	_open(func() -> Control: return _middle("Knocked out", [tip], [_press(Widgets.button("Try again", true), func() -> void: retry_pressed.emit(), true), _press(Widgets.button("Workbench"), func() -> void: rest_pressed.emit())]))
+
+
+func finished(lines_: Array) -> void: ## he found the way out of the scrapyard
+	_open(func() -> Control: return _middle("Out of the scrapyard", ["You made it over the wall. The rail hub is next, in a later version."] + lines_, [_press(Widgets.button("Keep exploring", true), func() -> void: keep_pressed.emit(), true), _press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
+
+
+func darkness(power: float, sees: bool, at: Vector3) -> void: ## at: him, the only thing there is light for
+	_dark.visible = power > 0.01
+	if not _dark.visible: return
+	for p in [["power", power * (0.5 if sees else 1.0)], ["sees", sees], ["room", _room], ["at", Game.view.unproject_position(at)]]: _dark.material.set_shader_parameter(p[0], p[1])
 
 
 func pause(on: bool) -> void:
 	if on and Game.mode in ["fight", "won"]:
 		_paused_mode = Game.mode
 		Game.mode = "pause"
-		var how: Array = {"touch": ["Drag on the left: move. Arm buttons: attack, or hold.", "Blue button: dodge. Tap a limb, or its bar at the top: aim.", "Both arms when the yellow bar is full: finisher."],
-			"keys": ["W A S D: move. Move the mouse, or turn the wheel: aim.", "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head. Q: next robot.", "Both buttons, or R, when the yellow bar is full: finisher."],
-			"pad": ["Left stick: move. X and Y: left and right arm, or hold.", "A: dodge. B: tear. RB: aim. LB: a robotic head. D-pad right: next robot.", "X and Y together when the yellow bar is full: finisher."]}[uses]
+		var how: Array = {"touch": ["Drag on the left: move%s. Arm buttons: attack, or hold." % (", on the right: look round" if Game.yard else ""), "Blue button: dodge. Tap a limb, or its bar at the top: aim.", "Both arms when the yellow bar is full: finisher."],
+			"keys": ["W A S D: move. Move the mouse: %saim. The wheel: next limb." % ("look round, and in a fight " if Game.yard else ""), "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head. Q: next robot.", "Both buttons, or R, when the yellow bar is full: finisher."],
+			"pad": ["Left stick: move%s. X and Y: left and right arm, or hold." % (", right stick: look round" if Game.yard else ""), "A: dodge. B: tear. RB: aim. LB: a robotic head. D-pad right: next robot.", "X and Y together when the yellow bar is full: finisher."]}[uses]
+		if Game.yard: how.push_front(Game.yard.text())
 		for u in Setups.ready_with(Game.parts_on()): how.append("%s %s" % [u.name, u.tip])
 		_open(func() -> Control: return _middle("Paused", how, [
-			_press(Widgets.button("Keep fighting", true), func() -> void: pause(false), true),
+			_press(Widgets.button("Keep going" if Game.yard else "Keep fighting", true), func() -> void: pause(false), true),
 			_press(Widgets.button("Sound is on" if Sound.on else "Sound is off"), func() -> void:
 				Sound.mute(Sound.on)
 				layout()),
 			_press(Widgets.button("Hide the frame rate" if show_rate else "Show the frame rate"), func() -> void:
 				show_rate = not show_rate
 				layout()),
-			] + ([_press(Widgets.button("Back to the workbench"), func() -> void: back_pressed.emit())] if Game.trying else [_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit())]) + ([] if Game.trying or Data.boss < 0 or Game.robots[0].d.get("giant", false) else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
+			] + ([_press(Widgets.button("Back to the workbench"), func() -> void: back_pressed.emit())] if Game.trying else [] if Game.yard else [_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit())]) + ([] if not _boss_ahead() else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
 			_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
 	elif not on and Game.mode == "pause":
 		Game.mode = _paused_mode
 		close()
+
+
+func _boss_ahead() -> bool:
+	if Game.trying or Data.boss < 0: return false
+	if Game.yard: return not Game.yard.cleared.has("boss") and not Game.yard.live.has("boss")
+	return not Game.robots[0].d.get("giant", false)
 
 
 func bench(message: String, ask := "") -> void:

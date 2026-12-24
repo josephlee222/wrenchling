@@ -148,7 +148,7 @@ func _show_off(k: String) -> void:
 
 
 func _settle(k: String) -> String: ## an upgrade or a bonus changed how much power he uses: takes something off if it is too much now
-	if Game.power_used() <= Data.power or k not in Game.worn.values(): return ""
+	if Game.power_used() <= Game.power_max() or k not in Game.worn.values(): return ""
 	return Game.put_on(Game.worn.find_key(k), k)
 
 
@@ -185,6 +185,7 @@ func key(e: InputEvent) -> bool: ## shortcuts for a keyboard and a gamepad. The 
 		elif e.physical_keycode == KEY_X: turn()
 		elif e.physical_keycode == KEY_ESCAPE and _asking: keep_own()
 		elif e.physical_keycode == KEY_ESCAPE and _tuning and not _desk: _open_tuning("")
+		elif e.physical_keycode in [KEY_ESCAPE, KEY_E] and Game.yard: Game.hud.next_pressed.emit() # out again with the key that opened it
 		else: return false
 		return true
 	if e is InputEventJoypadButton:
@@ -237,6 +238,7 @@ func _how_to_get(k: String) -> String:
 	for r in Data.robots.values():
 		for l in r.limbs.values():
 			if l.get("drop") == k: return "Tear %s off the %s to get %s." % ["the head" if l.get("head", false) else "a leg" if l.get("leg", false) else "an arm", r.name, "these" if Data.it_or_them(k) == "them" else "this"]
+	if Game.yard and Data.parts[k].has("where"): return Data.parts[k].where + "."
 	for i in Data.fights.size():
 		if Data.fights[i].get("find") == k: return "Win fight %d to find %s." % [i + 1, "these" if Data.it_or_them(k) == "them" else "this"]
 	return "You have not found this yet."
@@ -272,6 +274,7 @@ func _part(k: String, place: String) -> Dictionary: ## everything a tag, a card 
 func _source(k: String) -> String:
 	var from := Data.droppers(k)
 	if from.size(): return "From the %s" % " or ".join(from)
+	if Game.yard and Data.parts[k].has("where"): return "Buried in the yard"
 	for i in Data.fights.size():
 		if Data.fights[i].get("find") == k: return "After fight %d" % (i + 1)
 	return "Not found yet"
@@ -397,7 +400,7 @@ func _title_row(t: String) -> Control:
 	name_.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(name_)
 	row.add_child(Widgets.text("Power", 16 if _desk else 15, Widgets.PLAIN, Widgets.INK, 0))
-	var all := int(Data.power)
+	var all := Game.power_max()
 	row.add_child(Widgets.Bolts.new(maxi(all, Game.power_used()), Game.power_used(), 24 if _desk else 21))
 	return row
 
@@ -626,10 +629,17 @@ func _last_row(size_: int, tall: float) -> Control: ## repairs, and on to the ne
 
 
 func _next_button(tall: float, size_ := 16) -> Button:
+	if Game.yard:
+		var need := Game.yard.needs_part()
+		return _start_button("Back to the yard", "Put on the %s" % Data.full_name(need) if need else "Beaten robots stay beaten", tall, size_)
 	var foes: Array = Game.next_fight().robots.map(func(t: String) -> String: return Data.robots[t].name)
 	var who: String = foes[0] if foes.size() == 1 else "%s and %s" % [", ".join(foes.slice(0, -1)), foes[-1]]
 	var boss: bool = foes.size() == 1 and Data.robots[Game.next_fight().robots[0]].get("giant", false)
-	var t := "%s\n%s" % ["Fight the boss" if boss else "Start fight %d" % Game.round_no, who]
+	return _start_button("Fight the boss" if boss else "Start fight %d" % Game.round_no, who, tall, size_)
+
+
+func _start_button(big: String, small: String, tall: float, size_: int) -> Button:
+	var t := "%s\n%s" % [big, small]
 	var free := (_width - 38.0) * (0.55 if _tuning and not _desk else 1.0 / 1.62) - 22.0
 	while size_ > 11 and Widgets.PLAIN.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > free: size_ -= 1
 	return _button(_slim(Widgets.button(t, true), size_, tall), "start", func() -> void: Game.hud.next_pressed.emit())
