@@ -16,7 +16,9 @@
   if (installed() && !document.fullscreenElement) keep();
 
   // ---------- the saved copy ----------
-  if (!('serviceWorker' in navigator) || self.claude) return;
+  if (self.claude) return;
+  const cannot = () => { if (location.protocol === 'https:' && navigator.onLine) say('To play offline, open this page in Chrome'); }; // browsers built into other apps often can't save a page
+  if (!('serviceWorker' in navigator)) return cannot();
   const sw = navigator.serviceWorker; let wanted = false;
   sw.addEventListener('controllerchange', () => { if (wanted) location.reload(); });
 
@@ -33,11 +35,11 @@
   };
 
   (async () => {
-    let reg;
+    let reg, has;
     try {
-      const has = await sw.getRegistration(); if (has?.active) say('Ready to play offline');
+      has = await sw.getRegistration(); if (has?.active) say('Ready to play offline');
       reg = await sw.register('sw.js', { updateViaCache: 'none' });
-    } catch (_) { return; } // no published copy here, or no connection and the saved one is already running
+    } catch (_) { if (!has?.active) cannot(); return; }
     if (!reg.active) say('Saving the game for offline play…');
     watch(reg, reg.waiting || reg.installing); reg.addEventListener('updatefound', () => watch(reg, reg.installing));
     sw.ready.then(() => say('Ready to play offline'));

@@ -133,6 +133,8 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - A new version is fetched in the background while the old one is played. The title screen then shows "New version: tap to update". Closing the game completely and opening it again also switches over. Saves are kept.
 - Cloudflare sits in front of the server and adds its own scripts to web pages. The saved copy is made from `index.raw`, a copy of the page that Cloudflare leaves alone.
 - Every file is checked against its fingerprint before it is kept, so a Wi-Fi login page or a half-finished update can't end up in the saved copy.
+- Browsers built into other apps may refuse to save it. The title screen then says to open the page in Chrome.
+- Seen live: every published file arrives unchanged through Cloudflare. Offline play was tested in a desktop test browser, not yet on a phone.
 - It can be added to the home screen, with its own icon, and then opens without the browser's bars.
 - Saves belong to the address they were made at. Progress from the old Claude link does not appear here.
 - Fights and joints are unchanged: identical over 224 checkpoints, all 195 joints in place.
