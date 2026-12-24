@@ -29,8 +29,7 @@ func update(dt: float, cut := false) -> void:
 	var angle := 46.0 if wide else 58.0
 	var at: Vector3
 	var to: Vector3
-	h_offset = 0.0
-	v_offset = 0.0
+	var aside := Vector2.ZERO # how far the picture is moved over, for the space beside or above a panel. The camera itself stays, or it would sink into the ground
 	if Game.mode == "title":
 		var s := sin(Game.time * 0.35) * 0.25
 		at = Vector3(1.35 + s, 1.0, 8.6) if wide else Vector3(1.0 + s, 1.1, 9.4)
@@ -50,9 +49,7 @@ func update(dt: float, cut := false) -> void:
 		at = bench + Vector3(sin(a) * d, high + 0.23, cos(a) * d)
 		to = bench + Vector3(0, high, 0)
 		k = 5.0
-		var tall := 2.0 * d * tan(deg_to_rad(angle / 2.0))
-		h_offset = tall * (size.x / 2.0 - free.get_center().x) / size.y
-		v_offset = tall * (free.get_center().y - size.y / 2.0) / size.y
+		aside = Vector2(size.x / 2.0 - free.get_center().x, free.get_center().y - size.y / 2.0) / size.y
 	else:
 		var tearing := boy.doing() == "tear"
 		var r: Robot = boy.act.robot if tearing else Game.foe
@@ -100,7 +97,10 @@ func update(dt: float, cut := false) -> void:
 	_at = at if cut else _at.lerp(at, 1.0 - exp(-k * dt))
 	_to = to if cut else _to.lerp(to, 1.0 - exp(-(k + 2.0) * dt))
 	look_at_from_position(_at, _to)
-	fov = angle
+	if aside:
+		var tall := 2.0 * near * tan(deg_to_rad(angle / 2.0))
+		set_frustum(tall, aside * tall, near, far)
+	else: set_perspective(angle, near, far)
 	var s: float = Game.fx.shake
 	if s > 0.003:
 		position += Vector3(randf() - 0.5, randf() - 0.5, 0) * s * 0.7

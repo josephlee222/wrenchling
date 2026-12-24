@@ -53,6 +53,14 @@ func _run() -> void:
 	check("the scrapyard goes on: gates, robots, finds", game.yard.open.has("wall") and game.yard.cleared.has("first") and game.yard.found.has("battery") and game.yard.scrapped == 5 and game.cells == 1)
 	fight.show_title()
 
+	var full := s.duplicate(true)   # robotic eyes and ears under a Breaker head used to do nothing, and cost nothing
+	full.erase("yard")
+	full.merge({"worn": {"head": "breakerHead", "eyes": "voltEyes", "ears": "swiftEars", "R": "swift", "L": data.starter("L"), "legs": data.starter("legs")}, "owned": {"breakerHead": true, "voltEyes": true, "swiftEars": true, "swift": true}, "gone": {"head": true, "eyes": true, "ears": true, "R": true}}, true)
+	game.new_game()
+	game.unpack(full); game.keep_to_limit()
+	check("robotic eyes and ears work again on a Breaker head, within his power (%d of %d)" % [game.power_used(), game.power_max()], game.power_used() == game.power_max() and game.worn.eyes == "voltEyes" and game.worn.ears == "swiftEars" and game.idle.size() == 1)
+	game.new_game()
+
 	kept["wrenchling-scrapyard"] = JSON.stringify(fights)
 	check("only once: a save of this version is never written over", page.bring_saves(read).is_empty())
 

@@ -82,7 +82,9 @@ func read_save(file: String) -> Dictionary: ## nothing if there is none
 
 func load_save() -> bool:
 	var s := read_save(SAVE)
-	if s: unpack(s)
+	if s:
+		unpack(s)
+		keep_to_limit()
 	return round_no > 1
 
 
@@ -112,10 +114,10 @@ func unpack(s: Dictionary) -> void:
 	count_gone()                 # a game saved before this rule: what is human now still counts as human
 
 
-func count_gone() -> void: ## a place that holds a robotic part has lost its human one, and so has a place that his head covers
+func count_gone() -> void: ## a place that holds a robotic part has lost its human one, and so has one that his head brings its own for
 	for place in worn:
 		if Data.is_human(worn[place]): continue
-		for o in [place] + Data.parts[worn[place]].get("closes", []): gone[o] = true
+		for o in [place] + Data.parts[worn[place]].get("brings", []): gone[o] = true
 
 
 # ---------- the run of fights ----------
@@ -138,11 +140,11 @@ func passed(f: Dictionary) -> void:
 
 # ---------- parts ----------
 func tuned(k: String) -> Dictionary: return Tuning.part(k) ## a part as it is for him, with its upgrades
-func no_room(place: String) -> bool: return place in Data.parts[worn.head].get("closes", []) ## a robotic head has no place for eyes or ears
+func built_in(place: String) -> bool: return place in Data.parts[worn.head].get("brings", []) ## a robotic head has simple eyes and ears of its own. They count as the free ones
 func works(place: String) -> bool: return Data.is_human(worn[place]) or (cond[worn[place]] > 0.0 and not idle.has(worn[place]))
 func is_off(place: String) -> bool: return idle.has(worn[place])
-func choices(place: String) -> Array: return Data.lists[place].keys().filter(func(k: String) -> bool: return not (gone.has(place) and Data.is_human(k))) ## what the workbench offers there
-func parts_on() -> Array: return worn.keys().filter(func(s: String) -> bool: return works(s) and not no_room(s)).map(func(s: String) -> String: return worn[s]) ## the ones that work
+func choices(place: String) -> Array: return Data.lists[place].keys().filter(func(k: String) -> bool: return not (gone.has(place) and Data.is_human(k)) or built_in(place)) ## what the workbench offers there
+func parts_on() -> Array: return worn.keys().filter(func(s: String) -> bool: return works(s)).map(func(s: String) -> String: return worn[s]) ## the ones that work
 
 
 func sense(what: String) -> Variant: ## what his parts let him notice: sees, dark, weak, hears or warns. null if nothing does
@@ -158,28 +160,30 @@ func power_max() -> int: return int(Data.power) + cells
 
 
 func power_used(w := worn, off := idle) -> int:
-	var closed: Array = Data.parts[w.head].get("closes", [])
-	return int(w.keys().reduce(func(sum: float, s: String) -> float: return sum + (0.0 if s in closed or off.has(w[s]) else tuned(w[s]).power), 0.0))
+	return int(w.keys().reduce(func(sum: float, s: String) -> float: return sum + (0.0 if off.has(w[s]) else tuned(w[s]).power), 0.0))
+
+
+func keep_to_limit() -> void: ## for a save from when robotic eyes and ears didn't count on a robotic head. What doesn't fit in his power is switched off
+	for s in worn:
+		if built_in(s) and power_used() > power_max(): switch_off(s)
 
 
 func plan(place: String, k: String) -> Dictionary: ## what happens if he puts k on. "no" says why he can't
 	var p := {"w": worn.duplicate(), "idle": idle.duplicate(), "off": [], "swap": "", "lost": [], "no": ""}
 	var w: Dictionary = p.w
 	p.idle.erase(k)
-	if no_room(place): p.no = "The %s head is all one piece. Nothing fits there any more." % Data.parts[worn.head].name
 	for o in w:
 		if o == place or w[o] != k or Data.is_human(k): continue # there is only one of each
 		if gone.has(place):
 			w[o] = w[place]
 			p.swap = o
 		else: p.no = "He wears it as his %s, and his own is gone. Put another %s there first." % [Data.slots[o].name.to_lower(), Data.slots[o].one]
-	if Data.is_human(k) and gone.has(place): p.no = "His own %s never comes back." % Data.slots[place].noun
+	if Data.is_human(k) and gone.has(place) and not built_in(place): p.no = "His own %s never comes back." % Data.slots[place].noun
 	w[place] = k
-	if not Data.is_human(k): p.lost = ([place] + Data.parts[k].get("closes", [])).filter(func(o: String) -> bool: return not gone.has(o))
-	var closed: Array = Data.parts[w.head].get("closes", [])
+	if not Data.is_human(k): p.lost = ([place] + Data.parts[k].get("brings", [])).filter(func(o: String) -> bool: return not gone.has(o))
 	while power_used(w, p.idle) > power_max(): # switches off as little as possible to get back under the limit
 		var over := power_used(w, p.idle) - power_max()
-		var on: Array = w.keys().filter(func(o: String) -> bool: return o != place and o not in closed and not p.idle.has(w[o]) and tuned(w[o]).power > 0.0)
+		var on: Array = w.keys().filter(func(o: String) -> bool: return o != place and not p.idle.has(w[o]) and tuned(w[o]).power > 0.0)
 		if on.is_empty(): break
 		var order := w.keys()
 		on.sort_custom(func(x: String, y: String) -> bool: return tuned(w[x]).power < tuned(w[y]).power or (tuned(w[x]).power == tuned(w[y]).power and order.find(x) < order.find(y)))
@@ -197,7 +201,7 @@ func wear_all(p: Dictionary) -> Array: ## does what a plan says. Returns the nam
 		if p.w[s] == worn[s]: continue
 		worn[s] = p.w[s]
 		boy.wear(s, worn[s])
-		boy.fit[s] = 0.0 if no_room(s) else 1.0
+		boy.fit[s] = 0.0 if Data.is_human(worn[s]) else 1.0
 	for k in idle.keys():
 		if k not in worn.values(): idle.erase(k) # what is on the shelf is ready to use
 	boy.glad_until = time + 1.6

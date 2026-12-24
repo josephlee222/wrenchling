@@ -3,15 +3,22 @@
  "hold": 1.0,
  "plain": {"L": "fist", "R": "fist", "icon": "fist"},
  "gone": {
-  "head": "His own head costs no power, and it is the only one that can hold robotic eyes and ears.",
+  "head": "His own head costs no power, and his eyes and ears go with it. The new one has simple ones, and all robotic ones fit.",
   "eyes": "His own eyes cost no power.",
   "ears": "His own ears cost no power.",
   "R": "His own right arm costs no power, heals him a little in fights, and every third swing of his wrench is heavy.",
   "L": "His own left arm costs no power and heals him a little in fights.",
   "legs": "Both of his own legs go at once. They cost no power and heal him a little in fights."
  },
+ "fits": "Every robotic part goes with every other one. A head never leaves out eyes or ears: what it 'brings' is built in and used until robotic ones go there. 'mount' says where those sit on it.",
  "words": {
-  "breakerHead": {"con": "Ends his eyes and ears for good. Robotic ones don't fit either."}
+  "humanHead": {"pro": "Free. Robotic eyes and ears fit on it."},
+  "breakerHead": {"con": "Costs him his own eyes and ears as well. It has simple ones, and all robotic ones fit.", "brings": ["eyes", "ears"], "mount": {"eyes": {"at": [0, 0.03, 0.02]}, "ears": {"size": [1.08, 1, 1]}}}
+ },
+ "built_in": {
+  "name": "Built in",
+  "eyes": {"pro": "Free. They come with the %s head.", "con": "Can only see what is in front of him."},
+  "ears": {"pro": "Free. They come with the %s head.", "con": "No warning when a robot attacks from behind."}
  },
  "tips": [
   "A human part never comes back once it is replaced. Try a robotic one first at the workbench.",

@@ -307,8 +307,11 @@ func _run() -> void:
 		check("his own is no longer in the list", button("part " + own) == null)
 		check("he never uses more power than he has (%d)" % game.power_used(), game.power_used() <= data.power)
 	await press("place eyes")
+	check("his robotic eyes stay on the Breaker head", game.worn.eyes == "voltEyes")
 	await press("part trackerEyes")
-	check("the Breaker head ends his eyes for good (%s)" % says(), game.worn.eyes == "voltEyes" and game.no_room("eyes"))
+	check("others fit there as well (%s)" % says(), game.worn.eyes == "trackerEyes" and game.works("eyes"))
+	await press("part humanEyes")
+	check("and so do the simple ones that it came with", game.worn.eyes == "humanEyes" and button("part humanEyes") != null)
 
 	print("A human part never comes back")
 	game.new_game()

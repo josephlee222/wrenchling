@@ -69,6 +69,7 @@ var skin: Array[ShaderMaterial] = []
 var _face: ShaderMaterial
 var _faces := {}
 var _mood := ""
+var _head := ""
 
 
 func setup(boy_model: Node3D) -> void:
@@ -110,7 +111,16 @@ func wear(slot: String, part: String) -> void: ## shows one part in a place on h
 				var o: Node3D = node.call(k)
 				if o: o.visible = k == part # his own eyes are painted on
 			if slot == "head":
-				for s in ["eyes", "ears"]: joints["bits_" + s].visible = s not in Data.parts[part].get("closes", [])
+				_head = part
+				for s in ["eyes", "ears"]: _seat(s)
+
+
+func _seat(slot: String, off := Vector3.ZERO, size := Vector3.ONE) -> void: ## robotic eyes and ears sit where his head has room for them, off and size are while they slide in
+	var m: Dictionary = Data.parts[_head].get("mount", {}).get(slot, {})
+	var at: Array = m.get("at", [0, 0, 0])
+	var by: Array = m.get("size", [1, 1, 1])
+	joints["bits_" + slot].position = Vector3(at[0], at[1], at[2]) + off
+	joints["bits_" + slot].scale = Vector3(by[0], by[1], by[2]) * size
 
 
 # ---------- his parts ----------
@@ -459,7 +469,7 @@ func hurt(dmg: float, from: Vector2, push: float, numb := 0.0) -> void: ## from:
 	for s in Game.worn:
 		var k: String = Game.worn[s]
 		var p := Game.tuned(k)
-		if p.get("starter", false) or Game.cond[k] <= 0.0 or Game.idle.has(k) or Game.no_room(s) or Game.trying: continue
+		if p.get("starter", false) or Game.cond[k] <= 0.0 or Game.idle.has(k) or Game.trying: continue
 		Game.cond[k] = maxf(0.0, Game.cond[k] - dmg * p.wear)
 		if Game.cond[k] <= 0.0:
 			Game.fx.word("バキン", joints[Data.slots[s].at], "#ff7f1f", 1.3)
@@ -808,8 +818,7 @@ func _slide_in(slot: String, dt: float) -> void: ## a new part slides into place
 	var u: float = fit[slot]
 	var big := Vector3.ONE * (1.0 + sin(u * PI) * (0.12 if small else 0.22))
 	if small:
-		joints["bits_" + slot].position = Vector3(s.from[0], s.from[1], s.from[2]) * u * u
-		joints["bits_" + slot].scale = big
+		_seat(slot, Vector3(s.from[0], s.from[1], s.from[2]) * u * u, big)
 	elif slot == "legs":
 		for e in [["legL", 1.0], ["legR", -1.0]]:
 			joints[e[0]].position.x = e[1] * (0.1 + u * u * 0.7)

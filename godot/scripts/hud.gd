@@ -74,6 +74,8 @@ var _ouch := TextureRect.new()
 var _lines := Widgets.SpeedLines.new()
 var _say_time := 0.0
 var edge := Vector2.ZERO             ## what a camera hole or a rounded corner takes away at the left and the top
+var foot := 0.0                      ## the same at the bottom, such as the bar for going home
+var notch := Vector3.ZERO            ## tests pretend a phone has these: left, top and bottom
 var _room := Vector2(412, 780)      ## the size of the screen, in the same units as a web page
 var _paused_mode := ""
 
@@ -140,19 +142,21 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	if phone: get_viewport().scaling_3d_scale = minf(1.0, 2.0 / maxf(1.0, dots)) # the browser version draws at most twice as fine as the page
 	var room := px / scale_by
 	var safe := Rect2(DisplayServer.get_display_safe_area())
-	var top := 0.0
-	var left := 0.0
+	var top := notch.y
+	var left := notch.x
+	foot = notch.z
 	if OS.has_feature("mobile"):
 		top = safe.position.y / scale_by
 		left = safe.position.x / scale_by
+		foot = maxf(0.0, (px.y - safe.end.y) / scale_by)
 	_room = room
 	edge = Vector2(left, top)
 	_me.position = Vector2(14 + left, 12 + top)
 	_combo.position = Vector2(12 + left, 36 + top)
-	_meta.position = Vector2(12 + left, 50 + top)
+	_meta.position = Vector2(12 + left, (54 if tall else 50) + top)
 	_pause.position = Vector2(room.x - 58 - left, 12 + top)
 	_pause.size = Vector2(46, 46)
-	var foe_top := top + (76.0 if tall else 12.0)
+	var foe_top := top + (84.0 if tall else 12.0)
 	var wide := minf(300.0, room.x * (0.86 if tall else 0.38))
 	var x := (room.x - wide) / 2.0
 	for b: Widgets.PartButton in _foe:
@@ -161,14 +165,15 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 		b.size = Vector2(w, 44)
 		x += w + 5.0
 	_hint.position.y = foe_top + 56.0
-	var corner := room - Vector2(14 + left, 18)
+	var low := foot + (30.0 if tall and room.y > 800.0 else 18.0) # a tall phone has round corners, and room for thumbs
+	var corner := room - Vector2(14 + left, low)
 	_pads.R.position = corner + Vector2(-90, -116)
 	_pads.L.position = corner + Vector2(-190, -86)
 	_pads.dodge.position = corner + Vector2(-152, -170)
 	_pads.H.position = corner + Vector2(-68, -190)
 	var up := 130.0
 	for s in _sensors:
-		_sensors[s].position = corner + Vector2(-180, -up)
+		_sensors[s].position = corner + Vector2(-202, -up)
 		up += 41.0
 	_tear.position = corner + Vector2(-160, -290) if tall else corner + Vector2(-354, -210)
 	_tear.size = Vector2(148 if phone else 170, 58)
@@ -181,8 +186,8 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	_banner.size = Vector2(room.x, 60)
 	_banner.pivot_offset = _banner.size / 2.0
 	_banner.add_theme_font_size_override("font_size", int(clampf(room.x * 0.09, 30, 64)))
-	_setup.position = Vector2(16 + left, top + (214.0 if tall else 142.0))
-	if _stick_finger < 0: _stick.position = Vector2(36 + left, room.y - 130)
+	_setup.position = Vector2(16 + left, top + (222.0 if tall else 142.0))
+	if _stick_finger < 0: _stick.position = Vector2(36 + left, room.y - 112 - low)
 	if _panel is Bench: _panel.rebuild()
 	elif _panel and _panel.has_meta("build"): _panel.get_meta("build").call()
 
@@ -221,7 +226,7 @@ func _set_hint(t: String) -> void:
 	if _hint_now == t: return
 	_hint_now = t
 	_hint_text.text = Widgets.wrap(t, Widgets.PLAIN, 16, minf(_room.x * 0.88, 430.0) - 22.0)
-	_hint.visible = t != ""
+	_hint.visible = t != "" and _panel == null
 	_hint.reset_size()
 	_hint.position.x = (_room.x - _hint.size.x) / 2.0
 
@@ -282,7 +287,7 @@ func pads() -> void: ## the buttons take the colour and the picture of what he w
 	_pads.H.broken = not Game.works("head")
 	for s in _sensors:
 		var p: Dictionary = Data.parts[Game.worn[s]]
-		_sensors[s].visible = not p.get("starter", false) and not Game.no_room(s)
+		_sensors[s].visible = not p.get("starter", false)
 		_sensors[s].icon = load("res://icons/%s.svg" % p.icon)
 		_sensors[s].fill = Color(p.color)
 		_sensors[s].broken = not Game.works(s)
@@ -382,7 +387,7 @@ func _lesson() -> String: ## teaches one thing at a time
 	for s in ["L", "R", "head", "eyes", "ears", "legs"]: # how to use a part he hasn't mastered yet
 		var k: String = worn[s]
 		var l: Variant = Game.tuned(k).get("lesson")
-		if l == null or h.has(k) or not Game.works(s) or Game.no_room(s): continue
+		if l == null or h.has(k) or not Game.works(s): continue
 		if l is Dictionary and l.has("step") and Game.boy.doing() == k and Game.boy.act.step >= l.step: h[k] = true
 		return in_words(l.text if l is Dictionary else l, s if s in ["L", "R"] else "R")
 	if Game.round_no == 1 and h.has("tear") and r and not Game.yard: return "Now finish the %s." % r.d.name
@@ -660,11 +665,13 @@ func _let_go() -> void:
 func close() -> void:
 	if _panel: _panel.queue_free()
 	_panel = null
+	_hint.visible = _hint_now != ""
 	_let_go()
 
 
 func _open(build: Callable) -> void: ## build: makes the panel again whenever the screen turns
 	close()
+	_hint.visible = false # it would peep out from behind the panel
 	var redo := func() -> void:
 		if _panel: _panel.queue_free()
 		_panel = build.call()
@@ -782,9 +789,9 @@ func title() -> void:
 	_open(func() -> Control:
 		var m := MarginContainer.new()
 		m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		for s in ["left", "right", "top", "bottom"]: m.add_theme_constant_override("margin_" + s, 30)
+		for s in [["left", edge.x], ["right", edge.x], ["top", edge.y], ["bottom", foot]]: m.add_theme_constant_override("margin_" + s[0], int(28 + s[1]))
 		var v := VBoxContainer.new()
-		var name_ := Widgets.text("Wrenchling", int(clampf(minf(_room.x * 0.14, _room.y * 0.12), 40, 96)), Widgets.SHOW, Color.WHITE, 22)
+		var name_ := Widgets.text("Wrenchling", int(clampf(minf(_room.x * 0.128, _room.y * 0.12), 40, 96)), Widgets.SHOW, Color.WHITE, 22)
 		v.add_child(name_)
 		v.add_child(Widgets.text("Tear parts off robots. Wear them.", 18, Widgets.PLAIN, Color.WHITE, 8))
 		var gap := Control.new()

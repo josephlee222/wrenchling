@@ -117,6 +117,7 @@ func unpack(s: Dictionary) -> void:
 	done = s.get("done", false); clock = s.get("time", 0.0); scrapped = int(s.get("scrapped", 0))
 	_seen = {}; _place = ""; _moves = []; _said = null; _say_in = 2.5
 	Game.cells = batteries()
+	Game.keep_to_limit()
 
 
 # ---------- finds ----------
@@ -261,13 +262,12 @@ func _reached(what: String) -> bool:
 	return open.has(what) or cleared.has(what) or found.has(what)
 
 
-func _wears(k: String) -> bool: return Game.worn.keys().any(func(s: String) -> bool: return Game.worn[s] == k and Game.works(s) and not Game.no_room(s))
-func _can_wear(k: String) -> bool: return not Game.no_room(Data.home[k]) ## his head may have no place for it, and that is for good
+func _wears(k: String) -> bool: return Game.worn.keys().any(func(s: String) -> bool: return Game.worn[s] == k and Game.works(s))
 
 
 func goal() -> Dictionary: ## nothing once he has done it all
 	for g: Dictionary in d.goals:
-		if not _reached(g.until) and (not g.has("wear") or _can_wear(g.wear)): return g
+		if not _reached(g.until): return g
 	return {}
 
 

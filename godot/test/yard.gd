@@ -344,7 +344,7 @@ func _goals() -> void: ## what he is told to do next, all the way to the end
 	game.owned.trackerEyes = false
 	game.owned.breakerHead = true
 	game.worn.head = "breakerHead"
-	say("with a Breaker head he isn't sent after things only ears can find", yard.goal().is_empty(), yard.text())
+	say("with a Breaker head he is still sent after things only ears can find", yard.goal().get("until") == "trackerEyes", yard.text())
 
 
 # ---------- wander ----------
