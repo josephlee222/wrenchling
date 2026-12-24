@@ -16,7 +16,7 @@ function step(real) {
   }
   if (G.mode === 'won') { G.endT += real; if (G.endT > .5 && !G.cheer) { G.cheer = true; banner(new Set(G.robots.map(r => r.type)).size > 1 ? 'Robots down' : G.robots.length > 1 ? G.robots[0].d.plural + ' down' : G.robots[0].d.name + ' down'); } if (G.endT > 2.7) { G.cheer = false; win(); } }
   if (G.mode === 'ko') { G.endT += real; if (G.endT > 1.5) { G.mode = 'down'; $('tip').textContent = TIPS[(G.tipN = (G.tipN || 0) + 1) % TIPS.length]; only('down'); } }
-  updateCamera(Math.min(real, .05)); if (G.mode === 'bench') updateWires(); if (!$('hud').hidden) updateHud(Math.min(real, .05)); if (G.yard) Snd.music(G.mode === 'fight' && Y.hot, !!Y.live.boss); else Snd.music(G.mode === 'fight', !!G.robots[0]?.d.giant);
+  updateCamera(Math.min(real, .05)); if (G.yard) seeThrough(Math.min(real, .05)); if (G.mode === 'bench') updateWires(); if (!$('hud').hidden) updateHud(Math.min(real, .05)); if (G.yard) Snd.music(G.mode === 'fight' && Y.hot, !!Y.live.boss); else Snd.music(G.mode === 'fight', !!G.robots[0]?.d.giant);
 }
 let last = 0, slowN = 0, frames = 0;
 function loop(now) {

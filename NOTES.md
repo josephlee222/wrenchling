@@ -86,6 +86,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - Pause has "Skip to the boss" here too, for testing.
 - A scripted player that knows the way gets out in about three and a half minutes. A person will need longer; how much longer is unknown.
 - Practice fights are unchanged: identical over 224 checkpoints.
+- Fixed after a phone test: the roof over a workbench vanished when you stood close to it. It now always stays, and turns to glass only while it is between the camera and him or the robot he is fighting. The tables and posts are solid. `test/shelter.js` looks at them from every side.
 - Not in yet: patrols that walk a route, anything past the exit (the rail hub), survivors, story.
 
 ## Files

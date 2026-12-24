@@ -94,14 +94,31 @@ function yardWalk(dt) { // keep him inside the yard, out of things, and on or of
   if (p.y > 0) { Y.vy -= 26 * dt; p.y += Y.vy * dt; if (p.y <= 0) { p.y = 0; fx.puff(p, 8, .4, 3); fx.kick(.1); Snd.play('step'); } }
   push(p, .42, p.y); for (const s of [0, 1]) inside(p); push(p, .42, p.y);
 }
+function pushBox(l, p, m) { // l: a turned box with a middle (x, z), a size (w, d) and its angle as c and s
+  const q = inRect(l, p.x, p.z, m); if (!q.in) return; let { a, b } = q; const ex = l.w / 2 + m - Math.abs(a), ez = l.d / 2 + m - Math.abs(b); if (ex < ez) a += Math.sign(a || 1) * ex; else b += Math.sign(b || 1) * ez; p.x = l.x + a * l.c + b * l.s; p.z = l.z - a * l.s + b * l.c;
+}
 function push(p, m, y = 0) { // out of anything solid
   for (const q of Y.built.bumps) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 1e-3, r = q.r + m; if (d < r) { p.x = q.x + dx / d * r; p.z = q.z + dz / d * r; } }
-  for (const l of Object.values(Y.ledges)) { if (y > l.h - .25) continue; const q = inRect(l, p.x, p.z, m); if (!q.in) continue; let { a, b } = q; const ex = l.w / 2 + m - Math.abs(a), ez = l.d / 2 + m - Math.abs(b); if (ex < ez) a += Math.sign(a || 1) * ex; else b += Math.sign(b || 1) * ez; p.x = l.x + a * l.c + b * l.s; p.z = l.z - a * l.s + b * l.c; }
+  for (const s of Y.built.shelters) pushBox(s, p, m);
+  for (const l of Object.values(Y.ledges)) if (y <= l.h - .25) pushBox(l, p, m);
   for (const q of Y.things) { if (!q.blocks() || q.kind === 'plate') continue; const [cx, cz] = q.width ? q.along(p.x, p.z) : [q.x, q.z], r = q.width ? .55 + m : q.block + m - .42, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz) || 1e-3; if (d < r) { if (q.width) { const n = Math.sin(q.ry) * dx + Math.cos(q.ry) * dz < 0 ? -1 : 1; if (Math.hypot(dx, dz) < .05) { p.x += Math.sin(q.ry) * n * r; p.z += Math.cos(q.ry) * n * r; continue; } } p.x = cx + dx / d * r; p.z = cz + dz / d * r; } }
 }
 function inside(p) { let b = null, d = 1e9; for (const s of SHAPES) { const g = shapeGap(s, p.x, p.z); if (g < d) { d = g; b = s; } } if (d <= 0) return; const [cx, cz] = b.seg ? segNear(p.x, p.z, b.seg) : [b.x, b.z], l = Math.hypot(p.x - cx, p.z - cz), k = b.r / l; p.x = cx + (p.x - cx) * k; p.z = cz + (p.z - cz) * k; }
 function yardCam(v, dt, cut) { // pull the camera in when a wall would be in the way
   let k = 1; const c = P.p; for (let i = 3; i <= 14; i++) { const u = i / 14, x = c.x + (v.x - c.x) * u, z = c.z + (v.z - c.z) * u; if (walkGap(x, z) > 2.1) { k = Math.max(.3, (i - 1) / 14); break; } } Y.k = cut ? k : damp(Y.k ?? k, k, k < (Y.k ?? k) ? 9 : 2.5, dt); v.x = c.x + (v.x - c.x) * Y.k; v.z = c.z + (v.z - c.z) * Y.k; v.y += (1 - Y.k) * 1.7;
+}
+
+function hitsBox(a, b, x, y, z) { // does the line from a to b pass through a box round the origin with these half sizes?
+  let lo = 0, hi = 1; for (const [p, d, h] of [[a.x, b.x - a.x, x], [a.y, b.y - a.y, y], [a.z, b.z - a.z, z]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(p) > h) return false; continue; } const u = (-h - p) / d, v = (h - p) / d; lo = Math.max(lo, Math.min(u, v)); hi = Math.min(hi, Math.max(u, v)); } return lo <= hi;
+}
+const eye = new V3(), eye2 = new V3(), sight = [new V3(), new V3(), new V3()];
+function seeThrough(dt) { // a shelter turns to glass only while it is really between the camera and him, or the robot he is fighting
+  const p = P.p, c = camera.position, r = G.tgt?.r, n = r && !r.d.thing && r.dist() < 14 ? 3 : 2; sight[0].set(p.x, p.y + 1.5, p.z); sight[1].set(p.x, p.y + .3, p.z); if (n > 2) r.part('body', sight[2]);
+  for (const s of Y.built.shelters) {
+    const near = G.mode !== 'bench' && Math.hypot(p.x - s.x, p.z - s.z) < 16; let lid = false, legs = false;
+    if (near) for (let i = 0; i < n; i++) { const q = sight[i]; lid ||= hitsBox(s.lid.worldToLocal(eye.copy(c)), s.lid.worldToLocal(eye2.copy(q)), LID.w / 2 + .3, .25, LID.d / 2 + .3); legs ||= s.posts.some(o => { const [x, z] = segNear(o.x, o.z, [c.x, c.z, q.x, q.z]); return Math.hypot(x - o.x, z - o.z) < .34 && Math.hypot(x - q.x, z - q.z) > .7; }); }
+    [lid, legs].forEach((on, i) => { const f = s.fade[i], k = damp(f.k, on ? .16 : 1, 9, dt), v = k > .99 ? 1 : k; if (v !== f.k) f.look(f.k = v); });
+  }
 }
 
 // ---------- every frame ----------
@@ -134,7 +151,6 @@ function yardUpdate(dt) {
 function yardLight() { // the sun's shadow follows him, in steps small enough not to flicker
   const s = 34 / 1024 * 8, x = Math.round(P.p.x / s) * s, z = Math.round(P.p.z / s) * s; sun.position.set(x - 13, 15, z + 4); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); world.sky.position.set(P.p.x, 0, P.p.z);
   for (const c of Y.built.chunks) c.g.visible = G.mode !== 'title' && Math.hypot(c.x - P.p.x, c.z - P.p.z) - c.r < 46;
-  for (const r of Y.built.roofs) { const q = segNear(r.x, r.z, [P.p.x, P.p.z, camera.position.x, camera.position.z]); r.g.visible = G.mode === 'bench' || Math.min(Math.hypot(q[0] - r.x, q[1] - r.z), Math.hypot(camera.position.x - r.x, camera.position.z - r.z) - 2.4) > 2.9; }
   for (const L of Object.values(Y.live)) for (const r of L.robots) if (r.alive && r.st !== 'drop') r.root.visible = r.awake || r.dist() < 34;
 }
 

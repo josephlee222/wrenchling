@@ -18,7 +18,6 @@ const KIT = { // pieces to build with. White parts take the tint
   tyres() { const b = new Builder(); for (let i = 0; i < 4; i++) b.tor(.38, .16, COL.black, (i % 2) * .06, .17 + i * .3, 0, Math.PI / 2); return b.tor(.38, .16, COL.black, .95, .17, .2, Math.PI / 2); },
   barrel() { return new Builder().cyl(.42, .42, 1.1, 0xffffff, 0, .55, 0).cyl(.45, .45, .07, 0xd0d0d4, 0, .4, 0).cyl(.45, .45, .07, 0xd0d0d4, 0, .78, 0); },
   bench() { return new Builder().box(3.4, .16, 1.3, 0x9a6a3f, 0, 1, 0).box(3.0, .8, 1, 0x5f6f86, 0, .45, 0).rb(.5, .34, .4, .05, COL.red, -1, 1.25, .1).box(.9, .1, .16, COL.steel, .4, 1.14, 0, 0, .5, 0); },
-  roof() { return new Builder().cyl(.08, .08, 3.2, 0x7a4f34, -2, 1.6, -.9).cyl(.08, .08, 3.2, 0x7a4f34, 2, 1.6, -.9).cyl(.08, .08, 3.2, 0x7a4f34, 2, 1.6, 1.1).cyl(.08, .08, 3.2, 0x7a4f34, -2, 1.6, 1.1).box(4.8, .12, 3.2, 0x4f8f8b, 0, 3.25, .1, .12, 0, 0); },
   house() { const b = new Builder().box(7, 3.2, 4.6, 0xe9d8c0, 0, 1.6, 0).box(7.1, .5, 4.7, 0x7a4f34, 0, .25, 0).box(1.6, 2.2, .1, 0x5a3f2e, -1.9, 1.2, 2.33).box(2.1, 1.1, .1, 0xffd98a, 1.4, 1.8, 2.33).box(2.3, .12, .16, 0x7a4f34, 1.4, 1.8, 2.36).box(.12, 1.2, .16, 0x7a4f34, 1.4, 1.8, 2.36); b.box(8, .16, 3.1, 0x4a5a86, 0, 3.95, 1.35, .52, 0, 0).box(8, .16, 3.1, 0x4a5a86, 0, 3.95, -1.35, -.52, 0, 0).box(8.1, .22, .4, 0x39405a, 0, 4.7, 0).cyl(.16, .16, 1.4, 0x9aa3ab, 2.6, 5, -.6); return b; },
   crane() { const b = new Builder(); for (const s of [-1, 1]) { b.box(.5, 8.5, .5, 0xffc928, s * 13.2, 4.2, -1.2, 0, 0, s * .02).box(.5, 8.5, .5, 0xffc928, s * 13.2, 4.2, 1.2, 0, 0, s * .02).box(.4, .4, 2.6, 0xffc928, s * 13.2, 2.6, 0); } return b.box(27.6, .7, .6, 0xf0ab2c, 0, 8.6, -1.2).box(27.6, .7, .6, 0xf0ab2c, 0, 8.6, 1.2).box(1.8, 1, 3.2, 0x39405a, 1.6, 9.1, 0).cyl(.04, .04, 3, INK, 1.6, 7, 0).rb(1.6, .3, 1, .1, COL.red, 1.6, 5.5, 0); }
 };
@@ -49,6 +48,15 @@ function groundOf() { // one sheet under every place and road, painted by positi
   const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ map: dirtTex(), gradientMap: ramp, side: THREE.DoubleSide })); m.position.y = -.03; m.receiveShadow = true; return m;
 }
 
+const POSTS = [[-2, -.9], [2, -.9], [2, 1.1], [-2, 1.1]], LID = { w: 4.8, h: .12, d: 3.2 };
+function makeShelter(x, z, ry) { // the tin roof over a workbench. Its parts can turn to glass, so it never hides him: fade[0] is the roof and its sign, fade[1] the posts
+  const c = Math.cos(ry), s = Math.sin(ry), g = new THREE.Group(), glass = () => { const m = toonMat(); m.transparent = true; return m; }, b = new Builder(); g.position.set(x, 0, z); g.rotation.y = ry; for (const [px, pz] of POSTS) b.cyl(.08, .08, 3.2, 0x7a4f34, px, 1.6, pz);
+  const legs = b.mesh(glass(), inkWorld), lid = new Builder().box(LID.w, LID.h, LID.d, 0x4f8f8b, 0, 0, 0).mesh(glass(), inkWorld), board = sign('修理', 1.5, .7, '#17bfae', '#fff', {}), edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(LID.w, LID.h, LID.d)), new THREE.LineBasicMaterial({ color: INK }));
+  lid.position.set(0, 3.25, .1); lid.rotation.x = .12; edge.visible = false; lid.add(edge); board.position.set(.22, 2.75, 1.85); board.material.transparent = true; g.add(legs, lid, board);
+  const look = (list, line) => k => { for (const m of list) { m.material.opacity = k; if (m.children[0]) m.children[0].visible = k > .97; } if (line) line.visible = k <= .97; };
+  return { g, x, z, ry, c, s, w: 3.4, d: 1.3, lid, posts: POSTS.map(([a, e]) => ({ x: x + a * c + e * s, z: z - a * s + e * c, r: .12 })), fade: [{ k: 1, look: look([lid, board], edge) }, { k: 1, look: look([legs]) }] };
+}
+
 function buildYard(scene) {
   seed = 11; const root = new THREE.Group(); scene.add(root); root.add(groundOf()); const kit = {}; for (const k in KIT) kit[k] = KIT[k]();
   const chunks = [], pick = a => a[Math.floor(rnd() * a.length)], bumps = [], put = (m, x, y, z, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; return m; };
@@ -77,9 +85,8 @@ function buildYard(scene) {
     for (const o of [-1, 1]) for (let i = 0; i <= n; i++) { const t = i / n * (l + 4) - 2, x = x1 + dx * t + dz * o * (s.r + .6), z = z1 + dz * t - dx * o * (s.r + .6); if (walkGap(x, z, s) > .4 && Math.hypot(x, z) > 13.5) wall(b, 'tin', x, z, Math.atan2(-dz * o, dx * o)); if (i % 3 === 1) behind(b, { look: 'tin' }, x + dz * o * 4, z - dx * o * 4, 0); }
     if (b.p.length) chunk((x1 + x2) / 2, (z1 + z2) / 2, l / 2 + 6, b);
   }
-  const roofs = []; // hidden while they are between you and the camera
-  for (const [id, [x, z]] of Object.entries(YARD.benches)) if (id !== 'quay') { const g = new THREE.Group(), at = [x + 3.1, 0, z - 2.8, -.75]; g.add(stamp(new Builder(), kit.roof, ...at).mesh(toonMat(), inkWorld), put(sign('修理', 1.5, .7, '#17bfae', '#fff', {}), x + 2.0, 2.75, z - 1.3, -.75)); roofs.push({ g, x: at[0], z: at[2] }); chunk(x, z, 5, stamp(new Builder(), kit.bench, ...at), g); }
-  return { root, chunks, roofs, bumps };
+  const shelters = Object.entries(YARD.benches).filter(([id]) => id !== 'quay').map(([, [x, z]]) => { const s = makeShelter(x + 3.1, z - 2.8, -.75); chunk(x, z, 5, stamp(new Builder(), kit.bench, s.x, 0, s.z, s.ry), s.g); bumps.push(...s.posts); return s; });
+  return { root, chunks, shelters, bumps };
 }
 
 // ---------- things that move or change ----------
