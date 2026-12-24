@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/fight.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/view.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/fx.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/boy.gd" id="5"]
+[ext_resource type="PackedScene" path="res://models/quay.glb" id="6"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.953, 0.69, 0.533, 1)
+fog_enabled = false
+glow_enabled = true
+glow_intensity = 0.5
+glow_bloom = 0.0
+glow_blend_mode = 0
+glow_hdr_threshold = 1.05
+
+[sub_resource type="WorldBoundaryShape3D" id="floor"]
+
+[node name="Fight" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Air" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.2941, 0.708, -0.642, 0, 0.6717, 0.7408, 0.9558, -0.2179, 0.1976, -13, 15, 4)
+light_color = Color(1, 0.941176, 0.811765, 1)
+light_energy = 0.7958
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+directional_shadow_mode = 0
+directional_shadow_max_distance = 42.0
+
+[node name="Quay" parent="." instance=ExtResource("6")]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("floor")
+
+[node name="LooseParts" type="Node3D" parent="."]
+
+[node name="Boy" type="Node3D" parent="."]
+script = ExtResource("5")
+
+[node name="Fx" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="View" type="Camera3D" parent="."]
+current = true
+fov = 58.0
+near = 0.1
+far = 400.0
+script = ExtResource("2")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("4")

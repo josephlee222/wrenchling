@@ -1,0 +1,126 @@
+// Carries the first fight over from the browser game to Godot: node godot/tools/export.js (needs test/node_modules)
+// It opens the browser game, and writes what it finds there:
+//   models/*.glb     the boy with every part from the Loader, the Loader, and the quay. Joints keep their names and places
+//   textures/*.png   everything painted: signs, faces, the ground, the sky
+//   data/game.json   robots, arms, legs, heads, moves and poses, straight from site/data. Both versions share these numbers
+//   sounds/*.wav     every sound and both pieces of music
+//   icons/*.svg      the icons on the buttons
+//   data/check/*.json what the browser game does in a set of scripted fights, for test/parity.gd to compare with
+'use strict';
+const fs = require('fs'), path = require('path'), run = require('../../test/run.js');
+const OUT = path.join(__dirname, '..'), put = (f, d) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, d); };
+
+// ---------- in the page: one model as plain lists ----------
+function collect() {
+  const textures = {}, srgb = v => Math.round((v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055) * 255), seen = new Map();
+  const texture = (map, name) => { if (!seen.has(map)) { let n = name; for (let i = 2; textures[n]; i++) n = name + '_' + i; seen.set(map, n); textures[n] = map.image.toDataURL('image/png'); } return seen.get(map); };
+  const look = (m, name) => { // a name that tells look.gd in Godot which material to use
+    if (m.uniforms?.th) return 'ink ' + m.uniforms.th.value;
+    const kind = m.isMeshToonMaterial ? 'toon' : 'flat', o = [kind]; if (m.customProgramCacheKey?.() === 'warm') o.push('warm'); if (m.vertexColors) o.push('painted'); if (m.map) o.push('map=' + texture(m.map, name)); if (m.transparent) o.push('clear'); if (m.polygonOffset) o.push('sticker'); if (m.side === THREE.DoubleSide) o.push('both'); if (!m.vertexColors && m.color.getHex() !== 0xffffff) o.push('color=' + m.color.getHexString()); return o.join(' ');
+  };
+  const mesh = (o, name) => { // welds equal corners together, and leaves out what is drawn nowhere
+    const g = o.geometry, A = g.attributes, ink = !!o.material.uniforms?.th, P = A.position.array, N = (ink ? A.smoothN : A.normal).array, C = !ink && o.material.vertexColors && A.color?.array, U = !ink && o.material.map && A.uv?.array, n = g.index ? g.index.count : A.position.count, at = i => g.index ? g.index.array[i] : i, flip = o.material.side === THREE.BackSide && !ink;
+    const p = [], q = [], c = [], u = [], ix = [], memo = new Map();
+    for (let t = 0; t < n; t += 3) {
+      const tri = [at(t), at(t + 1), at(t + 2)]; if (flip) tri.reverse(); if (ink && tri.some(i => Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) < .1)) continue;
+      const w = tri.map(i => { const v = [...P.slice(i * 3, i * 3 + 3)].map(x => +x.toFixed(5)), l = Math.hypot(...N.slice(i * 3, i * 3 + 3)) || 1, m = [...N.slice(i * 3, i * 3 + 3)].map(x => +(x / l).toFixed(3)), k = C ? [...C.slice(i * 3, i * 3 + 3)].map(srgb) : [], e = U ? [+U[i * 2].toFixed(5), +(1 - U[i * 2 + 1]).toFixed(5)] : [], key = [v, m, k, e].join(); let id = memo.get(key); if (id === undefined) { memo.set(key, id = p.length / 3); p.push(...v); q.push(...m); if (C) c.push(...k, 255); if (U) u.push(...e); } return id; });
+      if (w[0] !== w[1] && w[1] !== w[2] && w[0] !== w[2]) ix.push(...w);
+    }
+    return ix.length ? { p, n: q, c: C ? c : null, u: U ? u : null, ix, look: look(o.material, name) } : null;
+  };
+  const tree = (root, names, skip = () => false, only = null) => { // names: a Map from an object to its name
+    let count = 0; const used = new Set(); const walk = (o, up) => {
+      if (skip(o)) return null; let name = names.get(o) || `${up}_${o.isMesh ? o.material.uniforms?.th ? 'ink' : 'mesh' : 'node'}`; if (used.has(name)) name += '_' + ++count; used.add(name);
+      const node = { name, t: o.position.toArray(), r: o.quaternion.toArray(), s: o.scale.toArray(), kids: [] }; if (o.isMesh) node.mesh = mesh(o, name); for (const k of o.children) { const w = walk(k, name); if (w) node.kids.push(w); } return node;
+    }; return walk(root, only || 'root');
+  };
+  self.EXPORT = { tree, textures, texture, mesh };
+}
+function models() {
+  const { tree, textures, texture } = EXPORT, out = {}, joints = J => Object.entries(J).map(([k, o]) => [o, k]);
+  { // the Loader, straight from its builder
+    const m = ROBOTS.loader.build(0), names = new Map([[m.root, 'loader'], ...joints(m.J), [m.eye, 'eye']]); const keys = new Map(Object.entries(m.mats).map(([k, v]) => [v, k])), n = {}; m.root.traverse(o => { if (o.isMesh && keys.has(o.material)) { const k = keys.get(o.material); names.set(o, `paint_${k}_${n[k] = (n[k] || 0) + 1}`); } }); out.loader = tree(m.root, names);
+  }
+  { // the boy, with only the parts this fight can give him
+    const b = makeBoy(), arms = ['human', 'breaker'], legs = ['humanLegs', 'breakerLegs'], names = new Map([[b.root, 'boy']]), drop = new Set(); for (const n of ['hips', 'torso', 'head', 'legL', 'shinL', 'legR', 'shinR']) names.set(b.J[n], n);
+    for (const s of ['L', 'R']) { names.set(b.parts[s].socket, 'socket' + s); for (const k in ARMS) { const a = b.parts[s][k]; if (!arms.includes(k)) drop.add(a.arm); else { names.set(a.arm, `${k}_arm${s}`); names.set(a.fore, `${k}_fore${s}`); names.set(a.tip, `${k}_tip${s}`); } }
+      const kids = Object.keys(LEGS); for (const [j, part] of [['leg' + s, 'leg'], ['shin' + s, 'shin']]) { const own = b.J[j].children.filter(o => ![...names.keys()].includes(o)); kids.forEach((k, i) => legs.includes(k) ? names.set(own[i], `${k}_${part}${s}`) : drop.add(own[i])); } }
+    for (const s in b.bits) { names.set(b.bits[s], 'bits_' + s); for (const k in b.bits[s].list) ['humanHead', 'breakerHead'].includes(k) ? names.set(b.bits[s].list[k], k) : drop.add(b.bits[s].list[k]); }
+    const hand = b.parts.R.human.tip.children.at(-1), back = b.J.torso.children.at(-1); names.set(hand, 'wrench_hand'); names.set(back, 'wrench_back'); names.set(b.face, 'face'); names.set(b.lamps, 'lamps'); names.set(b.J.torso.children.find(o => o.isMesh && o.material.map), 'badge');
+    for (const k in FACES) { b.mood = null; b.look(k); texture(b.face.material.map, 'face_' + k); } b.look('calm'); out.boy = tree(b.root, names, o => drop.has(o));
+  }
+  { // the quay and everything you can see from it
+    const root = new THREE.Group(), names = new Map([[root, 'quay']]); const life = new Set([world.life.g]);
+    const far = scene.children.filter(o => o.isMesh && o.castShadow === false && o.geometry.attributes.smoothN && o !== world.town || o.isMesh && o.material.color?.getHex() === 0xa7a86a);
+    const list = [world.sky, scene.children.find(o => o.isMesh && o.material.map === world.sea), ...far, world.quay, world.plug, world.town]; ['sky', 'sea', ...far.map((_, i) => 'far' + (i || '')), 'yard', 'plug', 'town'].forEach((n, i) => names.set(list[i], n));
+    out.quay = { name: 'quay', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: list.map((o, i) => tree(o, names, x => life.has(x), names.get(o))) };
+    out.wires = [...scene.children.find(o => o.isLineSegments).geometry.attributes.position.array].map(v => +v.toFixed(3));
+  }
+  { const b = new Builder(), g = new THREE.Mesh(new THREE.IcosahedronGeometry(.5, 1), new THREE.MeshBasicMaterial()); out.puff = { name: 'puff', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: [tree(g, new Map([[g, 'ball']]))] }; }
+  for (const k in fx.tex) if (k !== 'volt' && k !== 'cut') texture(fx.tex[k], 'star_' + k);
+  return { out, textures };
+}
+
+// ---------- one model as a .glb file ----------
+function glb(root) {
+  const bin = [], views = [], acc = [], meshes = [], mats = [], nodes = []; let size = 0;
+  const add = (arr, type, comp, target, minmax, norm) => { const b = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), pad = (4 - b.length % 4) % 4; views.push({ buffer: 0, byteOffset: size, byteLength: b.length, target }); bin.push(b, Buffer.alloc(pad)); size += b.length + pad; const w = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type], a = { bufferView: views.length - 1, componentType: comp, count: arr.length / w, type }; if (norm) a.normalized = true; if (minmax) { a.min = [0, 1, 2].map(i => { let v = Infinity; for (let k = i; k < arr.length; k += 3) v = Math.min(v, arr[k]); return v; }); a.max = [0, 1, 2].map(i => { let v = -Infinity; for (let k = i; k < arr.length; k += 3) v = Math.max(v, arr[k]); return v; }); } return acc.push(a) - 1; };
+  const node = o => {
+    const n = { name: o.name, translation: o.t, rotation: o.r, scale: o.s }, id = nodes.push(n) - 1;
+    if (o.mesh) { const m = o.mesh, at = { POSITION: add(new Float32Array(m.p), 'VEC3', 5126, 34962, true), NORMAL: add(new Float32Array(m.n), 'VEC3', 5126, 34962) }; if (m.c) at.COLOR_0 = add(new Uint8Array(m.c), 'VEC4', 5121, 34962, false, true); if (m.u) at.TEXCOORD_0 = add(new Float32Array(m.u), 'VEC2', 5126, 34962); let k = mats.findIndex(x => x.name === m.look); if (k < 0) k = mats.push({ name: m.look }) - 1; n.mesh = meshes.push({ name: o.name, primitives: [{ attributes: at, indices: add(new Uint32Array(m.ix), 'SCALAR', 5125, 34963), material: k }] }) - 1; }
+    const kids = o.kids.map(node); if (kids.length) n.children = kids; return id;
+  };
+  node(root); const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: 'wrenchling' }, scene: 0, scenes: [{ nodes: [0] }], nodes, meshes, materials: mats, accessors: acc, bufferViews: views, buffers: [{ byteLength: size }] })), jp = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 32)]), body = Buffer.concat(bin), head = (len, type) => { const b = Buffer.alloc(8); b.writeUInt32LE(len, 0); b.write(type, 4, 'latin1'); return b; };
+  const top = Buffer.alloc(12); top.write('glTF', 0, 'latin1'); top.writeUInt32LE(2, 4); top.writeUInt32LE(12 + 8 + jp.length + 8 + body.length, 8); return Buffer.concat([top, head(jp.length, 'JSON'), jp, head(body.length, 'BIN\0'), body]);
+}
+
+// ---------- numbers ----------
+function numbers() {
+  const plain = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'function' ? undefined : v)), pick = (o, ...k) => Object.fromEntries(k.map(n => [n, plain(o[n])]));
+  const moves = pick(MOVES, 'fist', 'wrench', 'breaker', 'headbutt', 'broken'); for (const k in moves) for (const m of moves[k]) delete m.keys;
+  return { robots: pick(ROBOTS, 'loader'), arms: pick(ARMS, 'human', 'breaker'), legs: pick(LEGS, 'humanLegs', 'breakerLegs'), brokenLegs: plain(BROKEN_LEGS), heads: pick(HEADS, 'humanHead', 'breakerHead'), slots: Object.fromEntries(['head', 'R', 'L', 'legs'].map(s => [s, (({ list, ...o }) => plain(o))(SLOTS[s])])), power: POWER, repair: REPAIR, finishers: plain(FINISHERS), moves, charge: plain(CHARGE), style: pick(STYLE, 'fist', 'wrench', 'breaker', 'headbutt', 'broken'), poses: plain(POSE), tips: plain(TIPS.slice(0, 3).concat(TIPS[4], TIPS[7], TIPS[8])), cleanDodge: CLEAN.dodge };
+}
+
+// ---------- sound ----------
+async function sounds() {
+  const wav = (d, rate) => { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, rate, true); b.setUint32(28, rate * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true)); let t = ''; const u = new Uint8Array(b.buffer); for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
+  const RATE = 44100, on = (len, rate = RATE) => { const o = new OfflineAudioContext(1, Math.ceil(len * rate), rate), b = o.createBuffer(1, rate, rate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const fake = { currentTime: 0, state: 'running' }; for (const f of ['createBufferSource', 'createBiquadFilter', 'createGain', 'createOscillator']) fake[f] = () => o[f](); const g = o.createGain(); g.gain.value = .55; g.connect(o.destination); Object.assign(Snd, { ctx: fake, out: g, noiseBuf: b, on: true }); return [o, fake]; };
+  const out = {}; for (const [n, len] of Object.entries({ swing: .2, punch: .15, clang: .3, boom: .55, charge: .85, full: .3, warn: .35, dodge: .25, hurt: .28, loose: .4, creak: .55, snap: .8, fit: .25, pick: .1, win: .8, lose: .95, tap: .08, cutair: .13 })) { const [o] = on(len); Snd.play(n); out[n] = wav((await o.startRendering()).getChannelData(0), RATE); }
+  for (const [n, live] of [['music_fight', true], ['music_calm', false]]) { const beat = .148, bar = 64 * beat, rate = 32000, [o, fake] = on(bar * 2, rate); Snd.step = 0; Snd.next = 0; for (let t = 0; t < bar * 2 - .2; t += .1) { fake.currentTime = t; Snd.music(live, false); } const d = (await o.startRendering()).getChannelData(0), k = Math.round(bar * rate); out[n] = wav(d.slice(k, k * 2), rate); } // the second time round, so that the end of one loop rings into the next
+  Snd.ctx = null; return out;
+}
+
+// ---------- scripted fights ----------
+// Both versions get the same list of buttons at the same moments, and every random number is the same constant, so they have to agree
+const CASES = [
+  { name: 'arms', dice: .5, arms: ['human', 'human'], legs: 'humanLegs', head: 'humanHead', round: 1, plan: 'arm' }, { name: 'sweeps', dice: .2, arms: ['human', 'human'], legs: 'humanLegs', head: 'humanHead', round: 1, plan: 'body' },
+  { name: 'leg', dice: .35, arms: ['human', 'human'], legs: 'humanLegs', head: 'humanHead', round: 2, plan: 'leg' }, { name: 'breaker', dice: .7, arms: ['human', 'breaker'], legs: 'breakerLegs', head: 'humanHead', round: 2, plan: 'arm' },
+  { name: 'head', dice: .5, arms: ['breaker', 'human'], legs: 'humanLegs', head: 'breakerHead', round: 3, plan: 'head' }, { name: 'hurt', dice: .6, arms: ['human', 'human'], legs: 'humanLegs', head: 'humanHead', round: 4, plan: 'stand' }
+];
+function scripted(c) {
+  CLEAN.dodge = 0; // a clean tear gives a random bonus, which this trial leaves out
+  let clock = 1000; performance.now = () => clock; Object.assign(P, { buf: null, chain: { L: null, R: null }, dodgeCd: 0, headCd: 0, extra: 0, calm: 0, step: 0, blink: 2, pressT: { L: -9, R: -9 }, sharp: 0 }); G.yard = false; G.time = 0; G.scrap = 0; G.hints = { move: 1 }; G.tune = {}; G.trait = {}; G.rival = {};
+  G.owned = { breaker: true, breakerLegs: true, breakerHead: true }; for (const k of EXTRA) G.cond[k] = 100; G.arms = { L: c.arms[0], R: c.arms[1] }; G.legs = c.legs; G.head = c.head; G.eyes = 'humanEyes'; G.ears = 'humanEars'; G.round = c.round; FIGHTS.forEach(f => f.robots = ['loader']); G.intro = []; const dice = Math.random; Math.random = () => c.dice; win = () => { G.mode = 'over'; }; startFight(); for (const n of JOINTS) boy.J[n].rotation.set(0, 0, 0);
+  const r = G.robots[0], log = [], keys = { arm: 'armR', leg: 'leg', head: 'head', body: 'body', stand: 'body' }; G.stop = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    clock += 1000 / 60; const d = r.dist(), dx = (r.x - P.p.x) / d, dz = (r.z - P.p.z) / d, cy = Math.cos(G.cam.yaw), sy = Math.sin(G.cam.yaw), go = (x, z) => { input.x = x * cy - z * sy; input.y = x * sy + z * cy; };
+    if (G.mode === 'fight' && r.alive && r.st !== 'drop') { // the player: test/parity.gd plays by the same rules
+      const part = keys[c.plan], hand = Math.floor(i / 90) % 2 ? 'L' : 'R', off = hand === 'L' ? 'R' : 'L'; if (G.tgt && !r.gone[part] && !(r.loose[part] > 0)) G.tgt.part = part; if (c.plan === 'stand') { input.x = input.y = 0; if (d > 3) go(dx, dz); }
+      else if (r.st === 'windup' && r.t > .72 * r.a.windup * r.fast && d < 6 && P.dodgeCd <= 0 && P.act?.kind !== 'dodge') { release('L'); release('R'); go(dz, -dx); dodge(); }
+      else { if (d > 3) go(dx, dz); else input.x = input.y = 0; if (tearable()) tear(); else if (P.combo >= 100 && d < 4) { release('L'); release('R'); press('L'); press('R'); release('L'); release('R'); } else if (d < 3.8) { if (i % 240 === 0) press('H'); release(off); if (G.arms[hand] === 'breaker') { if (P.act?.kind === 'charge') { if (P.act.t > .62) release(hand); } else if (!P.act) press(hand); } else if (!P.held[hand]) press(hand); } }
+    }
+    step(1 / 60); if (i % 15 === 14) log.push([P.p.x, P.p.z, P.yaw, P.hp, P.combo, r.x, r.z, r.yaw, r.hp.body, r.hp.armL, r.hp.armR, r.hp.leg, r.hp.head, G.cam.yaw, ...Object.values(G.cond).slice(0, 0)].map(v => +v.toFixed(5)).concat(G.mode, r.st, P.act?.kind || '-', Object.keys(r.gone).filter(k => r.gone[k]).sort().join('+'))); if (!['fight', 'won', 'ko'].includes(G.mode)) break;
+  }
+  Math.random = dice; return log;
+}
+
+(async () => {
+  await run({ w: 412, h: 780 }, async p => {
+    await p.evaluate(collect); const { out, textures } = await p.evaluate(models); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); put('data/wires.json', JSON.stringify(out.wires)); delete out.wires; for (const k in out) { put(`models/${k}.glb`, glb(out[k])); }
+    put('data/game.json', JSON.stringify(await p.evaluate(numbers), null, 1)); const snd = await p.evaluate(sounds); for (const k in snd) put(`sounds/${k}.wav`, Buffer.from(snd[k], 'base64'));
+    const icons = await p.evaluate(() => ICON); for (const k of ['fist', 'wrench', 'breaker', 'boot', 'stomper', 'face', 'butt', 'dodge', 'bolt', 'lock']) put(`icons/${k}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 24 24" fill="none" stroke="#1c1a2b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>\n`);
+  });
+  for (const c of CASES) await run({ w: 412, h: 780 }, async p => put(`data/check/${c.name}.json`, JSON.stringify({ ...c, log: await p.evaluate(scripted, c) })));
+  for (const f of ['DelaGothicOne-Regular.woff2', 'DelaGothicOne-OFL.txt', 'MPLUSRounded1c-ExtraBold.woff2', 'MPLUSRounded1c-OFL.txt']) put('fonts/' + f, fs.readFileSync(path.join(OUT, '../site/fonts', f))); put('icon.png', fs.readFileSync(path.join(OUT, '../site/icons/icon-512.png')));
+  console.log('done');
+})();

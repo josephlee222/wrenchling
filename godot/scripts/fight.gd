@@ -1,0 +1,259 @@
+class_name Fight
+extends Node3D
+## The world of scenes/main.tscn and the loop that moves it forward. A port of site/game.js and the fight part of screens.js.
+
+var automatic := true            ## tests turn this off and call step() themselves
+var _last := 0
+var _tip := 0
+var _cheered := false
+var _scarves: Array[Scarf] = []
+var _gulls: Array = []
+var _slow_frames := 0.0
+var _frames := 0
+
+@onready var _sun: DirectionalLight3D = $Sun
+
+
+func _enter_tree() -> void:
+	Game.view = $View
+	Game.fx = $Fx
+	Game.hud = $Hud
+	Game.loose_parts = $LooseParts
+	Game.boy = $Boy
+
+
+func _ready() -> void:
+	Game.boy.setup(load("res://models/boy.glb").instantiate())
+	var loader := Robot.new()
+	loader.name = "Loader"
+	add_child(loader)
+	loader.setup("loader", load("res://models/loader.glb").instantiate())
+	Game.robots = [loader]
+	for s in [[1.0, 1.05], [-1.0, 0.85]]:
+		_scarves.append(Scarf.new(s[0], s[1]))
+		add_child(_scarves[-1])
+	_wires()
+	_make_gulls()
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility": _tone_down()
+	Game.hud.start_pressed.connect(func() -> void:
+		if Game.round_no > 1: open_bench("Welcome back. Pick your parts for the next fight.")
+		else: start_fight())
+	Game.hud.next_pressed.connect(start_fight)
+	Game.hud.retry_pressed.connect(start_fight)
+	Game.hud.title_pressed.connect(show_title)
+	var again := Game.load_save()
+	for s in Game.worn: Game.boy.wear(s, Game.worn[s])
+	Game.hud.pads()
+	show_title(again)
+	_last = Time.get_ticks_usec()
+
+
+func _tone_down() -> void: ## hook for differences between the renderers
+	pass
+
+
+# ---------- screens ----------
+func show_title(again: bool = Game.round_no > 1) -> void:
+	Game.mode = "title"
+	Game.foe = null
+	Game.clear_flying()
+	Engine.time_scale = 1.0
+	var boy := Game.boy
+	boy.act = null
+	boy.px = 0.55; boy.py = 0.0; boy.pz = 4.6; boy.yaw = 0.15
+	var r := Game.robots[0]
+	r.reset(1, -1.9, -1.4, 0.0)
+	r.py = 0.0; r.yaw = 0.35
+	r.place()
+	r.joints.armL.rotation = Vector3(-0.5, 0, 0.25)
+	r.joints.armR.rotation = Vector3(-1.1, 0, -0.3)
+	r.joints.foreR.rotation.x = -0.7
+	for i in 40: boy.apply_pose(Data.poses.hero, 20, 0.05)
+	boy.joints.hips.rotation = Vector3.ZERO
+	boy.place()
+	for s in _scarves: s.reset(_neck())
+	Game.hud.title(again)
+	Game.view.update(0, true)
+
+
+func start_fight() -> void:
+	Game.hud.close()
+	Game.mode = "fight"
+	var boy := Game.boy
+	boy.hp = 100.0; boy.combo = 0.0; boy.act = null; boy.buffer = ""; boy.queue = []; boy.safe = 1.0; boy.yaw = PI; boy.run = 0.0
+	boy.held = {"L": false, "R": false}
+	boy.px = 0.0; boy.py = 0.0; boy.pz = 5.5
+	Game.clear_flying()
+	Game.got = []; Game.smashed = ""
+	Game.view.yaw = -0.3
+	Game.slow = 1.0; Game.slow_time = 0.0; Game.stop = 0.0
+	_cheered = false
+	for r in Game.robots: r.reset(Game.round_no, 0.0, -2.5, 0.35)
+	Game.foe = Game.robots[0]
+	Game.part = "body"
+	Game.hud.pads()
+	Game.hud.banner("Fight %d" % Game.round_no)
+	boy.place()
+	for s in _scarves: s.reset(_neck())
+	Game.view.update(0, true)
+
+
+func open_bench(message: String) -> void:
+	Game.mode = "bench"
+	Game.foe = null
+	Game.clear_flying()
+	Engine.time_scale = 1.0
+	for r in Game.robots:
+		r.visible = false
+		r.hide_warnings()
+	var boy := Game.boy
+	boy.act = null; boy.queue = []; boy.hp = 100.0
+	boy.px = View.BENCH.x; boy.py = 0.0; boy.pz = View.BENCH.z; boy.yaw = -0.35
+	boy.joints.hips.rotation = Vector3.ZERO
+	boy.place()
+	for s in _scarves: s.reset(_neck())
+	Game.hud.bench(message)
+	Game.view.update(0, true)
+	Game.save()
+
+
+func win() -> void:
+	Game.round_no += 1
+	var t := "The Loader blew up with its arms still on. Next time, tear one off first."
+	if Game.got.size():
+		var names: Array = Game.got.map(func(k: String) -> String: return "a %s %s" % [Data.parts[k].name, {"arm": "arm", "legs": "leg", "head": "head"}[Data.slot_of[k]]])
+		t = "You got %s%s" % [" and ".join(names), " and built its twin. Try them on." if Game.got == ["breakerLegs"] else ". Try them on." if Game.got.size() > 1 else " in one piece. Try it on."]
+	elif Game.smashed: t = "You smashed the %s, so you only got scrap. Next time, press Tear when it comes loose." % Game.smashed
+	elif Game.owned.breaker: t = "Loader scrapped."
+	Sound.play("win")
+	open_bench(t)
+
+
+# ---------- the loop ----------
+func _process(_delta: float) -> void:
+	if not automatic: return
+	var now := Time.get_ticks_usec()
+	var real := (now - _last) / 1e6
+	_last = now
+	step(real)
+	_keep_up(real)
+
+
+func step(real: float) -> void: ## real: seconds since the last frame
+	if Game.mode == "pause":
+		Engine.time_scale = 0.0001
+		return Game.hud.update(0.0)
+	Game.clock += real
+	var dt := minf(real, 0.05)
+	var short := dt
+	if Game.stop > 0.0:
+		Game.stop -= dt
+		dt = 0.0
+	elif Game.slow_time > 0.0:
+		Game.slow_time -= dt
+		dt *= Game.slow
+	Engine.time_scale = maxf(0.0001, dt / short) if short > 0.0 else 1.0 # the flying pieces slow down too
+	Game.time += dt
+	var boy := Game.boy
+	if dt > 0.0:
+		if Game.mode == "title":
+			boy.apply_pose(Data.poses.hero, 8, dt)
+			var r := Game.robots[0]
+			r.joints.body.rotation.x = sin(Game.time * 1.5) * 0.02
+			r.joints.head.rotation.y = sin(Game.time * 0.6) * 0.25
+		elif Game.mode == "bench":
+			boy.rotation.y = boy.yaw + sin(Game.time * 0.6) * 0.06
+			boy.apply_pose(Data.poses.show, 8, dt)
+		elif Game.mode != "down":
+			for r in Game.robots: r.update(dt)
+			boy.update(dt)
+			Game.update_flying(dt)
+		for i in Game.fx.update(dt, Vector3(boy.px, 0.9, boy.pz)):
+			Game.scrap += 1
+			Sound.play("pick")
+		var back := Vector3(0.75, 0, -0.3) if Game.mode in ["title", "bench"] else Vector3(-sin(boy.yaw), 0, -cos(boy.yaw))
+		for s in _scarves: s.update(dt, _neck(), back, Game.view.global_position)
+		_fly_gulls()
+	if Game.mode == "won":
+		Game.end_time += real
+		if Game.end_time > 0.5 and not _cheered:
+			_cheered = true
+			Game.hud.banner("Loader down")
+		if Game.end_time > 2.7: win()
+	elif Game.mode == "ko":
+		Game.end_time += real
+		if Game.end_time > 1.5:
+			Game.mode = "down"
+			_tip += 1
+			Game.hud.down(Data.tips[_tip % Data.tips.size()])
+	Game.view.update(short)
+	Game.hud.update(short)
+	Sound.music("fight" if Game.mode == "fight" else "calm")
+
+
+func _keep_up(real: float) -> void: ## draws a little less finely when the phone can't keep up, as the browser version does
+	if real <= 0.0 or real > 0.2 or Game.mode != "fight": return
+	_frames += 1
+	_slow_frames += real
+	if _frames < 80: return
+	var average := _slow_frames / _frames
+	_frames = 0
+	_slow_frames = 0.0
+	if average <= 0.025: return
+	var v := get_viewport()
+	if v.scaling_3d_scale > 0.45: v.scaling_3d_scale = maxf(0.4, v.scaling_3d_scale * 0.8)
+	elif average > 0.03: _sun.shadow_enabled = false
+
+
+func _neck() -> Vector3:
+	return Game.boy.joints.head.global_position - Vector3(sin(Game.boy.yaw) * 0.17, 0.02, cos(Game.boy.yaw) * 0.17)
+
+
+# ---------- small things in the distance ----------
+func _wires() -> void: ## between the power poles
+	var p: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/wires.json"))
+	var points := PackedVector3Array()
+	for i in range(0, p.size(), 3): points.append(Vector3(p[i], p[i + 1], p[i + 2]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	var o := MeshInstance3D.new()
+	o.mesh = m
+	o.material_override = Look.material("flat color=1c1a2b")
+	o.material_override.set_shader_parameter("glow", 1.0)
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(o)
+
+
+func _make_gulls() -> void:
+	var wing := SurfaceTool.new()
+	wing.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [[0, 0, .16], [0, 0, -.16], [.5, .12, -.02], [.5, .12, -.02], [0, 0, -.16], [.5, .12, -.14], [.5, .12, -.02], [.5, .12, -.14], [1.05, .02, -.2]]: wing.add_vertex(Vector3(v[0], v[1], v[2]) * 1.3)
+	var mesh := wing.commit()
+	var white := Look.material("flat")
+	for i in 6:
+		var bird := Node3D.new()
+		for side in [1.0, -1.0]:
+			var w := MeshInstance3D.new()
+			w.mesh = mesh
+			w.material_override = white
+			w.scale.x = side
+			w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bird.add_child(w)
+		add_child(bird)
+		_gulls.append(bird)
+
+
+func _fly_gulls() -> void:
+	var t: float = Game.time
+	for i in _gulls.size():
+		var w := i * 1.1 + t * (0.16 + (i % 2) * 0.05)
+		var r := 9.0 + i * 2.6
+		var bird: Node3D = _gulls[i]
+		bird.position = Vector3(2.0 + cos(w) * r, 14.0 + (i % 3) * 1.8 + sin(t * 0.5 + i), -34.0 + sin(w) * r * 0.6)
+		bird.rotation.y = -w
+		var flap := sin(t * 5.0 + i * 7.0) * maxf(0.0, sin(t * 0.7 + i * 2.0)) * 0.5
+		bird.get_child(0).rotation.z = flap
+		bird.get_child(1).rotation.z = -flap

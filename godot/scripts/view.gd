@@ -1,0 +1,74 @@
+class_name View
+extends Camera3D
+## The camera: keeps the boy and the robot in sight, and shakes when something heavy lands. A port of site/view.js.
+
+const BENCH := Vector3(8.4, 0, -8.2)
+
+var yaw := 0.0
+var _d := 7.0
+var _h := 3.0
+var _at := Vector3.ZERO
+var _to := Vector3.ZERO
+
+
+func update(dt: float, cut := false) -> void:
+	var size := get_viewport().get_visible_rect().size
+	var wide := size.x > size.y
+	var boy: Boy = Game.boy
+	var k := 7.0
+	var angle := 46.0 if wide else 58.0
+	var at: Vector3
+	var to: Vector3
+	h_offset = 0.0
+	v_offset = 0.0
+	if Game.mode == "title":
+		var s := sin(Game.time * 0.35) * 0.25
+		at = Vector3(1.35 + s, 1.0, 8.6) if wide else Vector3(1.0 + s, 1.1, 9.4)
+		to = Vector3(-1.0, 1.75, 0) if wide else Vector3(-0.1, 1.75, 0)
+		angle = 40.0 if wide else 52.0
+	elif Game.mode == "bench": # he stands in the space beside or above the panel
+		angle = 40.0
+		var d := 3.4 if wide else 6.0
+		var a := -0.28 + sin(Game.time * 0.5) * 0.03
+		at = BENCH + Vector3(sin(a) * d, 1.15, cos(a) * d)
+		to = BENCH + Vector3(0, 0.92, 0)
+		k = 5.0
+		var tall := 2.0 * d * tan(deg_to_rad(20.0))
+		if wide: h_offset = tall * size.x / size.y * 0.24
+		else: v_offset = -tall * 0.23
+	else:
+		var tearing := boy.doing() == "tear"
+		var r: Robot = boy.act.robot if tearing else Game.foe
+		var want := yaw
+		var dist := 6.2 if wide else 7.6
+		var high := 2.7 if wide else 3.6
+		if r:
+			var gap := Vector2(boy.px - r.px, boy.pz - r.pz)
+			if gap.length() > 1.0: want = atan2(gap.x, gap.y) - 0.3
+			dist += clampf((gap.length() - 3.0) * 0.32, 0.0, 3.0)
+			if tearing:
+				dist = 4.6 if wide else 5.8
+				high = 1.9
+				want += 0.5
+				k = 9.0
+		if boy.act and boy.act.fin: dist *= 0.86
+		if Game.mode in ["ko", "down"]:
+			dist = 4.4
+			high = 1.7
+		yaw += Data.turn(yaw, want) * (1.0 if cut else 1.0 - exp(-2.6 * dt))
+		_d = dist if cut else Data.damp(_d, dist, 4, dt)
+		_h = high if cut else Data.damp(_h, high, 4, dt)
+		to = Vector3(boy.px, 1.25, boy.pz)
+		if r: to = Vector3(lerpf(boy.px, r.px, 0.42), 1.45 + minf(1.5, r.py * 0.15), lerpf(boy.pz, r.pz, 0.42))
+		at = Vector3(boy.px + sin(yaw) * _d, _h, boy.pz + cos(yaw) * _d)
+		var q := Vector2(at.x, at.z).length()
+		if q > 16.5: at = Vector3(at.x * 16.5 / q, at.y + (q - 16.5) * 0.35, at.z * 16.5 / q)
+	_at = at if cut else _at.lerp(at, 1.0 - exp(-k * dt))
+	_to = to if cut else _to.lerp(to, 1.0 - exp(-(k + 2.0) * dt))
+	look_at_from_position(_at, _to)
+	fov = angle
+	var s: float = Game.fx.shake
+	if s > 0.003:
+		position += Vector3(randf() - 0.5, randf() - 0.5, 0) * s * 0.7
+		rotation.z += (randf() - 0.5) * s * 0.06
+		Game.fx.shake *= exp(-9.0 * dt)
