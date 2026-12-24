@@ -1,9 +1,19 @@
-# Publishes the game as a plain website. Coolify builds this for https://wrench.cat2.link
+# Builds the game from godot/ and publishes it as a plain website. Coolify builds this for https://wrench.cat2.link
+# deploy/first.Dockerfile does the same for the first browser game in site/. To go back to that one, copy it over this file.
+# Try it: docker build -t wrenchling . && docker run --rm -p 8080:80 wrenchling
+FROM python:3.13-slim AS godot
+COPY deploy/get_godot.py /
+RUN python3 /get_godot.py /usr/local/bin /root/.local/share/godot/export_templates
+WORKDIR /game
+COPY godot godot
+RUN godot --headless --path godot --import && godot/tools/build.sh Browser
+
 FROM node:22-alpine AS pack
 WORKDIR /game
-COPY site site
 COPY deploy deploy
-RUN node deploy/pack.js site dist
+COPY --from=godot /game/godot/build/web web
+# The two big files are squeezed once, here, instead of again for every visitor
+RUN node deploy/pack.js web dist && gzip -9 -k dist/index.wasm dist/game.txt dist/index.js
 
 FROM nginx:1.29-alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf

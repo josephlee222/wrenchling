@@ -229,13 +229,13 @@ Next: decided, see below.
 
 ## Moving to Godot (decided 24 December 2026)
 
-The whole game moves to Godot, in `godot/`. Until the move is finished, `site/` and https://wrench.cat2.link stay as they are, and new story and areas wait. The move goes in five steps, each one playable:
+The whole game moves to Godot, in `godot/`. Until the switch, `site/` and https://wrench.cat2.link stayed as they were. The move goes in five steps, each one playable:
 
 1. The practice fights with the Loader, the Courier and the Welder, and all their parts. **Done.**
 2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears. **Done.**
 3. The Foreman and the Magnet arm, and the new rule that a human part never comes back. **Done.**
 4. The scrapyard, with darkness, hearing and glow through walls. **Done.**
-5. What is left: offline play and updates in the browser, old saves. **Done.** Then the switch, which waits for a yes and for the playtest of the scrapyard's speed on the phone.
+5. What is left: offline play and updates in the browser, old saves. **Done.** Then the switch. **Done.**
 
 ### Move, step 1: the practice fights
 
@@ -337,7 +337,7 @@ Lessons:
 Done:
 - **Old saves.** The first time the Godot version runs at an address where the first browser game was played, it takes over its practice fights, its scrapyard and the mouse speed (`godot/scripts/page.gd`, `bring_saves`). It never writes over a save of its own, and it leaves the old ones alone. What is robotic in the old save has no human part any more; what is human still counts as human. The Android app and the Windows program can't read a browser's saves.
 - **Offline play and new versions in the browser.** The title shows "Ready to play offline", "New version: tap to update" and "Add to home screen". The page's half is `godot/tools/web/offline.js`, the game's half is `page.gd`. `deploy/pack.js` and `deploy/sw.js` are the same as for the first game. New in `sw.js`: a file that did not change is not downloaded again, so an update that leaves the engine alone skips its 9.6 MB. On the first visit the page hands the two big files to the saved copy, so nothing is downloaded twice.
-- **The server recipe**, `deploy/godot.Dockerfile`: gets Godot (checked by fingerprint, Intel or ARM), imports and exports the game, packs it, and squeezes the big files once. Not in use yet.
+- **The server recipe**, `Dockerfile`: gets Godot (checked by fingerprint, Intel or ARM), imports and exports the game, packs it, and squeezes the big files once.
 - The same source always gives the same files (`godot/tools/steady.gd`). Without that, every rebuild would have been offered as an 18 MB update.
 - "Opening the scrapyard…" on the screen while it loads the first time.
 - Mouse speed (1 to 9) and full screen on the pause screen, F11 on Windows. Sound, mouse speed, frame rate and full screen are remembered (`godot/scripts/prefs.gd`, `user://settings.json`). The frame rate is hidden until it is switched on.
@@ -352,17 +352,18 @@ Known gaps:
 - The first browser game only hears of a new version when the browser looks for one. In the test browser it did so after switching away and back. The Godot version asks each time it starts.
 - The project is still called "Wrenchling Godot trial" inside, and that name is part of where Godot keeps the saves. To change it, keep the folder with `application/config/custom_user_dir_name`.
 
-### The switch (waits for a yes)
+### The switch (24 December 2026)
 
-1. Merge this branch into `main` with `deploy/godot.Dockerfile` copied over `Dockerfile`. Coolify then builds the Godot version by itself.
-2. `https://wrench.cat2.link/version.txt` shows the new version. On a device that has the first game: open it, wait for "New version", tap it. The saves should be there.
-3. To go back: put the old `Dockerfile` back on `main`. Every device gets the first game again as an update, with the saves it had before the switch.
+The director said yes. Since then `main` holds the Godot version and https://wrench.cat2.link serves it.
+
+- On a device that has the first game: open it, wait for "New version", tap it. If it doesn't come, switch to another app and back. The saves come along.
+- To go back: copy `deploy/first.Dockerfile` over `Dockerfile` on `main`. Every device gets the first game again as an update, with the saves it had before the switch.
 
 ## Putting a new version online
 
-- Push to `main` on GitHub. Coolify rebuilds the site from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and `node deploy/pack.js` prints the version of the code you have.
-- Nothing needs a version number by hand. `deploy/pack.js` lists every file in `site/`, so new files are saved for offline play without any extra step.
-- Load nothing from other sites, or offline play breaks. `node offline.js` in `test/` checks this.
+- Push to `main` on GitHub. Coolify builds the Godot version from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and the build log prints the same one. A version built on another computer can get another number.
+- Nothing needs a version number by hand. `deploy/pack.js` lists every file of the build, so new files are saved for offline play without any extra step.
+- Load nothing from other sites, or offline play breaks. `node godot_site.js` in `test/` checks this, after `godot/tools/build.sh Browser`. `node offline.js` does the same for the first game.
 - A kanji the game has not used before needs `deploy/fonts.py` run again. `node offline.js fonts` says so.
 
 ## Files
@@ -403,7 +404,7 @@ Known gaps:
 - `deploy/pack.js`: makes the published folder; `deploy/sw.js`: the part that answers when there is no connection; `deploy/nginx.conf` and `Dockerfile`: the web server
 - `deploy/icons.js` draws the icons from the boy's model, `deploy/fonts.py` cuts the fonts down
 - `test/`: scripts that play the game in a headless browser
-- `deploy/godot.Dockerfile`, `deploy/get_godot.py`: the server recipe for the Godot version, and the part that downloads Godot
+- `Dockerfile`, `deploy/get_godot.py`: the server recipe for the Godot version, and the part that downloads Godot. `deploy/first.Dockerfile`: the recipe for the first game
 - `godot/tools/page.html`, `godot/tools/web/`: the page around the Godot version, its icons, licences and offline play
 
 ## Adding things

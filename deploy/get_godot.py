@@ -1,4 +1,4 @@
-"""Gets the Godot program for this computer and the one export template that the website needs. Used by deploy/godot.Dockerfile.
+"""Gets the Godot program for this computer and the one export template that the website needs. Used by the Dockerfile.
 
     python3 get_godot.py <folder for the program> <folder for the templates>
 
