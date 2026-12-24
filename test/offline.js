@@ -9,7 +9,7 @@ const web = { root: '', down: false, spoil: null, asked: [], outside: [] };
 const srv = http.createServer((q, r) => {
   if (web.down) return q.socket.destroy(); const u = q.url.split('?')[0], f = path.join(web.root, u === '/' ? 'index.html' : u); web.asked.push(u);
   if (web.spoil && u.endsWith(web.spoil)) { r.setHeader('content-type', 'text/html'); return r.end('<h1>Sign in to this Wi-Fi</h1>'); }
-  if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.setHeader('cache-control', 'no-cache'); r.end(fs.readFileSync(f));
+  if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.setHeader('cache-control', 'no-cache'); r.end(f.endsWith('.html') ? fs.readFileSync(f, 'utf8').replace('</body>', '<script>self.ADDED = 1</script></body>') : fs.readFileSync(f)); // like Cloudflare, it slips its own script into web pages
 });
 const words = p => p.evaluate(() => $('offline').hidden ? '' : $('offline').textContent), READY = 'Ready to play offline';
 const open = async ctx => {
@@ -26,7 +26,7 @@ const TESTS = {
     let p = await open(ctx); await ready(p); check(true, 'the first visit saves the game'); await p.close();
     await cut(ctx, true); web.asked.length = 0;
     p = await open(ctx); check(await words(p) === READY, 'with no connection it opens and says it is ready');
-    const fonts = await p.evaluate(async () => { await Promise.all(['400 40px "Dela Gothic One"', '700 16px "M PLUS Rounded 1c"', '800 16px "M PLUS Rounded 1c"'].map(f => document.fonts.load(f, 'Aあ'))); return [...document.fonts].map(f => f.status); });
+    check(await p.evaluate(() => !self.ADDED), 'the saved page is the published one, without what the web host adds'); const fonts = await p.evaluate(async () => { await Promise.all(['400 40px "Dela Gothic One"', '700 16px "M PLUS Rounded 1c"', '800 16px "M PLUS Rounded 1c"'].map(f => document.fonts.load(f, 'Aあ'))); return [...document.fonts].map(f => f.status); });
     check(fonts.length === 3 && fonts.every(f => f === 'loaded'), 'its own fonts are there: ' + fonts.join()); await p.evaluate(() => R3.render(scene, camera)); await p.screenshot({ path: SHOTS + '/off-title.png' });
     await p.evaluate(() => $('start').click()); const a = await play(p, 3); check(a.mode === 'fight' && a.robots > 0 && a.drawn > 1e4, 'a practice fight runs: ' + JSON.stringify(a));
     await p.evaluate(() => { showTitle(); $('explore').click(); }); const b = await play(p, 3); check(b.mode === 'fight' && b.drawn > 1e4, 'the scrapyard runs: ' + JSON.stringify(b)); await p.screenshot({ path: SHOTS + '/off-yard.png' });

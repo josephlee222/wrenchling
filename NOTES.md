@@ -131,6 +131,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - three.js and the fonts are now part of the game. Nothing is loaded from other sites. The fonts are cut down to the characters the game uses: 127 KB for all three.
 - The first visit saves the whole game on the phone (about 1.5 MB). From then on it always starts from that copy, with or without a connection. The title screen says "Ready to play offline" once it is saved.
 - A new version is fetched in the background while the old one is played. The title screen then shows "New version: tap to update". Closing the game completely and opening it again also switches over. Saves are kept.
+- Cloudflare sits in front of the server and adds its own scripts to web pages. The saved copy is made from `index.raw`, a copy of the page that Cloudflare leaves alone.
 - Every file is checked against its fingerprint before it is kept, so a Wi-Fi login page or a half-finished update can't end up in the saved copy.
 - It can be added to the home screen, with its own icon, and then opens without the browser's bars.
 - Saves belong to the address they were made at. Progress from the old Claude link does not appear here.

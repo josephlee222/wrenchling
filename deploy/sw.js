@@ -6,10 +6,11 @@ const CACHE = 'wrenchling-' + VERSION, HOME = new URL('index.html', registration
 
 const hex = buffer => [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, '0')).join('');
 async function fetchFile(cache, name, hash) {
-  const r = await fetch(`${name}?v=${hash.slice(0, 12)}`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${name}: ${r.status}`);
+  const page = name.endsWith('.html'), from = page ? name.replace(/html$/, 'raw') : name; // Cloudflare adds its own scripts to web pages on the way, so the page is fetched from a copy it leaves alone
+  const r = await fetch(`${from}?v=${hash.slice(0, 12)}`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${name}: ${r.status}`);
   const body = await r.arrayBuffer();
   if (hex(await crypto.subtle.digest('SHA-256', body)) !== hash) throw new Error(`${name} is not the published file`); // a Wi-Fi login page, or a half-published update
-  await cache.put(new URL(name, registration.scope).href, new Response(body, { headers: { 'content-type': r.headers.get('content-type') || '' } }));
+  await cache.put(new URL(name, registration.scope).href, new Response(body, { headers: { 'content-type': page ? 'text/html; charset=utf-8' : r.headers.get('content-type') || '' } }));
 }
 
 // All files or none: if one fails, this version is dropped and the one already on the device carries on.
