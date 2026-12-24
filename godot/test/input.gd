@@ -115,6 +115,9 @@ func hold(id: String, seconds: float, touch := false) -> void: ## presses it and
 	await settle()
 
 
+func data_turn(a: float, b: float) -> float: return root.get_node("Data").turn(a, b)
+
+
 func settle() -> void: for i in 3: await process_frame
 
 
@@ -213,6 +216,70 @@ func _run() -> void:
 	first = game.foe
 	pad(JOY_BUTTON_DPAD_RIGHT, true); pad(JOY_BUTTON_DPAD_RIGHT, false)
 	check("the D-pad goes to the next robot", game.foe != first)
+
+	print("The scrapyard")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://yard.json"))
+	fight.enter_yard(true)
+	var yard: Node = game.yard
+	go(1.5)
+	was = Vector2(boy.px, boy.pz)
+	key(KEY_W, true); go(0.3); key(KEY_W, false); go(0.02)
+	check("W walks", Vector2(boy.px, boy.pz).distance_to(was) > 0.6)
+	var turn: float = game.view.yaw
+	move(Vector2(100, 0)); go(0.02)
+	check("moving the mouse looks round (%.2f)" % (game.view.yaw - turn), absf(game.view.yaw - turn + 0.28) < 0.03)
+	turn = game.view.yaw
+	go(3.0)
+	check("and it stays that way while he stands still", absf(game.view.yaw - turn) < 0.01)
+	var high: float = game.view.position.y
+	move(Vector2(0, 100)); go(0.1)
+	check("up and down too (%.1f, %.1f)" % [high, game.view.position.y], game.view.position.y > high + 0.3)
+	for e in [[JOY_AXIS_RIGHT_X, 1.0], [JOY_AXIS_RIGHT_X, 0.0]]:
+		turn = game.view.yaw
+		var m := InputEventJoypadMotion.new()
+		m.axis = e[0]; m.axis_value = e[1]
+		send(m)
+		go(0.3)
+		check("the right stick looks round, or doesn't", (absf(game.view.yaw - turn) > 0.5) == (e[1] != 0.0))
+	boy.yaw = 0.0
+	game.view.yaw = 1.2; game.view.behind(); boy.act = null
+	click(MOUSE_BUTTON_LEFT, true); click(MOUSE_BUTTON_LEFT, false); go(0.05)
+	check("a click hits where he looks (%.2f)" % boy.yaw, absf(data_turn(boy.yaw, game.view.yaw + PI)) < 0.3)
+	yard.cleared.loader = true
+	yard.stand_up(-23.6, 87.4); go(0.1)
+	check("there is a workbench button", hud._use.visible and hud._use.text.contains("E"))
+	key(KEY_E, true); key(KEY_E, false); await settle()
+	check("E goes to the workbench", game.mode == "bench")
+	key(KEY_ESCAPE, true); key(KEY_ESCAPE, false); await settle()
+	check("Esc goes back to the yard", game.mode == "fight" and game.yard == yard)
+	go(0.1)
+	pad(JOY_BUTTON_B, true); pad(JOY_BUTTON_B, false); await settle()
+	check("B on a gamepad does too", game.mode == "bench")
+	hud.next_pressed.emit(); go(0.1)
+	hud.phone = true; hud.uses = "touch"; root.size = Vector2i(824, 1560); hud.layout(); go(0.05)
+	finger(0, middle(hud._use), true); finger(0, middle(hud._use), false); await settle()
+	check("and so does a tap", game.mode == "bench")
+	hud.next_pressed.emit(); go(0.1)
+	turn = game.view.yaw
+	finger(0, Vector2(300, 400), true); drag(0, Vector2(330, 400)); drag(0, Vector2(360, 400)); go(0.02); finger(0, Vector2(360, 400), false)
+	check("a drag on the right looks round (%.2f)" % (game.view.yaw - turn), game.view.yaw - turn < -0.1)
+	yard.cleared = {}
+	yard.stand_up(-30, 101); go(0.2)
+	spot = game.view.unproject_position(yard.live.loader.robots[0].part_at("body"))
+	finger(0, spot, true); go(0.05); finger(0, spot, false)
+	check("a robot far away can't be picked", game.foe == null)
+	for p in [["L", "volt"], ["R", "swift"], ["legs", "swiftLegs"]]: game.worn[p[0]] = p[1] # they notice him later now
+	yard.stand_up(-28, 92.0); go(0.1)
+	key(KEY_Q, true); key(KEY_Q, false)
+	check("Q picks one that is close", game.foe != null)
+	key(KEY_Q, true); key(KEY_Q, false)
+	check("and lets go of it, as long as it hasn't seen him", game.foe == null)
+	hud.pause(true); await settle()
+	hud.pause(false)
+	fight.show_title()
+	check("the title is the practice game again", game.yard == null and game.mode == "title")
+	game.new_game() # whatever an earlier test has saved
+	hud.phone = false; hud.uses = "keys"; root.size = Vector2i(1280, 720); hud.layout()
 
 	print("The workbench with a mouse and keys")
 	var data: Node = root.get_node("Data")

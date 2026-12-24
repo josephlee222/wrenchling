@@ -450,7 +450,8 @@ func _next_robot() -> void: ## the next one round, closest first
 	if all.is_empty() or (Game.mode != "fight" and not Game.foe): return
 	if Game.foe and not Game.foe.awake and all.back() == Game.foe: # it hasn't seen him, so he can still leave it alone
 		Game.foe = null
-		return Sound.play("tap")
+		Sound.play("tap")
+		return
 	var next: Robot = all[(all.find(Game.foe) + 1) % all.size()]
 	if next != Game.foe: _aim_at(next, "body")
 
@@ -579,7 +580,9 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 	clicked = false
 	if Rect2(_pause.position, _pause.size).grow(6).has_point(p): return pause(true)
 	if _tear.visible and Rect2(_tear.position, _tear.size).grow(10).has_point(p): return Game.boy.tear()
-	if _use.visible and Rect2(_use.position, _use.size).grow(10).has_point(p): return use_pressed.emit()
+	if _use.visible and Rect2(_use.position, _use.size).grow(10).has_point(p):
+		use_pressed.emit()
+		return
 	for b: Widgets.PartButton in _foe:
 		if b.visible and not b.gone and Rect2(b.position, b.size).grow(3).has_point(p):
 			Game.part = b.part

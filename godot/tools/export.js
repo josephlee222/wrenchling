@@ -165,8 +165,39 @@ function scripted([c, PLAIN]) {
   Math.random = dice; return log;
 }
 
+// ---------- scripted walks through the scrapyard ----------
+// from: where he starts. do: [x, z] walks there, for 9 seconds at most, a word and seconds does that: wait, an arm (L or R: keeps using it), dodge (then on with the next), or run (keeps pushing in a direction)
+const ALL = ['loader', 'courier', 'welder', 'pack', 'patrol', 'visitors'];
+const WALKS = [
+  { name: 'home', from: [-30, 98], cleared: ALL, do: [[-39.5, 96], [-40, 86], [-33, 84], [-23, 82], [-20, 92], ['R', 1.2], [-22, 95], ['R', 2], [-38.6, 91], ['R', 2], [-41, 93.2], ['R', 1.5], [-28, 78], ['dodge', .4], ['run', 1.5, 0, -1], ['run', 1.5, 1, -.3], ['run', 1.5, -1, -.3]] },
+  { name: 'wall', from: [-28, 82], cleared: ALL, worn: { R: 'breaker' }, do: [[-27.4, 78.4], ['R', 3], [-25.5, 69], [-24, 60], ['dodge', .4], [-34, 66], [-33, 50], [-19, 47], [-12, 53]] },
+  { name: 'gates', from: [-14, 54], cleared: ALL, worn: { R: 'swift', L: 'volt' }, do: [[-10.8, 51.2], ['R', 3], [-5, 46.5], [2, 49], [14, 43.4], ['L', 3], [19, 44.3], [25, 45], [26.5, 48], [14, 43.4], [4, 33], [4.4, 29.6], ['L', 3], [0, 38]] },
+  { name: 'climb', from: [-30, 87], cleared: ALL, worn: { R: 'magnet' }, do: [[-34, 88], ['R', .3], ['wait', 1.2], ['run', .5, 1, .5], ['run', 1.5, -.5, -1], ['run', 2.5, 1, 0], ['wait', 1]] },
+  { name: 'way-out', from: [0, 6], cleared: [...ALL, 'ambush', 'boss'], open: ['wall', 'cables', 'gate'], worn: { L: 'magnet' }, do: [[-7.6, 4.4], ['L', .3], ['wait', 1.2], ['run', 3, -.87, .5], ['wait', .5]] },
+  { name: 'seen', from: [-30, 101], worn: { R: 'swift', L: 'volt' }, do: [[-29.5, 93], ['wait', .5], [-37, 96], ['wait', 3]] },
+  { name: 'sneak', from: [-30, 101], worn: { R: 'swift', L: 'volt', legs: 'swiftLegs' }, do: [[-29, 91.5], ['R', 4], ['L', 4]] },
+  { name: 'escape', from: [-25, 67], open: ['wall'], cleared: ['loader'], do: [[-24.6, 61], ['wait', 1.5], [-25.5, 69], [-28.4, 82], [-30, 92], ['wait', 3]] },
+  { name: 'fight', from: [-28, 93], worn: { R: 'breaker' }, do: [[-28, 87.93], ['R', 6], ['L', 4], ['dodge', .4], ['R', 6]] }
+];
+function walked([c, PLAIN]) {
+  let clock = 1000; performance.now = () => clock; enterYard(); const w = { ...PLAIN, ...c.worn }; for (const k of EXTRA) { G.owned[k] = true; G.cond[k] = 100; } G.arms = { L: w.L, R: w.R }; for (const s of SINGLE) G[s] = w[s]; wearAll();
+  Object.assign(P, { buf: null, chain: { L: null, R: null }, dodgeCd: 0, headCd: 0, extra: 0, calm: 0, step: 0, blink: 2, pressT: { L: -9, R: -9 }, sharp: 0 }); G.hints = { move: 1 }; G.time = 0; G.scrap = 0; const dice = Math.random; Math.random = () => .5;
+  Y.cleared = Object.fromEntries((c.cleared || []).map(k => [k, 1])); Y.open = Object.fromEntries((c.open || []).map(k => [k, 1])); Y.found = {}; standUp(c.from); for (const n of JOINTS) boy.J[n].rotation.set(0, 0, 0);
+  const log = []; let n = 0, i = 0;
+  for (let t = 0; n < c.do.length; t++, i++) {
+    const d = c.do[n], go = (x, z) => { const l = Math.hypot(x, z) || 1, C = Math.cos(G.cam.yaw), S = Math.sin(G.cam.yaw); input.x = (x * C - z * S) / l; input.y = (x * S + z * C) / l; }; let over;
+    if (typeof d[0] === 'number') { const x = d[0] - P.p.x, z = d[1] - P.p.z; over = Math.hypot(x, z) < .5 || i > 540; if (!over) go(x, z); }
+    else { over = i >= d[1] * 60; input.x = input.y = 0; if (!over) { if (d[0] === 'run') go(d[2], d[3]); if (d[0] === 'dodge' && !i) { const m = c.do[n + 1]; go(typeof m[0] === 'number' ? m[0] - P.p.x : 0, typeof m[0] === 'number' ? m[1] - P.p.z : 1); dodge(); } if (d[0] === 'L' || d[0] === 'R') { if (w[d[0]] === 'breaker') { if (P.act?.kind === 'charge') { if (P.act.t > .62) release(d[0]); } else if (!P.act) press(d[0]); } else if (!P.held[d[0]]) press(d[0]); } } }
+    if (over) { release('L'); release('R'); input.x = input.y = 0; n++; i = -1; }
+    clock += 1000 / 60; step(1 / 60);
+    if (t % 15 === 14) { const near = G.robots.filter(q => q.awake && q.dist() < 20); log.push({ n: [P.p.x, P.p.z, P.p.y, P.yaw, P.hp, G.cam.yaw, G.scrap, ...near.flatMap(q => [q.x, q.z, q.yaw])].map(v => +v.toFixed(5)), s: [G.mode, P.act?.kind || '-', Object.keys(Y.live).filter(k => Y.live[k].awake).join('+'), Object.keys(Y.open).sort().join('+'), Object.keys(Y.found).sort().join('+'), Y.near?.bench || '-', near.map(q => q.st).join('+')] }); }
+    if (!['fight', 'ko'].includes(G.mode)) break;
+  }
+  Math.random = dice; return log;
+}
+
 (async () => {
-  const [what, ...names] = process.argv.slice(2); // nothing for everything, or only one of 'models', 'yard' (the models and the data of the scrapyard), 'fights'. After 'fights': the names of the only ones to do again
+  const [what, ...names] = process.argv.slice(2); // nothing for everything, or only one of 'models', 'yard' (the models and the data of the scrapyard), 'fights', 'walks'. After the last two: the names of the only ones to do again
   const yard = async p => { const { out, textures, data } = await p.evaluate(scrapyard); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); for (const k in out) put(`models/${k}.glb`, glb(out[k])); put('data/yard.json', JSON.stringify(data, null, 1)); };
   if (what === 'yard') await run({ w: 412, h: 780 }, async p => { await p.evaluate(collect); await p.evaluate(models); await yard(p); });
   if (!what || what === 'models') {
@@ -184,5 +215,6 @@ function scripted([c, PLAIN]) {
       const log = await p.evaluate(scripted, [c, PLAIN]); put(`data/check/${c.name}.json`, JSON.stringify({ ...c, worn: { ...PLAIN, ...c.worn }, log })); for (const e of log) for (const t of e.s) seen[t] = 1; console.log(c.name, log.length, log.at(-1).s.join(' '));
     }); })); console.log('happened in these fights: ' + Object.keys(seen).join(' '));
   }
+  if (!what || what === 'walks') for (const c of WALKS.filter(c => !names.length || names.includes(c.name))) await run({ w: 412, h: 780 }, async p => { const log = await p.evaluate(walked, [c, PLAIN]); put(`data/walks/${c.name}.json`, JSON.stringify({ ...c, worn: { ...PLAIN, ...c.worn }, log })); console.log(c.name, log.length, log.at(-1).s.join(' ')); });
   console.log('done');
 })();

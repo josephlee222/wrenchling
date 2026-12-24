@@ -234,8 +234,8 @@ The whole game moves to Godot, in `godot/`. Until the move is finished, `site/` 
 1. The practice fights with the Loader, the Courier and the Welder, and all their parts. **Done.**
 2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears. **Done.**
 3. The Foreman and the Magnet arm, and the new rule that a human part never comes back. **Done.**
-4. The scrapyard, with darkness, hearing and glow through walls.
-5. What is left (offline play and updates in the browser, chimney smoke, blinking lamps, old saves), then the switch.
+4. The scrapyard, with darkness, hearing and glow through walls. **Done.**
+5. What is left (offline play and updates in the browser, old saves, the speed of the scrapyard on the phone), then the switch.
 
 ### Move, step 1: the practice fights
 
@@ -307,6 +307,31 @@ Known gaps:
 
 Lessons:
 - `foreman-stand` and similar fights must not sit on a knife edge (two feet at the same distance), or the two versions pick differently.
+
+### Move, step 4: the scrapyard
+
+Done:
+- The whole scrapyard: four yards, three side rooms, the dark depot, every gate, crate, find and container, robots that notice him, the ambush, the boss at the quay, and the way out. "Enter the scrapyard" on the title, with a saved game of its own (`user://yard.json`).
+- `tools/export.js yard` carries over the models (`models/scrapyard.glb` in 18 pieces, `models/things.glb`) and all data (`data/yard.json`). The code is new: `terrain.gd` (where he can walk), `thing.gd` (what he can hit), `yard.gd` (robots, finds, goals, saves), `shelter.gd` (roofs that turn to glass), `life.gd` (gulls, chimney smoke, blinking lamps, washing, wind turbines; also used at the quay).
+- What differs from the browser game is data, under `yard` in `data/rules.json`:
+  - The jammed shutter also gives way to a Breaker arm (a tenth of its damage counts, about three seconds of smashing). In the browser game only the Breaker head opens it. With permanent parts that would have cost him his eyes and ears for good, only to see one room.
+  - The list of goals follows from that: the shutter and the depot first, the Swift ears and the Tracker eyes last. If his head has no place for them, he isn't sent there.
+- Volt eyes glow through walls and see in the dark, Swift ears hear buried things. The glow uses the stencil buffer: he and the robots mark where they are drawn (`toon_front.gdshader`), and the glow stays off those spots (`glow.gdshader`).
+- Looking round: mouse, a drag on the right half of the phone, or the right stick. The workbench is a button, E, or B on a gamepad.
+- A shut gate no longer ends up between the camera and him. In the browser game it can.
+- "Try it first" works from the workbenches in the yard and comes back to the same one.
+
+Checked by script: 9 scripted walks give the same result as the browser game at 595 of 595 moments (`test/walks.gd`, data from `tools/export.js walks`), and the 42 fights still do at 4,913 of 4,913. A scripted player finishes the whole route with only his arms replaced, goes back for the depot, and the saved game loads the same (`test/yard.gd`: `route`, `rules`, `wander`). All controls (`test/input.gd`). Pictures at phone and PC size (`test/yard_look.gd`). The browser version starts and enters the scrapyard in a test browser.
+
+Not checked: a real phone or PC, how it feels, how fast it runs, sound by ear. At most about 320,000 triangles are in view, about as many as in the browser game, and shadows add up to 143,000.
+
+Known gaps:
+- The first time he enters the scrapyard, everything for it is loaded at once. On a phone that may take a moment, and nothing on the screen says so.
+- Saves from the browser game can't be opened yet (step 5).
+
+Lessons:
+- Two test programs at the same time share the saved games. Run the ones that save one after another.
+- An untyped `return f()` stops with an error if f gives nothing back.
 
 ## Putting a new version online
 
@@ -395,4 +420,5 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node offline.j
 - Upgrades can always be undone for the full price, so trying things out never costs anything (24 December 2026).
 - Set-ups need no extra button on the fight screen (24 December 2026).
 - In the Godot version robotic upgrades are permanent: a human part can't come back once it is replaced. One robotic part can still be swapped for another. Both decided by the director (24 December 2026).
+- In the Godot version a Breaker arm also opens the jammed shutter: a proposal, still open to change (24 December 2026).
 - Holding a button to confirm, trying a part first, switching parts off, and the Breaker head ending eyes and ears for good are proposals, still open to change (24 December 2026).

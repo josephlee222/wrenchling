@@ -63,7 +63,9 @@ func _ready() -> void:
 		if Game.trying: Game.try_done()
 		show_title())
 	Game.hud.boss_pressed.connect(func() -> void:
-		if Game.yard: return Game.yard.skip_to_boss()
+		if Game.yard:
+			Game.yard.skip_to_boss()
+			return
 		Game.round_no = Data.boss + 1
 		Game.meet = []
 		open_bench("Skipped to the boss, for testing."))
