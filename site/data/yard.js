@@ -1,7 +1,9 @@
 // The scrapyard you explore: where you can walk, what stands in the way, who lives there and what is hidden in it.
 // Run by yard.js, drawn by art-yard.js. Positions are metres: +x is east, +z is south, and the sea is in the north.
 //
-// places:  round yards. look: which walls stand round it. roads: straight ways between them (from, to, half their width).
+// places:  round yards. look: which walls stand round it (LOOKS in art-yard.js). roads: straight ways between them (from, to, half their width).
+//          floor: a concrete floor. tint: its colour (none: bare earth). less: how far it stays from the walls. marks: what is painted or
+//          spilt on it: picture (DECALS in art-decals.js), x and z from the middle, width, turn.
 // things:  everything you can hit. kind names an entry in KINDS below. `road` puts it across a road, `t` of the way along it.
 //          id is how the save remembers it. shutFor: closes again while that group is fighting.
 // ledges:  metal containers to climb with the Magnet arm: middle, width, depth and height. They face the middle of their place.
@@ -12,6 +14,9 @@
 //          spare: only there while you still need the part it gives, and it never turns up while you are looking.
 // goals:   what to do next, in order. A goal is over once you own the part, opened the thing, picked up the find or beat the group in `until`.
 //          at: where the arrow points, or a list of groups: it points to the first of them that is there. wear: the part you need for it.
+// The rest only makes it look good, apart from props, which you bump into. Each list says next to its name what its entries hold.
+// Models have names from art-scrap.js and art-place.js. Keep scenery 3 metres away
+// from where you can walk, or the camera can end up inside it.
 'use strict';
 const KINDS = { // arm: the only part that works on it. hint: shown when you stand near. say: when you use the wrong arm
   crate: { hp: 12, r: .55, block: .85, top: .6, scrap: 4, again: true },
@@ -26,19 +31,29 @@ const KINDS = { // arm: the only part that works on it. hint: shown when you sta
 const YARD = {
   start: { x: -30, z: 98 }, notice: 9.5, perPart: 1.3, least: 4.5, // robots see you from this far, less for every robotic part you wear
   places: {
-    home: { name: 'Home yard', jp: '作業場', x: -30, z: 92, r: 11, look: 'tin' },
-    lanes: { name: 'Container yard', jp: '集積場', x: -24, z: 58, r: 12, look: 'boxes' },
-    power: { name: 'Power yard', jp: '変電所', x: 4, z: 42, r: 11, look: 'fence' },
+    home: { name: 'Home yard', jp: '作業場', x: -30, z: 92, r: 11, look: 'tin',
+      floor: { tint: 0xf3e9dc, marks: [['chalk', -6.2, 3.4, 2.4, .5], ['manhole', 5.2, -3.4, 1.2], ['puddle', 6.2, 5.2, 3, .4], ['oil', -3.4, -4.6, 2.2, 1], ['cracks', 3.4, 2.4, 2.8], ['cracks', -7.6, -2.2, 2.4, 2], ['arrow', 1.4, -7.4, 1.1], ['tracks', 2.6, -3.6, 1.7, -.1], ['leaves', -4.6, 8.2, 1.8]] } },
+    lanes: { name: 'Container yard', jp: '集積場', x: -24, z: 58, r: 12, look: 'boxes',
+      floor: { tint: 0xc9c1c6, marks: [['bay', -6.6, -5.4, 4.2, .4], ['bay', 5.4, 5.6, 4.2, .4], ['hazard', -3.2, 8.6, 5, .25], ['skid', 5.2, -4.2, 5, 1], ['tracks', -1.8, 4.6, 1.7, -.2], ['tracks', -3, -5, 1.7, .3], ['puddle', 7.6, .8, 2.8, 1.4], ['oil', -6.8, 3, 2.4, 2], ['cracks', 1.8, -8, 2.8, 1], ['arrow', 8.2, -3.4, 1.2, -.86]] } },
+    power: { name: 'Power yard', jp: '変電所', x: 4, z: 42, r: 11, look: 'fence',
+      floor: { tint: 0xe4dcd4, less: 2, marks: [['hazard', -.6, -8, 5], ['bolt', -5.4, 4.6, 2.6, .3], ['cracks', 4.6, 3.8, 2.8], ['puddle', -5, -3.6, 3, .8], ['gravel', 7.6, 1.8, 2.6], ['gravel', -7.8, 5.8, 2.6, 2], ['oil', 1.8, -3.8, 2, 1], ['tracks', -.7, -5.2, 1.7, .05]] } },
     quay: { name: 'The quay', jp: '埠頭', x: 0, z: 0, r: 12.6 },
-    shed: { name: 'Old garage', jp: '車庫', x: -48, z: 94, r: 4.5, look: 'tin' },
-    stacks: { name: 'Car stacks', jp: '廃車', x: -46, z: 60, r: 7.5, look: 'tin' },
-    store: { name: 'Cable store', jp: '倉庫', x: 23, z: 45, r: 5, look: 'fence' },
-    depot: { name: 'Dark depot', jp: '暗所', x: 0, z: 88, r: 8.5, look: 'dark', dark: true }
+    shed: { name: 'Old garage', jp: '車庫', x: -48, z: 94, r: 4.5, look: 'tin',
+      floor: { tint: 0xd3cac6, less: .5, marks: [['oil', -1.4, 1.2, 2.4], ['oil', 1.2, -2.2, 1.7, 2], ['skid', .2, -.4, 3.4, 4.6], ['leaves', 2.4, 2.8, 1.4]] } },
+    stacks: { name: 'Car stacks', jp: '廃車', x: -46, z: 60, r: 7.5, look: 'tin',
+      floor: { marks: [['tracks', 2.8, -.4, 1.7, 1.6], ['tracks', -1.8, -.6, 1.7, 1.45], ['oil', -3.2, 3.6, 2.8], ['skid', 2.2, 3.6, 4.2, 2], ['gravel', 4.6, -3.8, 2.8], ['gravel', -4.6, -3.4, 2.4, 1], ['puddle', .8, -4.8, 2.6, .3]] } },
+    store: { name: 'Cable store', jp: '倉庫', x: 23, z: 45, r: 5, look: 'fence',
+      floor: { tint: 0xe0d9d2, less: .6, marks: [['bay', 1.2, -1.6, 2.8], ['cracks', -1.8, 2.2, 2.2], ['oil', 2.2, 2.4, 1.6]] } },
+    depot: { name: 'Dark depot', jp: '暗所', x: 0, z: 88, r: 8.5, look: 'dark', dark: true,
+      floor: { tint: 0xb9b2c0, less: .6, marks: [['bay', -3.4, -3.6, 3.6, .2], ['bay', 3.2, 3.4, 3.6, .2], ['hazard', -5.6, .9, 3.6, 1.45], ['oil', 3, -3.4, 2.6], ['cracks', -2.6, 4, 2.8], ['tracks', -2.6, .6, 1.6, 1.45], ['puddle', 5, -.4, 2.6, 1]] } }
   },
   roads: {
     north: [-28.5, 83, -25.5, 69, 2.5], east: [-13.5, 53.5, -5, 46.5, 2.5], sea: [3.4, 32.5, 2, 11, 2.7],
     toShed: [-40, 93, -45, 94, 1.9], toStacks: [-35, 59, -40, 59.6, 2.2], toStore: [14, 43.4, 19, 44.3, 1.9], toDepot: [-19.6, 91, -8, 89, 1.9]
   },
+  props: [ // loose things you bump into: model, x, z and how thick it is
+    ['barrel', -26.65, 102.32, .5], ['barrel', -28.87, 102.79, .5], ['tyres', -38.78, 98.38, .5], ['tyres', -31.13, 81.21, .5], ['tyres', -19.08, 68.78, .5], ['barrel', -52.22, 92.96, .5], ['tyres', -45.53, 90.42, .5], ['tyres', -51.39, 65, .5], ['tyres', 7.23, 92.18, .5], ['tyres', 0, 96.35, .5], ['barrel', 7.23, 83.83, .5], ['barrel', -25.66, 80.97, .5], ['tyres', -24.7, 76.49, .5], ['barrel', -29.78, 77.75, .5], ['tyres', -13.23, 50.23, .5], ['barrel', 5.62, 27.38, .5], ['tyres', 5.47, 25.06, .5], ['tyres', 0.68, 30.03, .5], ['tyres', -15.21, 88.47, .5], ['barrel', -12.99, 88.08, .5]
+  ],
   benches: { home: [-23, 86.5], lanes: [-17.5, 51, 'wall'], power: [8.4, 37, 'cables'], quay: [8.4, -8.2, 'boss'] }, // where you stand, and what has to be open or beaten first
   things: [
     { id: 'wall', kind: 'wall', road: 'north', t: .45 }, { id: 'cables', kind: 'cables', road: 'east', t: .5 }, { id: 'gate', kind: 'fuse', road: 'sea', t: .25, shutFor: 'boss' },
@@ -87,5 +102,19 @@ const YARD = {
     { until: 'shutter', text: 'Fit the Breaker head, then headbutt the jammed shutter in the home yard.', wear: 'breakerHead', at: [-14.9, 90.2] },
     { until: 'battery2', text: 'Fit the Volt eyes and look round the dark depot.', wear: 'voltEyes', at: [0, 88] }
   ],
+  // what only makes it look good. scenery: model (see art-place.js), x, z, and how it is turned, tinted and sized. room: how far it reaches
+  scenery: [
+    ['busHome', -39.6, 77.4, { room: 7.4 }], ['house', -30, 109, { turn: 3.14, room: 6 }], ['tower', -13.6, 102, { tint: 0xd7e0e2, turn: 3.9 }],
+    ['gantry', -24, 58, { turn: -.257, room: 1 }], ['crusher', -59.4, 60, { turn: 1.57, room: 4.4 }], ['claw', -57.6, 70.6, { turn: 3.3, room: 3 }], ['cubes', -54.4, 49.6, { turn: .6, room: 4 }], ['carTower', -45, 48.4, { room: 3.2 }], ['carTower', -37.4, 70.4, { turn: 1.1, room: 3 }],
+    ['shop', -58.4, 94.4, { turn: 1.57, room: 5 }], ['rack', 27.6, 54.4, { turn: 3.6, room: 3.4 }], ['spools', 31.4, 42.6, { turn: -1.57, room: 3 }], ['rack', 20.6, 35.4, { turn: .25, room: 3.4 }],
+    ['pylon', 15.4, 29.6, { turn: .5, room: 3.4 }]
+  ],
+  horizon: [ // the same, for what stands far away and can always be seen
+    ['pylon', 46, 44, { turn: 1.2, room: 4 }], ['pylon', 78, 62, { turn: 1.2, room: 4 }],
+    ['factory', 74, 98, { turn: -2.2, room: 20 }], ['cooling', 56, 74, { room: 9 }], ['cooling', 70, 66, { room: 9 }], ['turbine', -92, 40, { turn: 1.2, room: 10 }], ['turbine', -104, 66, { turn: 1.2, room: 10 }], ['turbine', -88, 92, { turn: 1.2, room: 10 }]
+  ],
+  wires: [[[15.4, 29.6], [46, 44], 9.4, 2.4], [[46, 44], [78, 62], 9.4, 2.4]], // from, to, how high, how far they hang down
+  lanterns: [[[-34.6, 79.6], [-19.2, 85.4], 5.2, 1.1, 3.6], [[-34.6, 79.6], [-41.5, 91], 5.2, 1, 4]], // the same, and the height of the far end
+  life: { gulls: [-6, 13, 14], smoke: [[-37, 9.8, 77, .3], [59.4, 24, 88.3, 1.6], [57.4, 19, 85.2, 1.4], [56, 17.4, 74, 2.4, 1.5], [70, 17.4, 66, 2.4, 1.5]], blink: [[15.4, 15.4, 29.6], [46, 15.4, 44], [-57.6, 10.6, 70.6]], cloth: [[-31.2, 4.7, 106.2, 0, 5], [-40.6, 5.1, 80, 0, 4]], turbine: [[-92, 40, 1.2], [-104, 66, 1.2], [-88, 92, 1.2]] },
   after: 'You can leave any time. Steel plates, side gates, crates and the ground itself may still hide something.'
 };

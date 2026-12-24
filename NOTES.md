@@ -162,6 +162,27 @@ Known gaps:
 
 Next: a fuller look for two matching arms, and the first chapter of the story with the rail hub. Both are proposals in the concept doc.
 
+## Step 10: a better scrapyard (24 December 2026)
+
+Done:
+- Every yard, road and the quay rebuilt in the same style as the boy and the robots. Nothing you play with moved: the same paths, gates, hiding places, loose tyres and barrels, and the fights are identical over 448 checkpoints.
+- Scrap you can recognise: cars, vans, small trucks, a bus, fridges, washing machines, televisions, engines, bath tubs, crushed cars and bits of the robots themselves.
+- Walls patched together from rusty sheets, planks, concrete blocks, boards and wire fences, with posters, warning signs, scribbles, rust and grass.
+- Each yard has its own look:
+  - Home yard: an old bus to live in with strings of lanterns, a house with washing on the line, a water tower.
+  - Container yard: named shipping containers and a gantry crane over the yard.
+  - Power yard: transformers behind a wire fence, pylons with hanging cables.
+  - Car stacks: a crusher, a claw and towers of cars on bare earth.
+  - Old garage, cable store and dark depot: a repair shop, racks and cable drums, and a hall with broken windows all round.
+  - The quay: a container ship, a harbour crane, a lighthouse and gulls.
+- Gates show which part opens them: a fist, a blade, a bolt or a headbutt is painted on them, in the colour of that part.
+- Concrete floors with painted bays, cracks, oil, puddles and tyre tracks. Hills, a factory, cooling towers and wind turbines in the distance, with smoke, turning blades and blinking lamps.
+- Everything painted or stuck on shares one picture, so it costs one extra draw for each part of the yard.
+
+Known gaps:
+- Not seen on a real phone yet. The busiest view went from 244,000 to about 308,000 triangles and from 168 to 189 draws. Building the yard takes about 0.2 seconds longer on the test machine, once, when you enter it.
+- Gulls, smoke and lamps are only for show.
+
 ## Putting a new version online
 
 - Push to `main` on GitHub. Coolify rebuilds the site from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and `node deploy/pack.js` prints the version of the code you have.
@@ -182,8 +203,12 @@ Next: a fuller look for two matching arms, and the first chapter of the story wi
 - `site/data/fights.js`: which robots are in each fight, and tips
 - `site/data/yard.js`: the scrapyard: yards, roads, gates, containers, robots, things to find, goals. The top of the file explains every entry
 - `site/yard.js`: exploring: walking, climbing, gates, crates, robots that notice you, goals, workbenches, its save
-- `site/art-yard.js`: how the yards, gates, containers and finds look, and the shape you can walk in
-- `site/art.js`: colours, the toon look, his scarf and the scrapyard, all built in code
+- `site/art-yard.js`: puts the yards together from the lists in `data/yard.js`, the gates, containers and finds, and the shape you can walk in
+- `site/art-world.js`: the sky, the sea, the ground, the quay, the view in the distance, and small things that move
+- `site/art-place.js`: walls, buildings, machines, landmarks and plants
+- `site/art-scrap.js`: cars, small scrap and heaps, and `KIT`, `kit` and `place`, which keep the models and copy them into the scenery
+- `site/art-decals.js`: signs, posters, scribbles, stains and tracks, all on one shared picture
+- `site/art.js`: colours, the toon look and his scarf
 - `site/art-shapes.js`: the shapes that the boy and the robots are built from: soft forms, metal plates, pistons, hoses, bolts, stripes and chipped paint
 - `site/data/setups.js` and `site/setups.js`: which parts set each other up, and the code that runs them
 - `site/data/tuning.js` and `site/tuning.js`: upgrades and bonuses, and how they change a part
@@ -218,6 +243,11 @@ Next: a fuller look for two matching arms, and the first chapter of the story wi
 - New giant: like a robot, with `giant: true` and the extra entries explained at the top of `data/foreman.js`.
 - New fight: add a line in `data/fights.js`.
 - More scrapyard: a new yard is a line in `places` and `roads` in `data/yard.js`, and the walls, ground and junk around it build themselves. Robots, gates, crates, containers, finds and goals are lists in the same file. A new kind of obstacle is an entry in `KINDS` plus a model in `makeThing` in `art-yard.js`.
+- New model for the scenery: an entry in `KIT` in `art-scrap.js` or `art-place.js`. Its grey and white parts take the tint you give it. Pass `...PLAIN` for small details that need no ink line, and use `iron` for corrugated sheets, because both are much cheaper to draw.
+- New landmark: a line in `scenery` in `data/yard.js`, or in `horizon` if it stands far away. A loose thing to bump into: a line in `props`. Wires, lanterns, smoke, washing and lamps have their own lists there.
+- New kind of yard: an entry in `LOOKS` in `art-yard.js` that says which walls stand round it and what towers over them, then use its name as `look`.
+- New sign, poster or stain: a `D(...)` line in `art-decals.js`, then its name in `marks` on a floor, in `STUCK` for the walls, or `.stick(...)` on a model.
+- `node heavy.js` in `test/` says how much there is to draw. Keep the busiest view near 300,000 triangles.
 - `test/ext.js` adds a robot and an arm from data only, as a working example.
 
 ## Run it

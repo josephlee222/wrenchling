@@ -84,3 +84,15 @@ function chips(w, h, n, seed, size = .05) { // paint knocked off along the edges
   return sheet(Array.from({ length: n }, () => { const side = r() * 2 * (w + h), flat = side < 2 * w, x = flat ? side % w - w / 2 : (side % 2 < 1 ? -1 : 1) * w / 2, y = flat ? (side < w ? -1 : 1) * h / 2 : (side - 2 * w) % h - h / 2, k = size * (.5 + r()), lx = k * (flat ? 1.5 : .7), ly = k * (flat ? .7 : 1.5); return Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2, q = .6 + r() * .6; return [Math.max(-w / 2, Math.min(w / 2, x + Math.cos(a) * lx * q)), Math.max(-h / 2, Math.min(h / 2, y + Math.sin(a) * ly * q))]; }); }));
 }
 const ringed = (r, w, seg = 14, side = 5) => new THREE.TorusGeometry(r, w, side, seg);
+// Corrugated iron, w wide and h high, standing on y = 0 with its ridges towards +z. steps: rows from bottom to top. thick: 0 for the front only, when nobody can see the back. top(x): how much higher or lower its upper edge is there
+function corrugated(w, h, n, amp = .08, steps = 1, thick = .03, top) {
+  const m = n * 2, P = [], x = i => -w / 2 + w * i / m, z = i => i % 2 ? amp / 2 : -amp / 2, y = (i, k) => k * (h + (top ? top(x(i)) : 0)) / steps, back = -amp / 2 - thick, quad = (a, b, c, d) => P.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (let i = 0; i < m; i++) { for (let k = 0; k < steps; k++) quad([x(i), y(i, k), z(i)], [x(i + 1), y(i + 1, k), z(i + 1)], [x(i + 1), y(i + 1, k + 1), z(i + 1)], [x(i), y(i, k + 1), z(i)]); if (thick) quad([x(i), y(i, steps), z(i)], [x(i + 1), y(i + 1, steps), z(i + 1)], [x(i + 1), y(i + 1, steps), back], [x(i), y(i, steps), back]); }
+  if (!thick) return flatOf(P);
+  for (let i = 0; i < m; i += top ? 2 : m) { const j = top ? i + 2 : m; quad([x(j), 0, back], [x(i), 0, back], [x(i), y(i, steps), back], [x(j), y(j, steps), back]); }
+  quad([x(0), 0, back], [x(0), 0, z(0)], [x(0), y(0, steps), z(0)], [x(0), y(0, steps), back]); quad([x(m), 0, z(m)], [x(m), 0, back], [x(m), y(m, steps), back], [x(m), y(m, steps), z(m)]); return flatOf(P);
+}
+function coloured(g, paint) { // gives every triangle its own colour: paint(x, y, z of its middle) returns it
+  g = g.index ? g.toNonIndexed() : g; const P = g.attributes.position.array, C = [], c = new THREE.Color(); for (let i = 0; i < P.length; i += 9) { c.set(paint((P[i] + P[i + 3] + P[i + 6]) / 3, (P[i + 1] + P[i + 4] + P[i + 7]) / 3, (P[i + 2] + P[i + 5] + P[i + 8]) / 3)); for (let k = 0; k < 3; k++) C.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
+}

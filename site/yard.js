@@ -122,7 +122,7 @@ function seeThrough(dt) { // a shelter turns to glass only while it is really be
   const p = P.p, c = camera.position, r = G.tgt?.r, n = r && !r.d.thing && r.dist() < 14 ? 3 : 2; sight[0].set(p.x, p.y + 1.5, p.z); sight[1].set(p.x, p.y + .3, p.z); if (n > 2) r.part('body', sight[2]);
   for (const s of Y.built.shelters) {
     const near = G.mode !== 'bench' && Math.hypot(p.x - s.x, p.z - s.z) < 16; let lid = false, legs = false;
-    if (near) for (let i = 0; i < n; i++) { const q = sight[i]; lid ||= hitsBox(s.lid.worldToLocal(eye.copy(c)), s.lid.worldToLocal(eye2.copy(q)), LID.w / 2 + .3, .25, LID.d / 2 + .3); legs ||= s.posts.some(o => { const [x, z] = segNear(o.x, o.z, [c.x, c.z, q.x, q.z]); return Math.hypot(x - o.x, z - o.z) < .34 && Math.hypot(x - q.x, z - q.z) > .7; }); }
+    if (near) for (let i = 0; i < n; i++) { const q = sight[i]; lid ||= hitsBox(s.lid.worldToLocal(eye.copy(c)), s.lid.worldToLocal(eye2.copy(q)), LID.w / 2 + .3, .25, LID.d / 2 + .3); legs ||= s.veil.some(o => { const [x, z] = segNear(o.x, o.z, [c.x, c.z, q.x, q.z]); return Math.hypot(x - o.x, z - o.z) < .34 && Math.hypot(x - q.x, z - q.z) > .7; }); }
     [lid, legs].forEach((on, i) => { const f = s.fade[i], k = damp(f.k, on ? .16 : 1, 9, dt), v = k > .99 ? 1 : k; if (v !== f.k) f.look(f.k = v); });
   }
 }
@@ -156,6 +156,7 @@ function yardUpdate(dt) {
 }
 function yardLight() { // the sun's shadow follows him, in steps small enough not to flicker
   const s = 34 / 1024 * 8, x = Math.round(P.p.x / s) * s, z = Math.round(P.p.z / s) * s; sun.position.set(x - 13, 15, z + 4); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); world.sky.position.set(P.p.x, 0, P.p.z);
+  world.quay.visible = Math.hypot(P.p.x, P.p.z) < 58; // further away the walls hide it
   for (const c of Y.built.chunks) c.g.visible = G.mode !== 'title' && Math.hypot(c.x - P.p.x, c.z - P.p.z) - c.r < 46;
   for (const L of Object.values(Y.live)) for (const r of L.robots) if (r.alive && r.st !== 'drop') r.root.visible = r.awake || r.dist() < 34;
 }
@@ -168,7 +169,7 @@ function buildOnce() {
   const s = new THREE.Shape(); s.moveTo(0, .34); s.lineTo(.26, -.12); s.lineTo(0, 0); s.lineTo(-.26, -.12); const a = new THREE.ShapeGeometry(s); a.rotateX(-Math.PI / 2); a.rotateY(Math.PI); Y.arrow = new THREE.Group(); for (const [c, k, y, z] of [[0x1c1a2b, 1.5, 0, -.03], [0xffc928, 1.1, .015, 0]]) { const m = new THREE.Mesh(a, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.scale.setScalar(k); m.position.set(0, y, z); Y.arrow.add(m); } Y.built.root.add(Y.arrow);
 }
 function showYard(on) { // swap between the yard and the single arena of the practice fights
-  if (Y.built) Y.built.root.visible = on; world.plug.visible = !on; world.town.position.set(on ? -14 : 0, 0, on ? 100 : 0); if (!on) { sun.position.set(-13, 15, 4); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); world.sky.position.set(0, 0, 0); }
+  if (Y.built) Y.built.root.visible = on; world.plug.visible = !on; world.quay.visible = true; world.town.position.set(on ? -14 : 0, 0, on ? 100 : 0); if (!on) { sun.position.set(-13, 15, 4); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); world.sky.position.set(0, 0, 0); }
 }
 const yardState = () => ({ open: { ...Y.open }, cleared: { ...Y.cleared }, found: { ...Y.found }, bench: Y.bench, done: Y.done, time: Math.round(Y.time), scrapped: Y.scrapped });
 function enterYard(fresh) {

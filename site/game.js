@@ -11,7 +11,7 @@ function step(real) {
     if (G.mode === 'title') { applyPose(POSE.hero, 8, dt); boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw; const r = G.robots[0]; if (r) { r.J.body.rotation.x = Math.sin(G.time * 1.5) * .02; r.J.head.rotation.y = Math.sin(G.time * .6) * .25; } }
     else if (G.mode === 'bench') { boy.root.position.copy(P.p); const S = SLOTS[G.slot]; G.turn = damp(G.turn, S.turn, 6, dt); boy.root.rotation.y = P.yaw + G.turn + Math.sin(G.time * .6) * .06; boy.spinner.rotation.set(0, 0, 0); applyPose(POSE[S.look], 8, dt); }
     else if (G.mode !== 'done') { if (G.yard) yardUpdate(dt); for (const r of G.robots) r.update(dt); updateBoy(dt); updateFly(dt); }
-    world.sea.offset.y += dt * .012; fx.update(dt, t1.set(P.p.x, .9, P.p.z), () => { G.scrap++; Snd.play('pick'); });
+    world.sea.offset.y += dt * .012; world.life.update(G.time); if (G.yard) Y.built.life.update(G.time); fx.update(dt, t1.set(P.p.x, .9, P.p.z), () => { G.scrap++; Snd.play('pick'); });
     boy.root.updateMatrixWorld(true); neck(t1); t2.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); if (G.mode === 'title' || G.mode === 'bench') t2.set(.75, 0, -.3); scarves.forEach(s => s.update(dt, t1, t2));
   }
   if (G.mode === 'won') { G.endT += real; if (G.endT > .5 && !G.cheer) { G.cheer = true; banner(new Set(G.robots.map(r => r.type)).size > 1 ? 'Robots down' : G.robots.length > 1 ? G.robots[0].d.plural + ' down' : G.robots[0].d.name + ' down'); } if (G.endT > 2.7) { G.cheer = false; win(); } }
@@ -30,7 +30,7 @@ async function boot(saved) {
   scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xf3b088, 34, 135); camera = new THREE.PerspectiveCamera(50, 1, .1, 400);
   scene.add(new THREE.HemisphereLight(0xffe9d6, 0x8a74a8, 2.0)); sun = new THREE.DirectionalLight(0xfff0cf, 2.5); sun.position.set(-13, 15, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = sc.bottom = -17; sc.right = sc.top = 17; sc.near = 1; sc.far = 50; sun.shadow.bias = -.002; sun.shadow.normalBias = .03; scene.add(sun);
   world = buildWorld(scene); fx = new FX(scene, $('words')); boy = makeBoy(); scene.add(boy.root); scarves = [new Scarf(scene, 1, 1.05), new Scarf(scene, -1, .85)];
-  if (BOSS) { const c = makeRobot(BOSS_TYPE, 0), at = c.d.enter; G.pool.push(c); c.reset(1, 0, 0, 0); c.yaw = Math.atan2(-at.from[0], -at.from[1]); for (const f of c.feet) { c.spot(f.home[0], f.home[1], f.p); f.p.y = c.floor(f.p); } c.place(); c.rig(0); world.crane = bake(c.root); scene.add(world.crane); c.root.visible = false; }
+  if (BOSS) { const c = makeRobot(BOSS_TYPE, 0), at = c.d.enter; G.pool.push(c); c.reset(1, 0, 0, 0); c.yaw = Math.atan2(-at.from[0], -at.from[1]); for (const f of c.feet) { c.spot(f.home[0], f.home[1], f.p); f.p.y = c.floor(f.p); } c.place(); c.rig(0); world.crane = bake(c.root); world.quay.add(world.crane); c.root.visible = false; }
   const back = load(saved && !saved.yard ? saved : readSave(KEY)); showTitle(back); bind(); resize(); updateCamera(0, true); R3.render(scene, camera);
   const b = $('start'); b.disabled = false; $('explore').hidden = false; self.WRENCH = 1; self.claude?.hot?.snapshot?.(saveState);
   if (G.auto) requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
