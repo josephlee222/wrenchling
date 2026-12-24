@@ -3294,7 +3294,7 @@
    {
     "d": 0.192,
     "hit": 0.065,
-    "go": 0.11699999999999999,
+    "go": 0.117,
     "dmg": 7,
     "reach": 1.8,
     "lunge": 0.8,
@@ -3498,7 +3498,7 @@
     ]
    },
    {
-    "d": 0.17600000000000002,
+    "d": 0.176,
     "hit": 0.065,
     "go": 0.101,
     "dmg": 7,
@@ -5751,5 +5751,708 @@
   "Dodge at the last moment to slow time down.",
   "A robot without its head can't see you. It swings at where it last heard you.",
   "A robotic head has a power of its own, but no room for robotic eyes and ears."
- ]
+ ],
+ "setups": {
+  "shatter": {
+   "name": "Shatter!",
+   "when": "frozen",
+   "from": [
+    "volt"
+   ],
+   "by": [
+    "breaker",
+    "breakerHead"
+   ],
+   "loosen": true,
+   "body": 1.6,
+   "gain": 14,
+   "sparks": [
+    16769357,
+    16777215
+   ],
+   "tip": "Freeze a robot, then slam or headbutt a limb. It comes loose at once.",
+   "cue": "Frozen! Hit a limb hard and it comes loose at once."
+  },
+  "shortCircuit": {
+   "name": "Short circuit!",
+   "when": "cut",
+   "from": [
+    "swift"
+   ],
+   "by": [
+    "volt"
+   ],
+   "damage": 2,
+   "gain": 0,
+   "sparks": [
+    16769357,
+    9437168
+   ],
+   "tip": "Cut the same spot four times, then zap it. Bare wires take double damage.",
+   "cue": "The wires are bare! Zap that spot for double damage."
+  }
+ },
+ "cut": {
+  "cuts": 4,
+  "time": 5
+ },
+ "tuning": {
+  "breaker": [
+   {
+    "quick": {
+     "name": "Fast charge",
+     "text": "Charges in two thirds of the time.",
+     "change": [
+      [
+       "charge.full",
+       "*",
+       0.67
+      ]
+     ]
+    },
+    "wide": {
+     "name": "Wide slam",
+     "text": "The slam reaches further around you.",
+     "change": [
+      [
+       "hits.0.wide",
+       "+",
+       1.3
+      ]
+     ]
+    }
+   },
+   {
+    "crush": {
+     "name": "Crusher",
+     "text": "A full charge hits a quarter harder.",
+     "change": [
+      [
+       "charge.power",
+       "*",
+       1.4
+      ]
+     ]
+    },
+    "topple": {
+     "name": "Toppler",
+     "text": "Knocks robots off balance sooner.",
+     "change": [
+      [
+       "hits.0.poise",
+       "*",
+       1.6
+      ]
+     ]
+    }
+   }
+  ],
+  "swift": [
+   {
+    "long": {
+     "name": "Longer blades",
+     "text": "Cuts reach further.",
+     "change": [
+      [
+       "hits.*.reach",
+       "*",
+       1.25
+      ]
+     ]
+    },
+    "bare": {
+     "name": "Wire cutter",
+     "text": "Two cuts lay the wires bare, not four.",
+     "change": [
+      [
+       "hits.*.cut",
+       "*",
+       2
+      ]
+     ]
+    }
+   },
+   {
+    "saw": {
+     "name": "Limb saw",
+     "text": "Limbs come loose sooner.",
+     "change": [
+      [
+       "bonus.limb",
+       "*",
+       1.2
+      ]
+     ]
+    },
+    "spin": {
+     "name": "Big finish",
+     "text": "The last spin does nearly double damage.",
+     "change": [
+      [
+       "hits.last.dmg",
+       "*",
+       1.8
+      ]
+     ]
+    }
+   }
+  ],
+  "volt": [
+   {
+    "third": {
+     "name": "Quick freeze",
+     "text": "Every third zap freezes, not every fourth.",
+     "change": [
+      [
+       "hits.0",
+       "drop"
+      ],
+      [
+       "finisher",
+       "=",
+       [
+        [
+         0,
+         2.5
+        ],
+        [
+         1,
+         2.5
+        ],
+        [
+         2,
+         3
+        ]
+       ]
+      ],
+      [
+       "lesson.step",
+       "=",
+       2
+      ],
+      [
+       "lesson.text",
+       "=",
+       "Hold [the yellow button|<arm>]. The third zap freezes them."
+      ],
+      [
+       "pro",
+       "=",
+       "Hold to zap from a distance. Every third zap freezes a robot and jumps to the others."
+      ]
+     ]
+    },
+    "arc": {
+     "name": "Long arc",
+     "text": "Zaps from further away.",
+     "change": [
+      [
+       "hits.*.reach",
+       "*",
+       1.35
+      ]
+     ]
+    }
+   },
+   {
+    "deep": {
+     "name": "Deep freeze",
+     "text": "Robots stay frozen for longer.",
+     "change": [
+      [
+       "hits.last.stun",
+       "+",
+       0.7
+      ]
+     ]
+    },
+    "leap": {
+     "name": "Far jump",
+     "text": "The shock jumps further and stays strong.",
+     "change": [
+      [
+       "hits.last.chain",
+       "*",
+       1.6
+      ],
+      [
+       "hits.last.pass",
+       "=",
+       0.9
+      ]
+     ]
+    }
+   }
+  ],
+  "swiftLegs": [
+   {
+    "dash": {
+     "name": "Long dodge",
+     "text": "Each dodge goes further.",
+     "change": [
+      [
+       "dodge.speed",
+       "*",
+       1.18
+      ]
+     ]
+    },
+    "run": {
+     "name": "Fast run",
+     "text": "Runs a little faster.",
+     "change": [
+      [
+       "run",
+       "*",
+       1.1
+      ]
+     ]
+    }
+   },
+   {
+    "third": {
+     "name": "Third dodge",
+     "text": "Three dodges in a row.",
+     "change": [
+      [
+       "dodge.extra",
+       "+",
+       1
+      ],
+      [
+       "pro",
+       "=",
+       "Faster running, and three dodges in a row."
+      ]
+     ]
+    },
+    "breath": {
+     "name": "Quick breath",
+     "text": "Ready to dodge again sooner.",
+     "change": [
+      [
+       "dodge.wait",
+       "*",
+       0.65
+      ]
+     ]
+    }
+   }
+  ],
+  "breakerLegs": [
+   {
+    "wide": {
+     "name": "Wide stomp",
+     "text": "The stomp reaches further.",
+     "change": [
+      [
+       "dodge.stomp.radius",
+       "*",
+       1.35
+      ]
+     ]
+    },
+    "hard": {
+     "name": "Hard stomp",
+     "text": "The stomp does nearly double damage.",
+     "change": [
+      [
+       "dodge.stomp.dmg",
+       "*",
+       1.8
+      ]
+     ]
+    }
+   },
+   {
+    "plate": {
+     "name": "Thick plates",
+     "text": "Hits hurt you less.",
+     "change": [
+      [
+       "tough",
+       "*",
+       0.85
+      ]
+     ]
+    },
+    "spring": {
+     "name": "Springs",
+     "text": "Runs nearly as fast as human legs.",
+     "change": [
+      [
+       "run",
+       "*",
+       1.12
+      ],
+      [
+       "con",
+       "=",
+       "A little slower than human legs."
+      ]
+     ]
+    }
+   }
+  ],
+  "breakerHead": [
+   {
+    "soon": {
+     "name": "Quick neck",
+     "text": "The headbutt is ready sooner.",
+     "change": [
+      [
+       "use.wait",
+       "*",
+       0.67
+      ]
+     ]
+    },
+    "far": {
+     "name": "Long charge",
+     "text": "Charges in from further away.",
+     "change": [
+      [
+       "hits.0.lunge",
+       "*",
+       1.5
+      ]
+     ]
+    }
+   },
+   {
+    "skull": {
+     "name": "Thick skull",
+     "text": "The headbutt hits half as hard again.",
+     "change": [
+      [
+       "hits.0.dmg",
+       "*",
+       1.5
+      ]
+     ]
+    },
+    "brave": {
+     "name": "Hard hat",
+     "text": "Nothing can hurt you during the charge.",
+     "change": [
+      [
+       "use.safe",
+       "*",
+       2
+      ]
+     ]
+    }
+   }
+  ],
+  "voltEyes": [
+   {
+    "far": {
+     "name": "Far sight",
+     "text": "Sees through walls from further away.",
+     "change": [
+      [
+       "sees",
+       "*",
+       1.5
+      ]
+     ]
+    },
+    "sneak": {
+     "name": "Ambusher",
+     "text": "Robots that haven't seen you take triple damage.",
+     "change": [
+      [
+       "sneak",
+       "+",
+       1
+      ]
+     ]
+    }
+   },
+   {
+    "tough": {
+     "name": "Thick glass",
+     "text": "Wears out half as fast.",
+     "change": [
+      [
+       "wear",
+       "*",
+       0.5
+      ]
+     ]
+    },
+    "warm": {
+     "name": "Warm lenses",
+     "text": "Heals you a little during fights.",
+     "change": [
+      [
+       "heals",
+       "+",
+       0.8
+      ]
+     ]
+    }
+   }
+  ],
+  "trackerEyes": [
+   {
+    "sharp": {
+     "name": "Sharp mark",
+     "text": "Hits on the mark do even more.",
+     "change": [
+      [
+       "weak.bonus",
+       "+",
+       0.25
+      ],
+      [
+       "pro",
+       "=",
+       "Shows a robot's weak spot. Hits there do three quarters more."
+      ]
+     ]
+    },
+    "calm": {
+     "name": "Calm mark",
+     "text": "The mark moves less often.",
+     "change": [
+      [
+       "weak.every",
+       "*",
+       1.6
+      ]
+     ]
+    }
+   },
+   {
+    "far": {
+     "name": "Far mark",
+     "text": "Finds weak spots from further away.",
+     "change": [
+      [
+       "weak.far",
+       "*",
+       1.5
+      ]
+     ]
+    },
+    "tough": {
+     "name": "Thick glass",
+     "text": "Wears out half as fast.",
+     "change": [
+      [
+       "wear",
+       "*",
+       0.5
+      ]
+     ]
+    }
+   }
+  ],
+  "swiftEars": [
+   {
+    "long": {
+     "name": "Long warning",
+     "text": "Time stays slow for longer.",
+     "change": [
+      [
+       "warns.time",
+       "*",
+       1.6
+      ]
+     ]
+    },
+    "far": {
+     "name": "Far hearing",
+     "text": "Hears buried things from further away.",
+     "change": [
+      [
+       "hears",
+       "*",
+       1.5
+      ]
+     ]
+    }
+   },
+   {
+    "deep": {
+     "name": "Deep calm",
+     "text": "Time slows down even more.",
+     "change": [
+      [
+       "warns.slow",
+       "*",
+       0.65
+      ]
+     ]
+    },
+    "tough": {
+     "name": "Thick fins",
+     "text": "Wears out half as fast.",
+     "change": [
+      [
+       "wear",
+       "*",
+       0.5
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ "tuneCost": [
+  20,
+  35
+ ],
+ "traits": {
+  "light": {
+   "name": "Light",
+   "text": "Costs one power less.",
+   "on": [
+    "arm"
+   ],
+   "power": 2,
+   "change": [
+    [
+     "power",
+     "+",
+     -1
+    ]
+   ]
+  },
+  "sturdy": {
+   "name": "Sturdy",
+   "text": "Wears out half as fast.",
+   "on": [
+    "arm",
+    "legs",
+    "head",
+    "eyes",
+    "ears"
+   ],
+   "change": [
+    [
+     "wear",
+     "*",
+     0.5
+    ]
+   ]
+  },
+  "warm": {
+   "name": "Warm",
+   "text": "Heals you a little during fights.",
+   "on": [
+    "arm",
+    "legs",
+    "head",
+    "eyes",
+    "ears"
+   ],
+   "change": [
+    [
+     "heals",
+     "+",
+     0.8
+    ]
+   ]
+  },
+  "sharp": {
+   "name": "Sharp",
+   "text": "Does 15% more damage.",
+   "on": [
+    "arm",
+    "head"
+   ],
+   "change": [
+    [
+     "hits.*.dmg",
+     "*",
+     1.15
+    ]
+   ]
+  },
+  "heavy": {
+   "name": "Heavy",
+   "text": "Knocks robots off balance sooner.",
+   "on": [
+    "arm"
+   ],
+   "change": [
+    [
+     "hits.*.poise",
+     "*",
+     1.4
+    ]
+   ]
+  },
+  "eager": {
+   "name": "Eager",
+   "text": "Fills the finisher bar faster.",
+   "on": [
+    "arm",
+    "head"
+   ],
+   "change": [
+    [
+     "hits.*.gain",
+     "*",
+     1.4
+    ]
+   ]
+  },
+  "springy": {
+   "name": "Springy",
+   "text": "Runs faster, and dodges again sooner.",
+   "on": [
+    "legs"
+   ],
+   "change": [
+    [
+     "run",
+     "*",
+     1.06
+    ],
+    [
+     "dodge.wait",
+     "*",
+     0.85
+    ]
+   ]
+  },
+  "keen": {
+   "name": "Keen",
+   "text": "Notices things from further away.",
+   "on": [
+    "eyes",
+    "ears"
+   ],
+   "change": [
+    [
+     "sees",
+     "*",
+     1.3
+    ],
+    [
+     "hears",
+     "*",
+     1.3
+    ],
+    [
+     "weak.far",
+     "*",
+     1.3
+    ],
+    [
+     "warns.time",
+     "*",
+     1.3
+    ]
+   ]
+  }
+ },
+ "clean": {
+  "dodge": 3,
+  "frozen": 1.2,
+  "shatter": 3.5
+ }
 }

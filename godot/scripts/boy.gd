@@ -29,6 +29,7 @@ class Act: ## what he is doing right now
 	var start := Vector2.ZERO
 	var goal := Vector2.ZERO
 	var up := 0.0
+	var clean := false
 	var numb := 0.0              ## seconds longer that a shock keeps him from acting
 
 var px := 0.0
@@ -52,6 +53,7 @@ var queue: Array = []
 var run := 0.0
 var step := 0.0
 var perfect := false
+var sharp := 0.0                 ## until when a tear is clean, after a last-moment dodge
 var flash_time := 0.0
 var blink := 2.0
 var fit := {"head": 0.0, "eyes": 0.0, "ears": 0.0, "R": 0.0, "L": 0.0, "legs": 0.0} ## 1 when a new part starts to slide into place
@@ -172,7 +174,7 @@ func finisher() -> void:
 
 
 func begin(kind: String, side: String, n: int, mult: float, fin := false) -> void:
-	var list: Array = Data.moves[kind]
+	var list := Tuning.hits_of(kind, used_by(side))
 	var x := Act.new()
 	x.kind = kind; x.side = side; x.step = n % list.size(); x.m = list[x.step]
 	x.keys = x.m["keys" + side]
@@ -233,7 +235,7 @@ func land(x: Act) -> void: ## the moment an attack connects
 	var in_reach := func(q: Robot) -> bool: return q.ready_to_hit() and gap_to(q) < m.reach + 0.5
 	var slam: bool = m.get("slam", false)
 	if slam:
-		fx.ring(here + ahead * 1.3, 2.4 + x.mult * 1.2, Color("ffd9a0"), 0.35)
+		fx.ring(here + ahead * 1.3, 2.4 + x.mult * 1.2 + m.get("wide", 0.0), Color("ffd9a0"), 0.35)
 		fx.puff(here + ahead * 1.3, 10, 0.8, 4 + x.mult)
 	if r and not in_reach.call(r):
 		var others: Array = Game.robots.filter(in_reach)
@@ -267,16 +269,28 @@ func land(x: Act) -> void: ## the moment an attack connects
 	r.push_x += ahead.x * m.poise * 0.05 * x.mult
 	r.push_z += ahead.z * m.poise * 0.05 * x.mult
 	if slam:
-		var wide := 1.6 + x.mult
+		var wide: float = 1.6 + x.mult + m.get("wide", 0.0)
 		for q: Robot in Game.robots:
 			if not q.ready_to_hit() or q.dist() - q.d.radius >= wide: continue
 			for n in ["body"] + q.limbs:
 				if (q == r and n == part) or q.gone.get(n, false) or q.loose.get(n, 0.0) or (n != "body" and q.d.limbs[n].get("head", false)): continue
 				if gap_to(q) < wide: q.hit(n, dmg * 0.3, by, 0.0)
+	var first := dmg
+	var u := {} if x.kind == "broken" else Setups.completed(r, part, by, x.step)
+	if not u.is_empty():
+		Setups.announce(u, r, part)
+		var times: float = u.get("damage", 1.0)
+		dmg *= u.get("body", times) if part == "body" else times
+		if u.get("loosen", false) and part != "body":
+			dmg = 0.0 if r.is_loose(part) else 10000.0
+			r.clean = Game.time + Data.clean.shatter
+		if not x.fin: combo = minf(100.0, combo + u.gain)
+		Game.hints["setup-" + u.when] = true
 	r.hit(part, dmg, by, m.poise * x.mult)
+	if m.has("cut"): Setups.cut_open(r, part, m.cut)
 	if m.has("stun"):
 		r.shock(m.stun)
-		if m.has("chain"): _jump(r, m, dmg * m.pass, by)
+		if m.has("chain"): _jump(r, m, first * m.pass, by)
 	if not x.fin: combo = minf(100.0, combo + m.gain)
 
 
@@ -340,6 +354,7 @@ func hurt(dmg: float, r: Robot, push: float, numb := 0.0) -> void: ## numb: extr
 	if safe > 0.0:
 		if doing() == "dodge" and perfect:
 			perfect = false
+			sharp = Game.time + Data.clean.dodge
 			Game.slow = 0.25; Game.slow_time = 0.45
 			combo = minf(100.0, combo + 22.0)
 			Game.fx.word("ヒラリ", joints.head, "#8ffff0", 1.3)
@@ -416,12 +431,13 @@ func tear() -> void:
 	var r: Robot = b[0]
 	var l: Dictionary = r.d.limbs[b[1]]
 	var at: Array = l.get("tearAt", r.d.tearAt)
+	var clean := Tuning.is_clean(r, b[1])
 	r.cancel()
 	r.enter("held")
 	safe = 9.0
 	queue = []
 	var x := Act.new()
-	x.kind = "tear"; x.robot = r; x.part = b[1]; x.start = Vector2(px, pz)
+	x.kind = "tear"; x.clean = clean; x.robot = r; x.part = b[1]; x.start = Vector2(px, pz)
 	var ahead := Vector2(sin(r.yaw), cos(r.yaw))
 	var across: Vector2 = Vector2(cos(r.yaw), -sin(r.yaw)) * l.side
 	x.goal = Vector2(r.px, r.pz) + across * at[0] + ahead * at[1]
@@ -448,8 +464,12 @@ func snap_off(x: Act) -> void: ## the limb comes away
 	Game.stop = 0.16; Game.slow = 0.35; Game.slow_time = 0.4
 	combo = minf(100.0, combo + 30.0)
 	r.poise = 0.0
+	if x.clean:
+		fx.word_at("スパッ", p + Vector3.UP * 0.7, "#8ffff0", 1.7)
+		fx.sparks(p, 20, ["#8ffff0", "#ffffff"], 7)
+		Sound.play("full")
 	var more := " Now the %s can't see you. It only hears you." if r.blind else " Now finish the %s."
-	Game.hud.say(Game.take_part(r.d.limbs[x.part].drop, more % r.d.name), 4)
+	Game.hud.say(Tuning.take(r.d.limbs[x.part].drop, x.clean, more % r.d.name), 5 if x.clean else 4)
 	Game.hints.tear = true
 	Game.save()
 

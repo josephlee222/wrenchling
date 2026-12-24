@@ -69,6 +69,8 @@ func _play(c: Dictionary) -> Array:
 	game.round_no = int(c.round)
 	for k in game.owned: game.owned[k] = true
 	game.worn = c.worn.duplicate()
+	game.tune = c.get("tune", {}).duplicate()
+	game.trait_of = c.get("trait", {}).duplicate()
 	for f in data.fights: f.robots = c.robots
 	var boy: Node = game.boy
 	for s in game.worn: boy.wear(s, game.worn[s])
@@ -85,7 +87,7 @@ func _play(c: Dictionary) -> Array:
 		if game.mode not in ["fight", "won", "ko", "down"]: break
 		if i % 15 == 14:
 			var n := [boy.px, boy.pz, boy.yaw, boy.hp, boy.combo, game.view.yaw]
-			var s := [game.mode, boy.doing() if boy.doing() else "-", game.part if game.foe else "-"]
+			var s := [game.mode, boy.doing() if boy.doing() else "-", game.part if game.foe else "-", "set-ups %d" % game.setups_done, _list(game.trait_of), _list(game.rival)]
 			for p in PLACES:
 				if game.cond.has(c.worn[p]): n.append(game.cond[c.worn[p]])
 			for r in game.robots:
@@ -98,6 +100,12 @@ func _play(c: Dictionary) -> Array:
 		if game.mode not in ["fight", "won", "ko"]: break
 	_set_stick(Vector2.ZERO)
 	return log_
+
+
+func _list(d: Dictionary) -> String: ## "swift warm+volt sharp"
+	var k := d.keys()
+	k.sort()
+	return "+".join(k.map(func(n: String) -> String: return "%s %s" % [n, d[n]]))
 
 
 func _player(c: Dictionary, boy: Node, i: int) -> void: ## presses the buttons by the same rules as scripted() in tools/export.js
@@ -137,7 +145,7 @@ func _player(c: Dictionary, boy: Node, i: int) -> void: ## presses the buttons b
 	elif boy.combo >= 100.0 and d < 4.0:
 		boy.release("L"); boy.release("R"); boy.press("L"); boy.press("R"); boy.release("L"); boy.release("R")
 	elif d < (5.0 if c.worn[hand] == "volt" else 3.8):
-		if i % 240 == 0: boy.press("H")
+		if i % 240 == 0 or r.state == "frozen": boy.press("H")
 		boy.release(off)
 		if c.worn[hand] == "breaker":
 			if boy.doing() == "charge":

@@ -56,15 +56,23 @@ var _tear := Widgets.button("Tear!", false, Widgets.YELLOW)
 var _both := Widgets.text("Press both!", 15)
 var _pause := Widgets.button("II")
 var _banner := Widgets.text("", 48, Widgets.SHOW, Color.WHITE, 16)
+var _setup := Widgets.text("", 31, Widgets.SHOW, Widgets.YELLOW, 14)
+var _setup_move: Tween
+var _tear_clean := false
 var _flash := ColorRect.new()
 var _ouch := TextureRect.new()
 var _lines := Widgets.SpeedLines.new()
 var _say_time := 0.0
+var edge := Vector2.ZERO             ## what a camera hole or a rounded corner takes away at the left and the top
 var _room := Vector2(412, 780)      ## the size of the screen, in the same units as a web page
 var _paused_mode := ""
 
 
 func _ready() -> void:
+	var a := InputEventJoypadButton.new() # Godot leaves out that A on a gamepad presses the button in focus
+	a.button_index = JOY_BUTTON_A
+	a.device = -1
+	InputMap.action_add_event("ui_accept", a)
 	process_mode = PROCESS_MODE_ALWAYS
 	uses = "touch" if phone else "keys"
 	add_child(_ui)
@@ -82,7 +90,8 @@ func _ready() -> void:
 	t.fill_to = Vector2(1, 1)
 	_ouch.texture = t
 	_ouch.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	for c in [_flash, _ouch, _lines, _banner]: c.modulate.a = 0.0
+	_ui.add_child(_setup)
+	for c in [_flash, _ouch, _lines, _banner, _setup]: c.modulate.a = 0.0
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_stylebox_override("panel", Widgets.box(Widgets.PAPER, 3, 12, 8))
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -119,6 +128,7 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 		top = safe.position.y / scale_by
 		left = safe.position.x / scale_by
 	_room = room
+	edge = Vector2(left, top)
 	_me.position = Vector2(14 + left, 12 + top)
 	_combo.position = Vector2(12 + left, 36 + top)
 	_meta.position = Vector2(12 + left, 50 + top)
@@ -142,8 +152,8 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	for s in _sensors:
 		_sensors[s].position = corner + Vector2(-180, -up)
 		up += 41.0
-	_tear.position = corner + Vector2(-128, -290) if tall else corner + Vector2(-330, -210)
-	_tear.size = Vector2(124 if phone else 170, 58)
+	_tear.position = corner + Vector2(-160, -290) if tall else corner + Vector2(-354, -210)
+	_tear.size = Vector2(148 if phone else 170, 58)
 	if not phone: _tear.position = Vector2((room.x - 170.0) / 2.0, room.y - 154.0)
 	_tear.pivot_offset = _tear.size / 2.0
 	_both.position = corner + Vector2(-104, -226)
@@ -151,8 +161,10 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	_banner.size = Vector2(room.x, 60)
 	_banner.pivot_offset = _banner.size / 2.0
 	_banner.add_theme_font_size_override("font_size", int(clampf(room.x * 0.09, 30, 64)))
+	_setup.position = Vector2(16 + left, top + (214.0 if tall else 142.0))
 	if _stick_finger < 0: _stick.position = Vector2(36 + left, room.y - 130)
-	if _panel and _panel.has_meta("build"): _panel.get_meta("build").call()
+	if _panel is Bench: _panel.rebuild()
+	elif _panel and _panel.has_meta("build"): _panel.get_meta("build").call()
 
 
 # ---------- messages ----------
@@ -164,7 +176,7 @@ func in_words(t: String, side := "R") -> String: ## a text such as "[Tap it|Pres
 		var half := out.substr(a + 1, b - a - 1).split("|")
 		out = out.substr(0, a) + (half[0] if uses == "touch" else half[1]) + out.substr(b + 1)
 	if uses != "touch":
-		out = out.replace("<arm>", SAY[uses][side])
+		out = out.replace("<arm>", SAY[uses].get(side, SAY[uses].R))
 		for k in SAY[uses]: out = out.replace("<%s>" % k, SAY[uses][k])
 	return out
 
@@ -212,6 +224,22 @@ func banner(t: String) -> void:
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.35)
 
 
+func setup_name(t: String) -> void: ## the name of a set-up that worked, at the edge of the screen
+	_setup.text = t
+	_setup.rotation_degrees = -4
+	_setup.scale = Vector2.ONE * 1.9
+	_setup.modulate.a = 1.0
+	if _setup_move: _setup_move.kill()
+	_setup_move = create_tween().set_ignore_time_scale(true)
+	_setup_move.tween_property(_setup, "scale", Vector2.ONE, 0.15)
+	_setup_move.tween_interval(0.85)
+	_setup_move.tween_property(_setup, "modulate:a", 0.0, 0.3)
+
+
+func ready_pad(pad: String, on: bool) -> void: ## this button would complete a set-up now
+	_pads[pad].ready_now = on
+
+
 func charge(side: String, u: float) -> void:
 	_pads[side].charge = u
 
@@ -250,7 +278,6 @@ func update(dt: float) -> void:
 	_both.visible = boy.combo >= 100.0
 	var names := {"L": "L", "R": "R", "dodge": "legs", "H": "head"}
 	var keys: Dictionary = BADGES[uses]
-	_tear.text = "Tear!" + keys.get("tear", "")
 	_both.text = "Press both!" + keys.get("both", "")
 	for k in _pads:
 		var p: Widgets.Pad = _pads[k]
@@ -289,7 +316,15 @@ func update(dt: float) -> void:
 	if _weak.visible:
 		_weak.position = Game.view.unproject_position(r.part_at(r.weak)) - _weak.size / 2.0
 		_weak.scale = Vector2.ONE * (1.0 + 0.1 * sin(Game.clock * TAU / 0.8))
-	_tear.visible = boy.tearable().size() > 0 and boy.doing() != "tear"
+	var loose := boy.tearable()
+	_tear.visible = loose.size() > 0 and boy.doing() != "tear"
+	if loose.size():
+		var clean := Tuning.is_clean(loose[0], loose[1])
+		_tear.text = ("Clean tear!" if clean else "Tear!") + keys.get("tear", "")
+		if clean != _tear_clean:
+			_tear_clean = clean
+			Widgets.paint(_tear, Color("8ffff0") if clean else Widgets.YELLOW)
+			_tear.add_theme_font_size_override("font_size", (16 if phone else 19) if clean else 25)
 	_tear.scale = Vector2.ONE * (1.0 + 0.09 * absf(sin(Game.clock * TAU)))
 	_say_time -= dt
 	if _say_time <= 0.0: _set_hint(in_words(_lesson()) if Game.mode == "fight" else "")
@@ -438,11 +473,13 @@ func _input(e: InputEvent) -> void:
 			if e.pressed: _keys_down[k] = true
 			else: _keys_down.erase(k)
 		if e.pressed and (WALK.has(k) or KEYS.has(k)): uses = "keys"
+		if _bench_key(e): return
 		if KEYS.has(k):
 			act(KEYS[k], e.pressed)
 			if Game.mode == "fight": get_viewport().set_input_as_handled()
 	elif e is InputEventJoypadButton and GAMEPAD.has(e.button_index):
 		uses = "pad"
+		if _bench_key(e): return
 		act(GAMEPAD[e.button_index], e.pressed)
 	elif e is InputEventJoypadMotion:
 		if e.axis == JOY_AXIS_LEFT_X: _pad_stick.x = e.axis_value if absf(e.axis_value) > 0.2 else 0.0
@@ -463,6 +500,12 @@ func _input(e: InputEvent) -> void:
 		if uses == "keys" and Game.mode == "fight": _point_by(e.relative)
 	elif e is InputEventScreenTouch: _touch(e.index, e.position, e.pressed)
 	elif e is InputEventScreenDrag: _drag(e.index, e.position)
+
+
+func _bench_key(e: InputEvent) -> bool:
+	if Game.mode != "bench" or not _panel is Bench or not _panel.key(e): return false
+	get_viewport().set_input_as_handled()
+	return true
 
 
 func _touch(finger: int, p: Vector2, down: bool) -> void:
@@ -571,7 +614,7 @@ func _open(build: Callable) -> void: ## build: makes the panel again whenever th
 func _focus() -> void:
 	if not _panel: return
 	for b in _panel.find_children("*", "Button", true, false):
-		if b.has_meta("first"): b.grab_focus()
+		if b.has_meta("first"): b.grab_focus(uses != "pad") # the ring shows once the player uses the arrow keys or a gamepad
 
 
 func _press(b: Button, what: Callable, first := false) -> Button:
@@ -589,18 +632,11 @@ func _middle(title: String, lines_: Array, buttons: Array) -> Control: ## a pane
 	v.add_theme_constant_override("separation", 10)
 	v.custom_minimum_size.x = minf(_room.x * 0.9, 410.0) - 40.0
 	v.add_child(Widgets.text(title, 25, Widgets.SHOW, Widgets.INK, 0))
-	for t in lines_: v.add_child(_paragraph(t, 15))
+	for t in lines_: v.add_child(Widgets.paragraph(t, 15))
 	for b in buttons: v.add_child(b)
 	p.add_child(v)
 	c.add_child(p)
 	return c
-
-
-func _paragraph(t: String, size: int) -> Label:
-	var l := Widgets.text(t, size, Widgets.PLAIN, Widgets.INK, 0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 100
-	return l
 
 
 func title(again: bool) -> void:
@@ -643,6 +679,7 @@ func pause(on: bool) -> void:
 		var how: Array = {"touch": ["Drag on the left: move. Arm buttons: attack, or hold.", "Blue button: dodge. Tap a limb, or its bar at the top: aim.", "Both arms when the yellow bar is full: finisher."],
 			"keys": ["W A S D: move. Move the mouse, or turn the wheel: aim.", "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head. Q: next robot.", "Both buttons, or R, when the yellow bar is full: finisher."],
 			"pad": ["Left stick: move. X and Y: left and right arm, or hold.", "A: dodge. B: tear. RB: aim. LB: a robotic head. D-pad right: next robot.", "X and Y together when the yellow bar is full: finisher."]}[uses]
+		for u in Setups.ready_with(Game.parts_on()): how.append("%s %s" % [u.name, u.tip])
 		_open(func() -> Control: return _middle("Paused", how, [
 			_press(Widgets.button("Keep fighting", true), func() -> void: pause(false), true),
 			_press(Widgets.button("Sound is on" if Sound.on else "Sound is off"), func() -> void:
@@ -658,126 +695,12 @@ func pause(on: bool) -> void:
 		close()
 
 
-func bench(message: String) -> void: ## a small workbench: put on what he tore off, and repair it
-	var told := [message]
-	_open(func() -> Control:
-		var wide := _room.x > _room.y
-		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", Widgets.box(Widgets.PAPER, 4, 20, 14))
-		p.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE if wide else Control.PRESET_BOTTOM_WIDE)
-		p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		p.grow_vertical = Control.GROW_DIRECTION_BEGIN if not wide else Control.GROW_DIRECTION_BOTH
-		var v := VBoxContainer.new()
-		if wide: v.custom_minimum_size.x = minf(_room.x * 0.5, 460.0)
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_theme_constant_override("separation", 7)
-		var redraw := func() -> void: _panel.get_meta("build").call()
-		v.add_child(_bench_top(told[0]))
-		v.add_child(_bench_places(redraw))
-		v.add_child(_bench_parts(told, redraw))
-		var on: Dictionary = Data.parts[Game.worn[Game.slot]]
-		var none := Game.no_room(Game.slot)
-		v.add_child(_paragraph("The %s head is all one piece, so there is no room for %s. Picking any here puts his own head back." % [Data.parts[Game.worn.head].name, Data.slots[Game.slot].noun] if none else "%s %s" % [Data.sided(on.pro, Game.slot), Data.sided(on.con, Game.slot)], 14))
-		v.add_child(_bench_last(told, redraw))
-		p.add_child(v)
-		return p)
+func bench(message: String) -> void:
+	close()
+	_panel = Bench.new(message)
+	_panel_holder.add_child(_panel)
 
 
-func stage() -> Rect2: ## the part of the screen that the workbench leaves free
-	if not _panel or not _panel is PanelContainer: return Rect2(Vector2.ZERO, _room)
-	if _room.x > _room.y: return Rect2(0, 14, maxf(120.0, _room.x - _panel.size.x), _room.y - 24)
-	return Rect2(0, 14, _room.x, maxf(_room.y * 0.38, _room.y - _panel.size.y - 24))
-
-
-func _bench_top(message: String) -> Control:
-	var v := VBoxContainer.new()
-	var head := HBoxContainer.new()
-	var name_ := Widgets.text("Workbench", 22, Widgets.SHOW, Widgets.INK, 0)
-	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(name_)
-	head.add_child(Widgets.text("Power %d of %d" % [Game.power_used(), Data.power], 15, Widgets.PLAIN, Widgets.INK, 0))
-	v.add_child(head)
-	v.add_child(_paragraph(in_words(message), 15))
-	return v
-
-
-func _small(b: Button, size_: int, tall: float) -> Button: ## for a row of buttons that share the width
-	b.add_theme_font_size_override("font_size", size_)
-	b.custom_minimum_size.y = tall
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.clip_text = true
-	for k in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var s: StyleBoxFlat = b.get_theme_stylebox(k).duplicate()
-		s.set_content_margin_all(4)
-		b.add_theme_stylebox_override(k, s)
-	return b
-
-
-func _bench_places(redraw: Callable) -> Control: ## the places on his body. A dot means something new for that place
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 7)
-	for s in Data.slots:
-		var k: String = Game.worn[s]
-		var on: bool = s == Game.slot
-		var new_: bool = not on and Game.fresh.any(func(f: String) -> bool: return Data.lists[s].has(f))
-		var b := _press(Widgets.button("%s\n%s" % [Data.slots[s].name + (" (new)" if new_ else ""), "None" if Game.no_room(s) else _part_name(s, k)], false, Color("ffd15c") if on else Color("bff3e2") if new_ else Color.WHITE), func() -> void:
-			if Game.slot == s: return
-			Game.slot = s
-			Sound.play("tap")
-			redraw.call())
-		g.add_child(_small(b, 13, 44))
-	return g
-
-
-func _part_name(s: String, k: String) -> String:
-	var p: Dictionary = Data.parts[k]
-	return Data.sided(p.label, s) if p.has("label") else p.name
-
-
-func _bench_parts(told: Array, redraw: Callable) -> Control: ## every part that fits in the chosen place
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var s := Game.slot
-	var many: bool = Data.lists[s].size() > 3 # narrow buttons: one thing on each line
-	for k: String in Data.lists[s]:
-		var part: Dictionary = Data.parts[k]
-		var starter: bool = part.get("starter", false)
-		var mine: bool = starter or Game.owned[k]
-		var on: bool = Game.worn[s] == k and not Game.no_room(s)
-		var under := "Not yet" if not mine else "Free" if starter else ("%d%%\n%d power" if many else "%d%%, %d power") % [ceili(Game.cond[k]), int(part.power)]
-		var b := _press(Widgets.button("%s\n%s" % [_part_name(s, k), under], false, Color(part.get("pick", part.color)) if on else Color.WHITE if mine else Color("c9bfae")), func() -> void:
-			if on: return
-			if not mine:
-				Sound.play("tap")
-				var from := Data.droppers(k)
-				told[0] = "Tear one off the %s to get %s." % [from[0], "these" if Data.it_or_them(k) == "them" else "this"] if from.size() else "Win the fight against the Welder and the Courier to find these."
-				return redraw.call()
-			Sound.play("swing")
-			var note := Game.put_on(s, k)
-			told[0] = note if note else "Ready when you are."
-			Game.save()
-			redraw.call())
-		row.add_child(_small(b, 13, 64 if many else 50))
-	return row
-
-
-func _bench_last(told: Array, redraw: Callable) -> Control: ## repairs, and on to the next fight
-	var last := HBoxContainer.new()
-	last.add_theme_constant_override("separation", 10)
-	var need := Game.repair_cost()
-	var fix := _press(Widgets.button("All repaired" if not need else "Repair\n%d of %d scrap" % [mini(need, Game.scrap), Game.scrap] if Game.scrap else "Repair\nneeds scrap"), func() -> void:
-		Game.repair_all()
-		Sound.play("fit")
-		told[0] = "Ready when you are."
-		Game.save()
-		redraw.call())
-	fix.disabled = not need or not Game.scrap
-	last.add_child(_small(fix, 14, 54))
-	var foes: Array = Game.next_fight().robots.map(func(t: String) -> String: return Data.robots[t].name)
-	var who: String = foes[0] if foes.size() == 1 else "%s and %s" % [", ".join(foes.slice(0, -1)), foes[-1]]
-	var next := _small(_press(Widgets.button("Start fight %d\n%s" % [Game.round_no, who], true), func() -> void: next_pressed.emit(), true), 15, 54)
-	next.size_flags_stretch_ratio = 1.5
-	last.add_child(next)
-	return last
+func room() -> Vector2: return _room
+func stage() -> Rect2: return _panel.stage() if _panel is Bench else Rect2(Vector2.ZERO, _room) ## where he stands at the workbench
+func stage_width() -> float: return _panel.between() if _panel is Bench else _room.x

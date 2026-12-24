@@ -34,8 +34,9 @@ func update(dt: float, cut := false) -> void:
 	elif Game.mode == "bench": # he stands in the space beside or above the panel, and the small parts on his head are shown from closer by
 		angle = 40.0
 		var free: Rect2 = Game.hud.stage()
+		var tall_as := minf(free.size.y, Game.hud.stage_width() * 1.45) # he needs room for his arms between the tags
 		var s: Dictionary = Data.slots[Game.slot]
-		var d: float = size.y * 2.05 / (2.0 * tan(deg_to_rad(20.0)) * free.size.y) * s.get("zoom", 1.0)
+		var d: float = size.y * 2.05 / (2.0 * tan(deg_to_rad(20.0)) * tall_as) * s.get("zoom", 1.0)
 		var high: float = s.get("high", 0.92)
 		var a := -0.28 + sin(Game.time * 0.5) * 0.03
 		at = BENCH + Vector3(sin(a) * d, high + 0.23, cos(a) * d)

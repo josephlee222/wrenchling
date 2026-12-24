@@ -80,10 +80,11 @@ function glb(root) {
 
 // ---------- numbers ----------
 function numbers(LATER) {
-  const plain = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'function' ? undefined : v)), now = o => Object.fromEntries(Object.entries(plain(o)).filter(([k]) => !LATER.includes(k)));
+  const plain = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'function' ? undefined : typeof v === 'number' ? +v.toFixed(9) : v)), now = o => Object.fromEntries(Object.entries(plain(o)).filter(([k]) => !LATER.includes(k)));
   const moves = now(MOVES); for (const k in moves) for (const m of moves[k]) delete m.keys;
   const fights = FIGHTS.filter(f => !f.robots.some(r => LATER.includes(r))), tips = TIPS.filter(t => !LATER.some(k => t.toLowerCase().includes(k)));
-  return { robots: now(ROBOTS), arms: now(ARMS), legs: now(LEGS), brokenLegs: plain(BROKEN_LEGS), heads: now(HEADS), eyes: now(EYES), ears: now(EARS), slots: Object.fromEntries(Object.entries(SLOTS).map(([s, { list, ...o }]) => [s, plain(o)])), power: POWER, repair: REPAIR, finishers: plain(FINISHERS), moves, charge: plain(CHARGE), style: now(STYLE), poses: plain(POSE), fights: plain(fights), repeatFrom: REPEAT_FROM, tips };
+  const setups = Object.fromEntries(Object.entries(plain(SETUPS)).map(([k, u]) => [k, { ...u, from: u.from.filter(a => !LATER.includes(a)), by: u.by.filter(a => !LATER.includes(a)) }]).filter(([, u]) => u.from.length && u.by.length)); // only the ones he can do with the parts that are here
+  return { robots: now(ROBOTS), arms: now(ARMS), legs: now(LEGS), brokenLegs: plain(BROKEN_LEGS), heads: now(HEADS), eyes: now(EYES), ears: now(EARS), slots: Object.fromEntries(Object.entries(SLOTS).map(([s, { list, ...o }]) => [s, plain(o)])), power: POWER, repair: REPAIR, finishers: plain(FINISHERS), moves, charge: plain(CHARGE), style: now(STYLE), poses: plain(POSE), fights: plain(fights), repeatFrom: REPEAT_FROM, tips, setups, cut: plain(CUT), tuning: now(TUNING), tuneCost: TUNE_COST, traits: plain(TRAITS), clean: plain(CLEAN) };
 }
 
 // ---------- sound ----------
@@ -105,13 +106,22 @@ const CASES = [
   { name: 'head', dice: .5, round: 3, robots: ['loader'], plan: ['head'], worn: { L: 'breaker', head: 'breakerHead' } }, { name: 'hurt', dice: .6, round: 4, robots: ['loader'], stand: true },
   { name: 'courier', dice: .3, round: 2, robots: ['courier'], plan: ['armR', 'armL', 'body'] }, { name: 'courier-leg', dice: .6, round: 2, robots: ['courier'], plan: ['leg', 'head'] }, { name: 'courier-hurt', dice: .45, round: 3, robots: ['courier'], stand: true },
   { name: 'welder', dice: .4, round: 3, robots: ['welder'], plan: ['armR', 'armL', 'body'] }, { name: 'welder-ram', dice: .4, round: 2, robots: ['welder'], plan: ['armR', 'armL'], far: 6 }, { name: 'courier-dash', dice: .7, round: 3, robots: ['courier'], plan: ['armL'], far: 7, worn: { R: 'swift' } }, { name: 'welder-head', dice: .8, round: 3, robots: ['welder'], plan: ['head'] }, { name: 'welder-far', dice: .3, round: 3, robots: ['welder'], stand: true, far: 6 }, { name: 'welder-near', dice: .65, round: 3, robots: ['welder'], stand: true },
-  { name: 'swift', dice: .58, round: 4, robots: ['loader', 'courier'], plan: ['armL', 'body'], worn: { R: 'swift', legs: 'swiftLegs', ears: 'swiftEars' } }, { name: 'swift-welder', dice: .15, round: 3, robots: ['welder'], plan: ['armR', 'head'], worn: { L: 'swift', R: 'swift', eyes: 'trackerEyes' } },
+  { name: 'swift', dice: .55, round: 4, robots: ['loader', 'courier'], plan: ['armL', 'body'], worn: { R: 'swift', legs: 'swiftLegs', ears: 'swiftEars' } }, { name: 'swift-welder', dice: .15, round: 3, robots: ['welder'], plan: ['armR', 'head'], worn: { L: 'swift', R: 'swift', eyes: 'trackerEyes' } },
   { name: 'volt', dice: .5, round: 4, robots: ['loader', 'courier'], plan: ['head', 'armR', 'body'], worn: { R: 'volt', eyes: 'trackerEyes' } }, { name: 'volt-welder', dice: .25, round: 5, robots: ['welder', 'courier'], plan: ['armL', 'body'], worn: { L: 'volt', ears: 'swiftEars' } },
-  { name: 'three', dice: .35, round: 7, robots: ['loader', 'courier', 'welder'], plan: ['body'], worn: { L: 'breaker', legs: 'swiftLegs' } }, { name: 'three-hurt', dice: .75, round: 7, robots: ['loader', 'courier', 'welder'], stand: true, worn: { R: 'volt', legs: 'breakerLegs' } }
+  { name: 'three', dice: .35, round: 7, robots: ['loader', 'courier', 'welder'], plan: ['body'], worn: { L: 'breaker', legs: 'swiftLegs' } }, { name: 'three-hurt', dice: .75, round: 7, robots: ['loader', 'courier', 'welder'], stand: true, worn: { R: 'volt', legs: 'breakerLegs' } },
+  // set-ups, tuning and bonuses. tune: the upgrades he has bought, trait: the bonuses his parts came with
+  { name: 'shatter', dice: .4, round: 4, robots: ['loader', 'courier'], plan: ['armR', 'armL', 'body'], worn: { R: 'volt', L: 'breaker' }, tune: { volt: ['third', 'deep'], breaker: ['quick', 'crush'] } },
+  { name: 'shatter-head', dice: .6, round: 5, robots: ['courier', 'loader'], plan: ['leg', 'armL', 'body'], worn: { L: 'volt', head: 'breakerHead' }, tune: { volt: ['arc', 'leap'], breakerHead: ['soon', 'skull'] } },
+  { name: 'short-circuit', dice: .55, round: 4, robots: ['welder', 'courier'], plan: ['armL', 'head', 'body'], worn: { L: 'swift', R: 'volt' }, tune: { swift: ['bare', 'saw'], volt: ['third'] } },
+  { name: 'short-plain', dice: .25, round: 3, robots: ['loader'], plan: ['body'], worn: { L: 'volt', R: 'swift', legs: 'swiftLegs' }, tune: { swift: ['long', 'spin'], swiftLegs: ['dash', 'third'] } },
+  { name: 'tuned-breaker', dice: .3, round: 4, robots: ['loader', 'welder'], plan: ['armR', 'head'], worn: { R: 'breaker', legs: 'breakerLegs' }, tune: { breaker: ['wide', 'topple'], breakerLegs: ['wide', 'plate'] }, trait: { breaker: 'light', breakerLegs: 'springy' } },
+  { name: 'tuned-legs', dice: .7, round: 5, robots: ['courier'], plan: ['armR', 'leg'], worn: { R: 'swift', legs: 'breakerLegs', head: 'breakerHead' }, tune: { breakerLegs: ['hard', 'spring'], breakerHead: ['far', 'brave'], swift: ['bare'] }, trait: { swift: 'sharp', breakerHead: 'eager' } },
+  { name: 'tuned-eyes', dice: .45, round: 6, robots: ['loader', 'courier'], plan: ['armL', 'leg'], worn: { L: 'swift', eyes: 'trackerEyes', ears: 'swiftEars' }, tune: { trackerEyes: ['sharp', 'far'], swiftEars: ['long', 'deep'] }, trait: { trackerEyes: 'keen', swiftEars: 'warm', swift: 'heavy' } },
+  { name: 'tuned-calm', dice: .8, round: 6, robots: ['welder', 'courier'], stand: true, worn: { R: 'volt', eyes: 'trackerEyes', ears: 'swiftEars', legs: 'swiftLegs' }, tune: { trackerEyes: ['calm', 'tough'], swiftEars: ['far', 'tough'], swiftLegs: ['run', 'breath'] }, trait: { volt: 'sturdy', trackerEyes: 'warm', swiftLegs: 'warm' } }
 ];
 function scripted([c, PLAIN]) {
-  for (const l of [SETUPS, TRAITS]) for (const k in l) delete l[k]; // set-ups and clean tears are not in Godot yet
-  let clock = 1000; performance.now = () => clock; Object.assign(P, { buf: null, chain: { L: null, R: null }, dodgeCd: 0, headCd: 0, extra: 0, calm: 0, step: 0, blink: 2, pressT: { L: -9, R: -9 }, sharp: 0 }); G.yard = false; G.time = 0; G.scrap = 0; G.hints = { move: 1 }; G.tune = {}; G.trait = {}; G.rival = {};
+  const tidy = o => { for (const k in o) if (typeof o[k] === 'number') o[k] = +o[k].toFixed(9); else if (o[k] && typeof o[k] === 'object') tidy(o[k]); }; tidy(MOVES); // the same round numbers as in data/game.json. Else a sum such as .117 is a hair off, and an attack can start one frame later
+  let clock = 1000; performance.now = () => clock; Object.assign(P, { buf: null, chain: { L: null, R: null }, dodgeCd: 0, headCd: 0, extra: 0, calm: 0, step: 0, blink: 2, pressT: { L: -9, R: -9 }, sharp: 0 }); G.yard = false; G.time = 0; G.scrap = 0; G.hints = { move: 1 }; G.tune = { ...c.tune }; G.trait = { ...c.trait }; G.rival = {}; G.setups = 0;
   const w = { ...PLAIN, ...c.worn }; for (const k of EXTRA) { G.owned[k] = true; G.cond[k] = 100; } G.arms = { L: w.L, R: w.R }; for (const s of SINGLE) G[s] = w[s]; G.round = c.round; FIGHTS.forEach(f => f.robots = c.robots); G.intro = []; const dice = Math.random; Math.random = () => c.dice; win = () => { G.mode = 'over'; }; startFight(); for (const n of JOINTS) boy.J[n].rotation.set(0, 0, 0);
   const log = []; G.stop = 0;
   for (let i = 0; i < 60 * 40; i++) {
@@ -123,11 +133,11 @@ function scripted([c, PLAIN]) {
       else {
         const part = c.plan.find(n => !r.gone[n]) || 'body', hand = Math.floor(i / 90) % 2 ? 'L' : 'R', off = hand === 'L' ? 'R' : 'L', reach = w[hand] === 'volt' ? 5 : 3.8; if (!(r.loose[part] > 0)) G.tgt = { r, part };
         if (danger && (P.dodgeCd <= 0 && P.act?.kind !== 'dodge' || P.extra > 0 && P.act?.t > .2)) { release('L'); release('R'); const e = danger.dist(); go((danger.z - P.p.z) / e, -(danger.x - P.p.x) / e); dodge(); }
-        else { walk(); if (tearable()) tear(); else if (P.combo >= 100 && d < 4) { release('L'); release('R'); press('L'); press('R'); release('L'); release('R'); } else if (d < reach) { if (i % 240 === 0) press('H'); release(off); if (w[hand] === 'breaker') { if (P.act?.kind === 'charge') { if (P.act.t > .62) release(hand); } else if (!P.act) press(hand); } else if (!P.held[hand]) press(hand); } }
+        else { walk(); if (tearable()) tear(); else if (P.combo >= 100 && d < 4) { release('L'); release('R'); press('L'); press('R'); release('L'); release('R'); } else if (d < reach) { if (i % 240 === 0 || r.st === 'frozen') press('H'); release(off); if (w[hand] === 'breaker') { if (P.act?.kind === 'charge') { if (P.act.t > .62) release(hand); } else if (!P.act) press(hand); } else if (!P.held[hand]) press(hand); } }
       }
     }
     step(1 / 60); if (G.mode === 'over') break;
-    if (i % 15 === 14) log.push({ n: [P.p.x, P.p.z, P.yaw, P.hp, P.combo, G.cam.yaw, ...Object.values(w).filter(k => k in G.cond).map(k => G.cond[k]), ...G.robots.flatMap(q => [q.x, q.z, q.y, q.yaw, ...Object.values(q.hp)])].map(v => +v.toFixed(5)), s: [G.mode, P.act?.kind || '-', G.tgt?.part || '-', ...G.robots.flatMap(q => [q.st, q.atk || '-', Object.keys(q.gone).filter(k => q.gone[k]).sort().join('+')])] }); if (!['fight', 'won', 'ko'].includes(G.mode)) break;
+    if (i % 15 === 14) log.push({ n: [P.p.x, P.p.z, P.yaw, P.hp, P.combo, G.cam.yaw, ...Object.values(w).filter(k => k in G.cond).map(k => G.cond[k]), ...G.robots.flatMap(q => [q.x, q.z, q.y, q.yaw, ...Object.values(q.hp)])].map(v => +v.toFixed(5)), s: [G.mode, P.act?.kind || '-', G.tgt?.part || '-', `set-ups ${G.setups}`, ...['trait', 'rival'].map(o => Object.keys(G[o]).sort().map(k => `${k} ${G[o][k]}`).join('+')), ...G.robots.flatMap(q => [q.st, q.atk || '-', Object.keys(q.gone).filter(k => q.gone[k]).sort().join('+')])] }); if (!['fight', 'won', 'ko'].includes(G.mode)) break;
   }
   Math.random = dice; return log;
 }

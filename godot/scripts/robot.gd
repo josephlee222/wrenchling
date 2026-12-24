@@ -56,6 +56,10 @@ var frozen := 0.0                ## seconds it stays frozen by electricity
 var proof := 0.0                 ## seconds until it can be frozen again
 var weak := ""                   ## its weak spot, for eyes that can find one. See senses.gd
 var weak_time := 0.0
+var clean := 0.0                 ## until when tearing a limb off it counts as a clean tear
+var open := {}                   ## part -> until when its wires are bare. See setups.gd
+var cuts := {}                   ## part -> the blade hits it took so far
+var shown := {}                  ## which set-ups were already named, and until when
 var warned := false              ## his ears have already heard this attack
 var fast := 1.0
 var strength := 1.0
@@ -119,6 +123,7 @@ func reset(round_no: int, x: float, z: float, delay: float) -> void:
 	wait = delay; cool = 0.8; poise = 0.0; walk = 0.0; push_x = 0.0; push_z = 0.0
 	attack = ""; a = {}; hit_at = null; alive = true
 	frozen = 0.0; proof = 0.0; weak = ""; weak_time = 0.0; warned = false
+	clean = 0.0; open = {}; cuts = {}; shown = {}
 	orbit_way = -1.0 if d.has("orbit") and Data.dice() < 0.5 else 1.0
 	orbit_time = 0.0
 	enter("drop")
@@ -283,6 +288,7 @@ func shock(seconds: float) -> void: ## a stun from electricity. Afterwards it ca
 	poise = 0.0
 	frozen = seconds
 	proof = seconds + 4.0
+	clean = Game.time + seconds + Data.clean.frozen
 	enter("frozen")
 	Game.fx.word("ビリビリ", crown(), ZAP, 1.3)
 	Sound.play("shock")

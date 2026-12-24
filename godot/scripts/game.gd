@@ -10,6 +10,10 @@ var scrap := 0
 var worn := {}                   ## place -> part
 var owned := {}
 var cond := {}                   ## condition of each robotic part, 0 to 100
+var tune := {}                   ## part -> the upgrades bought for it, in order. See tuning.gd
+var trait_of := {}               ## part -> the bonus it came with
+var rival := {}                  ## part -> the bonus of a second copy, until he chooses which one to keep
+var setups_done := 0
 var got: Array = []              ## what he tore off in this fight
 var fresh: Array = []            ## what he got and hasn't tried on yet
 var smashed := ""
@@ -44,6 +48,7 @@ func _init() -> void:
 
 func new_game() -> void:
 	round_no = 1; scrap = 0; hints = {}; got = []; fresh = []; meet = []; slot = "R"
+	tune = {}; trait_of = {}; rival = {}; setups_done = 0
 	for s in Data.slots: worn[s] = Data.starter(s)
 	for k in Data.parts:
 		if Data.parts[k].get("starter", false): continue
@@ -53,7 +58,7 @@ func new_game() -> void:
 
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"round": round_no, "scrap": scrap, "worn": worn, "owned": owned, "cond": cond, "met": loners().filter(func(t: String) -> bool: return t not in meet)}))
+	if f: f.store_string(JSON.stringify({"round": round_no, "scrap": scrap, "worn": worn, "owned": owned, "cond": cond, "tune": tune, "trait": trait_of, "rival": rival, "met": loners().filter(func(t: String) -> bool: return t not in meet)}))
 
 
 func load_save() -> bool:
@@ -66,6 +71,13 @@ func load_save() -> bool:
 	for k in owned:
 		owned[k] = bool(s.get("owned", {}).get(k, false))
 		cond[k] = float(s.get("cond", {}).get(k, 100.0))
+		var bought: Array = []   # an upgrade that is no longer in the game is left out
+		for id in s.get("tune", {}).get(k, []):
+			if bought.size() >= Data.tuning[k].size() or not Data.tuning[k][bought.size()].has(id): break
+			bought.append(id)
+		if bought.size(): tune[k] = bought
+		if Data.traits.has(s.get("trait", {}).get(k, "")): trait_of[k] = s.trait[k]
+		if trait_of.has(k) and Data.traits.has(s.get("rival", {}).get(k, "")): rival[k] = s.rival[k]
 	for place in worn:
 		var k: String = s.get("worn", {}).get(place, worn[place])
 		if Data.lists[place].has(k): worn[place] = k
@@ -91,7 +103,7 @@ func passed(f: Dictionary) -> void:
 
 
 # ---------- parts ----------
-func tuned(k: String) -> Dictionary: return Data.parts[k] ## a part as it is for him. Upgrades will be worked in here
+func tuned(k: String) -> Dictionary: return Tuning.part(k) ## a part as it is for him, with its upgrades
 func no_room(place: String) -> bool: return place in Data.parts[worn.head].get("closes", []) ## a robotic head has no place for eyes or ears
 func works(place: String) -> bool: return Data.parts[worn[place]].get("starter", false) or cond[worn[place]] > 0.0
 func parts_on() -> Array: return worn.keys().filter(func(s: String) -> bool: return works(s) and not no_room(s)).map(func(s: String) -> String: return worn[s]) ## the ones that work
@@ -110,27 +122,19 @@ func power_used(w := worn) -> int:
 	return int(w.values().reduce(func(sum: float, k: String) -> float: return sum + tuned(k).power, 0.0))
 
 
-func take_part(k: String, more: String) -> String: ## a part comes off in one piece. Returns what to tell the player
-	var p: Dictionary = Data.parts[k]
-	var s: Dictionary = Data.slots[Data.home[k]]
-	if not owned[k]:
-		owned[k] = true
-		got.append(k)
-		return "You got the %s %s!%s" % [p.name, s.noun, more]
-	scrap += int(p.spare)
-	return "%s %s %s. Stripped for %d scrap." % ["Spare" if s.get("many", false) else "A spare", p.name, s.one, p.spare]
-
-
 func plan(place: String, k: String) -> Dictionary: ## what he would wear with k on, and what has to come off for it
 	var w := worn.duplicate()
 	var off: Array = []
+	var moved := ""              # the place where he wears it now
 	var room := ""               # the head that has no room for eyes or ears, if that is why
 	var strip := func(o: String) -> void:
 		off.append("%s %s" % [Data.parts[w[o]].name, Data.slots[o].noun])
 		w[o] = Data.starter(o)
 	if not Data.parts[k].get("starter", false):
 		for o in w:
-			if o != place and w[o] == k: w[o] = Data.starter(o) # there is only one of each
+			if o != place and w[o] == k: # there is only one of each
+				w[o] = Data.starter(o)
+				moved = o
 	w[place] = k
 	if place in Data.parts[w.head].get("closes", []):
 		room = w.head
@@ -148,18 +152,23 @@ func plan(place: String, k: String) -> Dictionary: ## what he would wear with k 
 		var enough := on.filter(func(o: String) -> bool: return tuned(w[o]).power >= over)
 		room = ""
 		strip.call(enough[0] if enough.size() else on[-1])
-	return {"w": w, "off": off, "room": room}
+	return {"w": w, "off": off, "room": room, "moved": moved}
 
 
-func put_on(place: String, k: String) -> String: ## wears a part. Returns what came off for it, or nothing
-	var p := plan(place, k)
+func wear_all(p: Dictionary) -> Array: ## puts on what a plan says. Returns the names of what came off
 	for s in worn:
 		if p.w[s] == worn[s]: continue
 		worn[s] = p.w[s]
 		boy.wear(s, worn[s])
 		boy.fit[s] = 0.0 if no_room(s) else 1.0
-	fresh.erase(k)
 	boy.glad_until = time + 1.6
+	return p.off
+
+
+func put_on(place: String, k: String) -> String: ## wears a part. Returns what came off for it, or nothing
+	var p := plan(place, k)
+	wear_all(p)
+	fresh.erase(k)
 	if p.off.is_empty(): return ""
 	return "%s, so the %s came off." % ["A %s head has no room for robotic eyes or ears" % Data.parts[p.room].name if p.room else "Not enough power for both", " and ".join(p.off)]
 

@@ -87,12 +87,26 @@ func fresh() -> void: ## a new fight, with the Loader standing still
 func middle(c: Control) -> Vector2: return c.position + c.size / 2.0
 
 
-func game_name(s: String) -> String: return root.get_node("Data").slots[s].name
-
-
-func _button(n: Node, starts: String) -> Button: ## the button whose text begins like this
-	for c in n.find_children("*", "Button", true, false): if c.text.begins_with(starts) and c.is_visible_in_tree(): return c
+func button(id: String) -> Button: ## a button of the workbench
+	for c in hud._panel.buttons(): if c.get_meta("id", "") == id: return c
 	return null
+
+
+func press(id: String, touch := false) -> void: ## clicks or taps it where it is on the screen
+	var b := button(id)
+	if not b: return check("there is a button: %s" % id, false)
+	var p: Vector2 = b.get_global_transform_with_canvas() * (b.size / 2.0)
+	if touch: finger(0, p, true)
+	click(MOUSE_BUTTON_LEFT, true, p)
+	click(MOUSE_BUTTON_LEFT, false, p)
+	if touch: finger(0, p, false)
+	await settle()
+
+
+func settle() -> void: for i in 3: await process_frame
+
+
+func says() -> String: return hud._panel._told
 
 
 func _run() -> void:
@@ -187,23 +201,99 @@ func _run() -> void:
 	first = game.foe
 	pad(JOY_BUTTON_DPAD_RIGHT, true); pad(JOY_BUTTON_DPAD_RIGHT, false)
 	check("the D-pad goes to the next robot", game.foe != first)
+
+	print("The workbench with a mouse and keys")
+	var data: Node = root.get_node("Data")
 	for k in game.owned: game.owned[k] = true
 	fight.open_bench("")
-	await process_frame
-	var press := func(b: Button) -> void:
-		var p: Vector2 = b.get_global_transform_with_canvas() * (b.size / 2.0)
-		click(MOUSE_BUTTON_LEFT, true, p); click(MOUSE_BUTTON_LEFT, false, p)
+	await settle()
+	check("a big window has the list beside him", hud._panel._desk)
 	for s in game.worn:
-		var b := _button(hud, game_name(s))
-		if b: press.call(b)
-		await process_frame
-		check("the workbench opens the place: %s" % s, game.slot == s)
-		var other: String = root.get_node("Data").lists[s].keys().filter(func(k: String) -> bool: return k != game.worn[s])[0]
-		b = _button(hud, root.get_node("Data").parts[other].name) if not root.get_node("Data").parts[other].has("label") else null
-		if not b: continue
-		press.call(b)
-		await process_frame
+		await press("place " + s)
+		check("a click opens the place: %s" % s, game.slot == s)
+		var other: String = data.lists[s].keys().filter(func(k: String) -> bool: return k != game.worn[s])[0]
+		await press("part " + other)
 		check("and a click puts on: %s" % other, game.worn[s] == other)
+	for i in 6:
+		key(KEY_1 + i, true); key(KEY_1 + i, false)
+		check("key %d opens %s" % [i + 1, data.slots.keys()[i]], game.slot == data.slots.keys()[i])
+	await settle()
+	go(3.0)
+	var body: Vector2 = game.view.unproject_position(boy.spot_of("ears"))
+	click(MOUSE_BUTTON_LEFT, true, body); click(MOUSE_BUTTON_LEFT, false, body)
+	check("a click on his ear opens the ears", game.slot == "ears")
+	game.worn = {"head": "humanHead", "eyes": "humanEyes", "ears": "humanEars", "R": "swift", "L": "human", "legs": "humanLegs"}
+	game.slot = "R"
+	game.tune = {}
+	game.scrap = 60
+	fight.open_bench("")
+	await settle()
+	button("part volt").mouse_entered.emit()
+	check("the mouse on a part shows its upgrades before he wears it", button("step 0 " + data.tuning.volt[0].keys()[0]) != null and game.worn.R == "swift")
+	button("part volt").mouse_exited.emit()
+	var a: Array = data.tuning.swift[0].keys()
+	var b: Array = data.tuning.swift[1].keys()
+	await press("step 1 " + b[0])
+	check("the second upgrade waits for the first (%s)" % says(), game.scrap == 60 and game.tune.get("swift", []).is_empty())
+	await press("step 0 " + a[0])
+	check("an upgrade costs 20 scrap", game.scrap == 40 and game.tune.swift == [a[0]])
+	await press("step 0 " + a[1])
+	check("its other choice is free", game.scrap == 40 and game.tune.swift == [a[1]])
+	await press("step 1 " + b[0])
+	check("the second one costs 35", game.scrap == 5 and game.tune.swift == [a[1], b[0]])
+	await press("step 0 " + a[1])
+	check("undoing gives scrap back (%d left, %s)" % [game.scrap, game.tune.get("swift", [])], game.scrap + (20 if game.tune.get("swift", []).size() == 1 else 0) == 60)
+	game.cond.swift = 50.0
+	game.scrap = 60
+	key(KEY_R, true); key(KEY_R, false)
+	await settle()
+	check("R repairs", game.cond.swift == 100.0 and game.scrap < 60)
+	game.trait_of.swift = "sharp"
+	game.rival = {"swift": "sturdy"}
+	fight.open_bench("")
+	await settle()
+	await press("keep true")
+	check("he can keep the new one of two", game.trait_of.swift == "sturdy" and game.rival.is_empty())
+
+	print("The workbench with a gamepad")
+	pad(JOY_BUTTON_RIGHT_SHOULDER, true); pad(JOY_BUTTON_RIGHT_SHOULDER, false)
+	await settle()
+	check("RB goes to the next place", game.slot == "L")
+	check("a button is in focus: %s" % (root.gui_get_focus_owner().get_meta("id", "?") if root.gui_get_focus_owner() else "none"), root.gui_get_focus_owner() != null)
+	button("part human").grab_focus()
+	pad(JOY_BUTTON_DPAD_DOWN, true); pad(JOY_BUTTON_DPAD_DOWN, false)
+	await settle()
+	var focus: String = root.gui_get_focus_owner().get_meta("id", "?")
+	check("down goes to the next part (%s)" % focus, focus == "part swift")
+	pad(JOY_BUTTON_A, true); pad(JOY_BUTTON_A, false)
+	await settle()
+	focus = root.gui_get_focus_owner().get_meta("id", "?") if root.gui_get_focus_owner() else "none"
+	check("A puts it on (%s), and it stays in focus (%s)" % [game.worn.L, focus], game.worn.L == "swift" and focus == "part swift")
+
+	print("The workbench on a phone")
+	hud.phone = true
+	hud.uses = "touch"
+	root.size = Vector2i(824, 1560)
+	hud.layout()
+	game.scrap = 60
+	game.tune = {}
+	fight.open_bench("")
+	await settle()
+	check("a phone has cards", not hud._panel._desk and button("back") == null)
+	await press("place legs", true); await press("part swiftLegs", true)
+	check("a tap puts legs on", game.worn.legs == "swiftLegs")
+	await press("part swiftLegs", true)
+	check("a second tap opens the upgrades", button("back") != null)
+	await press("step 0 " + data.tuning.swiftLegs[0].keys()[0], true)
+	check("a tap buys one, and they stay open", game.scrap == 40 and button("back") != null)
+	await press("back", true)
+	check("Back shows the cards again", button("part swiftLegs") != null)
+	await press("start", true)
+	check("the red button starts the fight", game.mode == "fight")
+	hud.phone = false
+	root.size = Vector2i(1280, 720)
+	hud.layout()
+
 	print("Gamepad")
 	await fresh()
 	was = Vector2(boy.px, boy.pz)

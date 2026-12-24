@@ -232,7 +232,7 @@ Next: decided, see below.
 The whole game moves to Godot, in `godot/`. Until the move is finished, `site/` and https://wrench.cat2.link stay as they are, and new story and areas wait. The move goes in five steps, each one playable:
 
 1. The practice fights with the Loader, the Courier and the Welder, and all their parts. **Done.**
-2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears.
+2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears. **Done.**
 3. The Foreman and the Magnet arm.
 4. The scrapyard, with darkness, hearing and glow through walls.
 5. What is left (offline play and updates in the browser, chimney smoke, blinking lamps, old saves), then the switch.
@@ -249,18 +249,40 @@ Done:
 
 Checked by script: 21 scripted fights give the same result as the browser game at 2,219 of 2,219 moments (`godot --headless --path godot --script res://test/parity.gd`, names after `--` pick single fights). Touch, mouse, keys and gamepad, three robots and the workbench (`test/input.gd`). Pictures of both robots' attacks and of the workbench, upright and sideways (`test/look.gd`). The browser version starts and runs in a test browser.
 
-Not checked: a real phone, the Windows program, how it feels, how fast it runs, sound by ear.
+Playtest, 24 December 2026: smooth on the PC and on the phone.
 
 Known gaps:
 - Volt eyes do little in the practice fights, because glow through walls and darkness come with the scrapyard. Swift ears can't hear buried things yet, for the same reason.
-- No set-ups, tuning or clean-tear bonuses until step 2, so fights are a little plainer than on wrench.cat2.link.
 - There is no fight 8 (the Foreman) until step 3.
-- In the scripted "swift" fight, one slow-motion frame fell on a rounding edge and moved the boy 2 cm. The fight now uses other dice. This looks like rounding, but that isn't proven.
 
 Lessons:
 - After running the exporter, import the project once. The importer defaults in `project.godot` give every new model the right materials.
 - The noise sounds come out slightly different at each export. Put back the ones that didn't really change (`git checkout`).
 - Raise `version/code` in `export_presets.cfg` for every Android app that is handed over.
+
+### Move, step 2: the full workbench
+
+Done:
+- A new workbench (`godot/scripts/bench.gd`). The PC version was asked for after the first playtest: the old one was a small panel with places and parts mixed in one grid.
+  - On a big window: the boy with his six places around him, and a list on the right that uses the full height. Resting the mouse on a part shows what it does and its upgrades before he wears it. Keys 1 to 6 and a click on his body choose a place, R repairs. On a gamepad: LB and RB change the place, the D-pad moves, A picks, Y repairs.
+  - On a phone, and in a small window: the same places around him, and cards below or beside him. A tap on a part he already wears opens its upgrades.
+- Tuning: two steps for each robotic part, one of two in each, 20 and 35 scrap. Swapping is free and undoing gives all the scrap back.
+- Set-ups: Shatter (freeze, then a slam or a headbutt) and Short circuit (four cuts, then a zap). The button that finishes one glows. The pause screen and the workbench list the ones he can do now.
+- Clean tears: the button turns blue, and the part comes with a bonus. With two copies he picks which to keep.
+- A on a gamepad now presses buttons on every screen. Godot leaves that out, so it did not work in step 1.
+
+Checked by script: 29 scripted fights give the same result as the browser game at 3,168 of 3,168 moments (`test/parity.gd`). The workbench with mouse, keys, gamepad and touch (`test/input.gd`). Pictures of the workbench and the set-ups at PC size, phone size and sideways (`test/bench_look.gd`). The browser version starts and runs in a test browser.
+
+Not checked: the new versions on a real phone or as a Windows program, how they feel, how fast they run, sound by ear.
+
+Known gaps:
+- The two set-ups that need the Magnet arm (throwing and shredding) come with it in step 3. `is_on()` in `setups.gd` is where their states go.
+- With a fifth arm in the list, the PC workbench gets tight at the smallest size. Check that in step 3 with `test/bench_look.gd`, which reports when the list covers the buttons.
+
+Lessons:
+- Numbers have to be the same on both sides to the last digit. A sum such as .117 comes out a hair different in JavaScript, and an attack then starts one frame later. The exporter now rounds to nine decimals and plays its fights with the rounded numbers. That was the cause of the odd "swift" fight in step 1.
+- `draw_texture_rect` does not keep a picture loaded. `Widgets.picture()` does.
+- After `queue_free()` the children of a panel still exist until the frame ends, and do not say that they are on their way out. `Bench.buttons()` leaves them out.
 
 ## Putting a new version online
 

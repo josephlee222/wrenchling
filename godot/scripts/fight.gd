@@ -103,7 +103,7 @@ func start_fight() -> void:
 	var boy := Game.boy
 	boy.hp = 100.0; boy.combo = 0.0; boy.act = null; boy.buffer = ""; boy.queue = []; boy.safe = 1.0; boy.yaw = PI; boy.run = 0.0
 	boy.held = {"L": false, "R": false}
-	boy.extra = 0
+	boy.extra = 0; boy.sharp = 0.0
 	boy.px = 0.0; boy.py = 0.0; boy.pz = 5.5
 	Game.clear_flying()
 	Game.got = []; Game.smashed = ""
@@ -229,6 +229,7 @@ func step(real: float) -> void: ## real: seconds since the last frame
 			Game.hud.down(Data.tips[_tip % Data.tips.size()])
 	Game.view.update(short)
 	if dt > 0.0 and Game.mode in ["fight", "won", "ko"]: _senses.update(dt)
+	if dt > 0.0 and Game.mode in ["fight", "won"]: Setups.update(dt)
 	Game.hud.update(short)
 	Sound.music("fight" if Game.mode == "fight" else "calm")
 

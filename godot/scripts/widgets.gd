@@ -49,24 +49,150 @@ static func box(fill: Color, border := 4, corner := 14, pad := 12) -> StyleBoxFl
 static func button(t: String, big := false, fill: Variant = null) -> Button:
 	var b := Button.new()
 	b.text = t
-	var color: Color = fill if fill != null else RED if big else PAPER
-	var normal := box(color, 4 if big else 3, 14 if big else 12, 10)
-	normal.shadow_color = INK
-	normal.shadow_size = 1
-	normal.shadow_offset = Vector2(0, 4)
-	var focus := box(Color.TRANSPARENT, 4, 16, 10)
-	focus.border_color = Color("17bfae")
-	focus.set_expand_margin_all(4)
-	var off := box(Color("c9bfae"), 3, 12, 10)
-	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, normal)
-	b.add_theme_stylebox_override("focus", focus)
-	b.add_theme_stylebox_override("disabled", off)
+	paint(b, fill if fill != null else RED if big else PAPER, 4 if big else 3, 14 if big else 12)
 	b.add_theme_font_override("font", PLAIN)
 	b.add_theme_font_size_override("font_size", 19 if big else 16)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Color.WHITE if big else INK)
 	b.add_theme_color_override("font_disabled_color", Color("6b6472"))
 	b.custom_minimum_size.y = 54 if big else 46
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	return b
+
+
+static func paint(b: Button, fill: Color, border := 3, corner := 12, pad := 10) -> void: ## paper with an ink edge. It gets lighter under the mouse and goes down when pressed
+	for k in ["normal", "hover", "pressed"]:
+		var s := box(fill if k != "hover" else fill.lerp(Color.WHITE, 0.25) if fill.get_luminance() < 0.75 else fill.lerp(YELLOW, 0.3), border, corner, pad)
+		s.shadow_color = INK
+		s.shadow_size = 1
+		s.shadow_offset = Vector2(0, 4 if k != "pressed" else 1)
+		if k == "pressed": s.expand_margin_top = -2
+		b.add_theme_stylebox_override(k, s)
+	var focus := box(Color.TRANSPARENT, 4, corner + 2, pad)
+	focus.draw_center = false
+	focus.border_color = Color("17bfae")
+	focus.set_expand_margin_all(4)
+	b.add_theme_stylebox_override("focus", focus)
+	b.add_theme_stylebox_override("disabled", box(Color("c9bfae"), 3, corner, pad))
+
+
+static func flat(b: Button) -> void: ## for something he can't use yet: no shadow, and a softer edge
+	for k in ["normal", "hover", "pressed"]:
+		var s: StyleBoxFlat = b.get_theme_stylebox(k)
+		s.shadow_size = 0
+		s.shadow_color = Color.TRANSPARENT
+		s.border_color = Color("8c8071")
+
+
+static func outline(color: Color, wide: int, corner: int) -> StyleBoxFlat:
+	var s := box(Color.TRANSPARENT, wide, corner, 0)
+	s.border_color = color
+	s.draw_center = false
+	return s
+
+
+static func paragraph(t: String, size: int, color := INK) -> Label:
+	var l := text(t, size, PLAIN, color, 0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 100
+	return l
+
+
+# ---------- for a _draw() ----------
+static func write(c: CanvasItem, p: Vector2, t: String, size: int, color := INK) -> void:
+	c.draw_string(PLAIN, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+static var _pictures := {} ## a drawing does not keep its picture loaded, so this does
+
+
+static func picture(c: CanvasItem, icon: String, r: Rect2, alpha := 1.0) -> void:
+	if not _pictures.has(icon): _pictures[icon] = load("res://icons/%s.svg" % icon)
+	c.draw_texture_rect(_pictures[icon], r, false, Color(1, 1, 1, alpha))
+
+
+static func bar(c: CanvasItem, r: Rect2, cond: float) -> void: ## how worn a part is, 0 to 100
+	c.draw_style_box(box(Color.WHITE, 2, 5, 0), r)
+	var w := (r.size.x - 4.0) * cond / 100.0
+	if w > 1.0: c.draw_style_box(box(RED if cond < 35.0 else Color("3fae5a"), 0, 3, 0), Rect2(r.position + Vector2(2, 2), Vector2(w, r.size.y - 4.0)))
+
+
+static func bolts(c: CanvasItem, p: Vector2, all: int, on: int, size: float) -> void: ## what a part costs, or what he has
+	for i in all:
+		var shape := PackedVector2Array()
+		for v: Vector2 in [Vector2(14, 2), Vector2(5, 14), Vector2(11, 14), Vector2(10, 22), Vector2(19, 10), Vector2(13, 10)]: shape.append(p + Vector2(i * size * 0.92, 0) + v * size / 24.0)
+		c.draw_colored_polygon(shape, YELLOW if i < on else Color.WHITE)
+		shape.append(shape[0])
+		shape.append(shape[1])
+		c.draw_polyline(shape, INK, size / 11.0, true)
+
+
+static func pill(c: CanvasItem, right_top: Vector2, t: String, color: Color) -> void:
+	var w := PLAIN.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
+	c.draw_style_box(box(color, 0, 7, 0), Rect2(right_top - Vector2(w, 0), Vector2(w, 19)))
+	write(c, right_top + Vector2(7 - w, 14), t, 12, Color.WHITE)
+
+
+static func gem(c: CanvasItem, p: Vector2, r: float) -> void: ## marks a part with a bonus
+	c.draw_colored_polygon(diamond(p, r + 2.5), INK)
+	c.draw_colored_polygon(diamond(p, r - 0.5), Color("8ffff0"))
+
+
+static func dot(c: CanvasItem, p: Vector2, on: bool, r := 5.0) -> void: ## one step of upgrades, bought or not
+	c.draw_circle(p, r + 1.5, INK, true, -1.0, true)
+	c.draw_circle(p, r, YELLOW if on else Color("8c8794"), true, -1.0, true)
+
+
+class Bolts extends Control:
+	var _all := 0
+	var _on := 0
+	var _size := 20.0
+
+	func _init(all: int, on: int, size_px: float) -> void:
+		_all = all; _on = on; _size = size_px
+		custom_minimum_size = Vector2(all * size_px * 0.92 + 2, size_px)
+		size_flags_vertical = SIZE_SHRINK_CENTER
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void: Widgets.bolts(self, Vector2.ZERO, _all, _on, _size)
+
+
+class Mark extends Control: ## a green plus or a red minus
+	var _good := false
+
+	func _init(good: bool) -> void:
+		_good = good
+		custom_minimum_size = Vector2(18, 20)
+		size_flags_vertical = SIZE_SHRINK_BEGIN
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := Vector2(9, 11)
+		draw_circle(c, 9, Color("3fae5a") if _good else RED, true, -1.0, true)
+		draw_line(c - Vector2(4.5, 0), c + Vector2(4.5, 0), Color.WHITE, 2.5)
+		if _good: draw_line(c - Vector2(0, 4.5), c + Vector2(0, 4.5), Color.WHITE, 2.5)
+
+
+class Gem extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(18, 20)
+		size_flags_vertical = SIZE_SHRINK_BEGIN
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void: Widgets.gem(self, Vector2(9, 11), 6)
+
+
+class Purse extends Control: ## how much scrap he has
+	var _text := ""
+	var _size := 15
+
+	func _init(t: String, size_px: int) -> void:
+		_text = t; _size = size_px
+		size = Vector2(PLAIN.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x + 24.0, size_px + 13.0)
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_style_box(Widgets.box(INK, 0, 9, 0), Rect2(Vector2.ZERO, size))
+		Widgets.write(self, Vector2(12, size.y / 2.0 + _size * 0.36), _text, _size, YELLOW)
 
 
 class Pad extends Control: ## a round button for a thumb
@@ -75,6 +201,7 @@ class Pad extends Control: ## a round button for a thumb
 	var down := false
 	var glow := false
 	var broken := false
+	var ready_now := false       ## it would complete a set-up
 	var charge := 0.0            ## the red ring round it, 0 to 1
 	var note := ""               ## condition, along its lower edge
 	var key := ""                ## the key that does the same, on a computer
@@ -92,6 +219,9 @@ class Pad extends Control: ## a round button for a thumb
 		var r := size.x / 2.0
 		var lift := Vector2(0, 3) if down else Vector2.ZERO
 		if charge > 0.0: draw_arc(c + lift, r + 6.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 48, RED, 7.0, true)
+		if ready_now:
+			draw_arc(c + lift, r + 6.0, 0, TAU, 48, INK, 11.0, true)
+			draw_arc(c + lift, r + 6.0, 0, TAU, 48, YELLOW if fmod(Time.get_ticks_msec() / 1000.0, 0.26) < 0.13 else Color.WHITE, 6.0, true)
 		draw_circle(c + Vector2(0, 4), r, INK, true, -1.0, true)
 		draw_circle(c + lift, r, INK, true, -1.0, true)
 		draw_circle(c + lift, r - 4.0, Color("8c8794") if broken else Color.WHITE if glow else fill.lightened(0.25) if down else fill, true, -1.0, true)
