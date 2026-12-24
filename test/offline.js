@@ -9,7 +9,7 @@ const web = { root: '', down: false, spoil: null, asked: [], outside: [] };
 const srv = http.createServer((q, r) => {
   if (web.down) return q.socket.destroy(); const u = q.url.split('?')[0], f = path.join(web.root, u === '/' ? 'index.html' : u); web.asked.push(u);
   if (web.spoil && u.endsWith(web.spoil)) { r.setHeader('content-type', 'text/html'); return r.end('<h1>Sign in to this Wi-Fi</h1>'); }
-  if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.setHeader('cache-control', 'no-cache'); r.end(f.endsWith('.html') ? fs.readFileSync(f, 'utf8').replace('</body>', '<script>self.ADDED = 1</script></body>') : fs.readFileSync(f)); // like Cloudflare, it slips its own script into web pages
+  if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.setHeader('cache-control', /\.(js|css|woff2|png)$/.test(f) ? 'max-age=2678400' : 'no-cache'); r.end(f.endsWith('.html') ? fs.readFileSync(f, 'utf8').replace('</body>', '<script>self.ADDED = 1</script></body>') : fs.readFileSync(f)); // like Cloudflare, it slips its own script into web pages
 });
 const words = p => p.evaluate(() => $('offline').hidden ? '' : $('offline').textContent), READY = 'Ready to play offline';
 const open = async ctx => {
@@ -22,6 +22,12 @@ const cut = async (ctx, off) => { web.down = off; await ctx.setOffline(off); };
 const play = (p, s) => p.evaluate(s => { for (let i = 0; i < s * 60; i++) step(1 / 60); R3.render(scene, camera); return { mode: G.mode, robots: G.robots.length, drawn: R3.info.render.triangles }; }, s);
 
 const TESTS = {
+  async stale(ctx, v1, v2) { // a browser that can't save the game, and was told to keep scripts for a month, as Cloudflare does
+    await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; }); let p = await open(ctx); check(await p.evaluate(() => !('serviceWorker' in navigator) && !self.NEWER), 'no saving here');
+    web.asked.length = 0; await p.goto(web.url); await p.waitForFunction(() => self.WRENCH, null, { polling: 100 }); check(!web.asked.includes('/game.js'), 'an unchanged script is not downloaded twice');
+    web.root = v2; await p.goto(web.url); await p.waitForFunction(() => self.WRENCH, null, { polling: 100 }); check(await p.evaluate(() => self.NEWER === 1), 'a changed one arrives at once');
+    const bare = await p.evaluate(() => performance.getEntriesByType('resource').map(e => new URL(e.name)).filter(u => /\.(js|css|woff2)$/.test(u.pathname) && !u.search).map(u => u.pathname)); check(!bare.length, 'every script, style and font has its fingerprint in its address ' + bare.join());
+  },
   async offline(ctx) {
     let p = await open(ctx); await ready(p); check(true, 'the first visit saves the game'); await p.close();
     await cut(ctx, true); web.asked.length = 0;
