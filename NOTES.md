@@ -140,6 +140,28 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - Saves belong to the address they were made at. Progress from the old Claude link does not appear here.
 - Fights and joints are unchanged: identical over 224 checkpoints, all 195 joints in place.
 
+## Step 9: deeper fights (24 December 2026)
+
+Done:
+- Set-ups. One part puts a robot in a bad spot, another part makes the most of it. The button that would do it glows, the name pops up when it works, and the workbench and the pause screen explain the ones his parts can do.
+  - Shatter: freeze with Volt, then a Breaker slam or a headbutt. The limb he aims at comes loose at once. On the body it does 60% more.
+  - Shred: pull with the Magnet, then cut with Swift. Double damage for about a second. Works on the Foreman's legs too.
+  - Throw: knock a robot off balance, then pull it with the Magnet. It flies into the nearest other robot, or into the ground if it is alone. Even a Loader. The Foreman can't be thrown.
+  - Short circuit: cut the same spot four times with Swift, then zap it with Volt. Double damage for 5 seconds.
+  - With only 3 power: Shred, Short circuit, Shatter with the Breaker head, and Throw with the Breaker head or legs. The Breaker arm next to Volt or Magnet needs a battery, or a Light part.
+- Tuning. At the workbench, tap the part he has on. Every robotic part has two steps (20 and 35 scrap), and each is a choice between two upgrades. Swapping is free, and undoing gives all the scrap back.
+- Torn parts differ. A tear is clean from a frozen robot, just after a shattered limb, or within 3 seconds of a last-moment dodge. The button then says "Clean tear!" and the part comes with a bonus, one of eight. Tearing the magnet off the Foreman is always clean.
+- A clean copy replaces a plain one. With two that both have a bonus, the workbench asks which to keep, and the other becomes 15 scrap. Tuning belongs to the kind of part, so it stays.
+- Fixed: holding a charge button while another attack was still running did nothing. The charge now starts as soon as it can.
+- Practice fights without set-ups or clean tears are unchanged: identical over 224 checkpoints. Old saves load, with nothing tuned.
+
+Known gaps:
+- Not played by a person yet. The strength of set-ups, the prices and how often a clean tear happens are guesses.
+- Tracker eyes are found, not torn, so they never have a bonus.
+- In the scrapyard beaten robots stay beaten, so there are few chances there for a second copy of a part.
+
+Next: a fuller look for two matching arms, and the first chapter of the story with the rail hub. Both are proposals in the concept doc.
+
 ## Putting a new version online
 
 - Push to `main` on GitHub. Coolify rebuilds the site from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and `node deploy/pack.js` prints the version of the code you have.
@@ -163,6 +185,8 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - `site/art-yard.js`: how the yards, gates, containers and finds look, and the shape you can walk in
 - `site/art.js`: colours, the toon look, his scarf and the scrapyard, all built in code
 - `site/art-shapes.js`: the shapes that the boy and the robots are built from: soft forms, metal plates, pistons, hoses, bolts, stripes and chipped paint
+- `site/data/setups.js` and `site/setups.js`: which parts set each other up, and the code that runs them
+- `site/data/tuning.js` and `site/tuning.js`: upgrades and bonuses, and how they change a part
 - `site/art-parts.js`: robotic arms and legs, for the robots and for the boy
 - `site/art-robots.js`: the Loader, the Courier and the Welder
 - `site/art-boy.js`: the boy himself, his clothes, his faces and his wrench
@@ -182,6 +206,8 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 ## Adding things
 
 - New arm: write a model builder in `art-parts.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
+- New set-up: an entry in `data/setups.js`. New state for a robot to be in: an entry in `STATES` in the same file.
+- New upgrade or bonus: an entry in `TUNING` or `TRAITS` in `data/tuning.js`. It can change any number in a part's own entry or in its attacks. A new robotic part needs two steps in `TUNING`.
 - New legs: a model builder in `art-parts.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
 - New head, eyes or ears: a model builder in `art-head.js`, then an entry in `data/heads.js`. `sees`, `dark`, `weak`, `hears` and `warns` work on any part in any place, so a new part can mix them without code. `use` gives a head a button with an attack from `data/moves.js`, and `closes` says which places it leaves no room for.
 - Something hidden: an entry in `finds` with `inside: true`, and `hides` on the crate or buried spot it is in, both in `data/yard.js`.
@@ -198,7 +224,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://wrench.cat2.link (the older https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn stays at step 7.2)
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
+Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node setups.js` (every set-up on the robots it should and shouldn't work on), `node tuning.js` (every upgrade, buying and undoing with real taps, clean tears, odd saves, and does it fit on seven screens), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
 
 ## Decisions
 
@@ -208,3 +234,5 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node offline.j
 - Mechanics are modular and data-driven, so new parts and robots are mostly data (24 December 2026).
 - Power limit is 3, as in the concept doc: Swift costs 1, Breaker costs 2. Each of the two batteries hidden in the scrapyard adds 1.
 - A robotic head is one piece and can't hold robotic eyes or ears, as in the concept doc (24 December 2026).
+- Upgrades can always be undone for the full price, so trying things out never costs anything (24 December 2026).
+- Set-ups need no extra button on the fight screen (24 December 2026).

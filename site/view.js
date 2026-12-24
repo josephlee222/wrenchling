@@ -49,7 +49,7 @@ const pulse = id => { const e = $(id); e.classList.remove('go'); void e.offsetWi
 const banner = t => { $('banner').textContent = t; pulse('banner'); };
 let sayT = 0; const say = (t, s) => { $('hint').textContent = t; sayT = s; };
 const tell = (key, t, s) => { if (!G.hints[key]) { G.hints[key] = 1; say(t, s); } };
-const lesson = () => { for (const s of ['L', 'R', ...SINGLE]) { const k = wornAt(s), l = PARTS[k].lesson; if (l && !G.hints[k] && works(s) && !noRoom(s)) return [k, l.text ? l : { text: l }]; } return null; }; // how to use a part you haven't mastered yet
+const lesson = () => { for (const s of ['L', 'R', ...SINGLE]) { const k = wornAt(s), l = tuned(k).lesson; if (l && !G.hints[k] && works(s) && !noRoom(s)) return [k, l.text ? l : { text: l }]; } return null; }; // how to use a part you haven't mastered yet
 const seen = {}; // last value shown for each readout
 function pads() {
   for (const s of ['L', 'R']) { const e = $('pad' + s); e.classList.toggle('broke', isBroken(s)); e.style.setProperty('--arm', armData(s).color); e.innerHTML = '<em></em>' + icon(sided(armData(s).icon, s)) + (armData(s).starter ? '' : '<small></small>'); delete seen['cond' + s]; }
@@ -73,6 +73,7 @@ function updateHud(dt) {
   if (r) for (const e of $('foe').children) { const n = e.dataset.part, id = 'foe-' + n, gone = !!r.gone[n], loose = !gone && r.loose[n] > 0; setIf(id, `${gone}|${loose}|${r.shut(n)}|${tg.part === n}|${r.weak === n}|${Math.ceil(r.hp[n] / r.max[n] * 100)}`, () => { e.className = (gone ? 'gone ' : '') + (loose ? 'loose ' : '') + (r.shut(n) ? 'shut ' : '') + (tg.part === n ? 'aim ' : '') + (r.weak === n ? 'spot' : ''); e.firstElementChild.style.transform = `scaleX(${Math.max(0, r.hp[n] / r.max[n])})`; e.lastElementChild.textContent = gone ? r.d.limbs[n].breaks ? 'Broken' : 'Gone' : loose ? 'Loose' : partLabel(r, n); }); }
   const aim = $('aim'); if (r && r.st !== 'drop' && P.act?.kind !== 'tear') { r.part(tg.part, t1); project(t1, t2); aim.style.transform = `translate(${t2.x.toFixed(1)}px,${t2.y.toFixed(1)}px)`; setIf('aimv', true, () => aim.style.visibility = 'visible'); setIf('aiml', r.loose[tg.part] > 0, v => aim.classList.toggle('loose', v)); } else setIf('aimv', false, () => aim.style.visibility = 'hidden');
   setIf('use', G.yard && Y.near?.bench || '', v => $('use').hidden = !v); setIf('tear', !!tearable() && P.act?.kind !== 'tear', v => $('tear').hidden = !v);
+  showSetups(dt); const can = tearable(); setIf('clean', !!can && cleanTear(can.r, can.part), v => { $('tear').textContent = v ? 'Clean tear!' : 'Tear!'; $('tear').classList.toggle('clean', v); });
   // teaching, one step at a time
   sayT -= dt; if (sayT <= 0 && G.mode === 'fight') {
     let h = ''; const H1 = G.hints, k = touch;

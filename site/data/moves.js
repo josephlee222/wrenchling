@@ -14,6 +14,7 @@ const both = m => { m.keysR = m.keys; m.keysL = m.keys.map(([t, p]) => [t, mirro
 // stop: freeze on hit, shake: camera kick, poise: how much it staggers, gain: finisher meter
 // zap: lightning from the hand instead of a swing, walk: he can walk this fast while doing it,
 // pull: throws the magnet hand out on its cable and brings the two of you together,
+// cut: how much closer it gets to laying the wires bare (see setups.js),
 // stun: seconds the robot is frozen, chain: how far the shock jumps to the next robot, and pass: how much of the damage goes with it
 const MOVES = {
   fist: [
@@ -26,8 +27,8 @@ const MOVES = {
     { d: .66, hit: .31, go: .52, dmg: 19, reach: 1.8, lunge: 1.8, stop: .1, shake: .24, poise: 24, gain: 12, word: 'ガァン', arc: 1.5, big: true, keys: [[.2, { torso: [-.4, 0, 0], armR: [-3.0, 0, .1], armL: [-3.0, 0, -.1], foreR: [-.8], foreL: [-.8], hipY: .32, legL: [-.7], legR: [.2], shinL: [1.1], shinR: [.9] }], [.31, { torso: [.7, 0, 0], armR: [-.7, 0, .1], armL: [-.7, 0, -.1], foreR: [0], foreL: [0], hipY: -.12, legL: [-.7], shinL: [.7], legR: [.6], shinR: [.3] }], [.46, { torso: [.7, 0, 0], armR: [-.6, 0, .1], armL: [-.6, 0, -.1], foreR: [0], foreL: [0], hipY: -.12, legL: [-.7], shinL: [.7], legR: [.6], shinR: [.3] }], [.66, null]] }
   ].map(both),
   swift: [0, 1, 0, 1, 0, 2].map((s, i) => both(s === 2
-    ? { d: .42, hit: .14, go: .34, dmg: 15, reach: 1.9, lunge: 1.4, stop: .07, shake: .14, poise: 14, gain: 8, word: 'ザンッ', arc: 0, spin: true, keys: [[.05, { torso: [.2, -.9, 0], armR: [-1.5, -1.3, 0], foreR: [-.4] }], [.16, { torso: [.2, .7, 0], armR: [-1.55, .7, 0], foreR: [0] }], [.27, { torso: [.2, .8, 0], armR: [-1.55, .9, 0], foreR: [0] }], [.42, null]] }
-    : { d: .2 - i * .008, hit: .065, go: .125 - i * .008, dmg: 7, reach: 1.8, lunge: .8, stop: .022, shake: .045, poise: 3, gain: 4, word: i % 2 ? '' : 'シャッ', arc: s ? .6 : -.6, keys: s
+    ? { d: .42, hit: .14, go: .34, dmg: 15, reach: 1.9, lunge: 1.4, stop: .07, shake: .14, poise: 14, gain: 8, cut: 1, word: 'ザンッ', arc: 0, spin: true, keys: [[.05, { torso: [.2, -.9, 0], armR: [-1.5, -1.3, 0], foreR: [-.4] }], [.16, { torso: [.2, .7, 0], armR: [-1.55, .7, 0], foreR: [0] }], [.27, { torso: [.2, .8, 0], armR: [-1.55, .9, 0], foreR: [0] }], [.42, null]] }
+    : { d: .2 - i * .008, hit: .065, go: .125 - i * .008, dmg: 7, reach: 1.8, lunge: .8, stop: .022, shake: .045, poise: 3, gain: 4, cut: 1, word: i % 2 ? '' : 'シャッ', arc: s ? .6 : -.6, keys: s
       ? [[.03, { torso: [.2, .7, 0], armR: [-2.3, 1.0, 0], foreR: [-.5] }], [.08, { torso: [.25, -.6, 0], armR: [-1.0, -.8, 0], foreR: [0] }], [.2, null]]
       : [[.03, { torso: [.2, -.7, 0], armR: [-1.0, -1.1, 0], foreR: [-.5] }], [.08, { torso: [.25, .6, 0], armR: [-2.1, .6, 0], foreR: [0] }], [.2, null]] })),
   breaker: [both({ d: .62, hit: .09, go: .46, dmg: 24, reach: 1.9, lunge: 1.6, stop: .1, shake: .36, poise: 34, gain: 15, word: 'ドン', slam: true, keys: [[.09, { torso: [.75, .5, 0], armR: [-.75, .25, 0], foreR: [0], hipY: -.14, legL: [-.8], shinL: [.8], legR: [.6], shinR: [.3] }], [.38, { torso: [.75, .5, 0], armR: [-.65, .25, 0], foreR: [0], hipY: -.14, legL: [-.8], shinL: [.8], legR: [.6], shinR: [.3] }], [.62, null]] })],
