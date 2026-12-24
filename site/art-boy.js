@@ -1,4 +1,4 @@
-// The boy himself: his head, hair, face, clothes, arms, legs and wrench. His robotic parts are in art-parts.js and art-head.js.
+// The boy himself: his head, hair, face, clothes, arms, legs and wrench. His robotic parts are in art-worn.js.
 // Joints never move, so every part and pose keeps fitting: hip 0, knee -.29 and ground -.59 down the leg, elbow -.29 and grip -.63 down
 // the arm. On the neck joint (0, .25, 0) is the middle of the head, his eyes are at x .095, y .21, z .245 and his ears at x .265, y .22.
 'use strict';
@@ -185,7 +185,7 @@ function makeBoy() {
   const parts = {};
   for (const [n, s] of [['L', 1], ['R', -1]]) {
     const socket = joint(J.torso, s * .27, .34, 0);
-    parts[n] = { socket };
+    parts[n] = { socket, mount: shoulderMount(mat, s) }; parts[n].mount.position.copy(socket.position); J.torso.add(parts[n].mount); // what a robotic arm turns in
     for (const k in ARMS) { parts[n][k] = ARMS[k].build(mat, s); socket.add(parts[n][k].arm); } // every arm in data/arms.js
   }
   const inHand = wrenchMesh(mat); inHand.position.set(0, -.012, .03); inHand.rotation.x = .5; parts.R.human.tip.add(inHand);
@@ -197,6 +197,7 @@ function makeBoy() {
       if (side === 'legs') { for (const k in legs) legs[k].forEach(m => m.visible = k === kind); return; }
       for (const k in ARMS) parts[side][k].arm.visible = k === kind;
       J['arm' + side] = parts[side][kind].arm; J['fore' + side] = parts[side][kind].fore; J['tip' + side] = parts[side][kind].tip;
+      parts[side].mount.visible = !ARMS[kind].starter;
       if (side === 'R') { inHand.visible = !!ARMS[kind].holdsTool; onBack.visible = !ARMS[kind].holdsTool; }
     }
   });

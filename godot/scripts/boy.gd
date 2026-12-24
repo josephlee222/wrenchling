@@ -96,6 +96,7 @@ func wear(slot: String, part: String) -> void: ## shows one part in a place on h
 	match slot:
 		"L", "R":
 			for k in Data.arms: node.call("%s_arm%s" % [k, slot]).visible = k == part
+			node.call("mount" + slot).visible = not Data.is_human(part) # the ring in his jacket that a robotic arm turns in
 			for j in ["arm", "fore", "tip"]: joints[j + slot] = node.call("%s_%s%s" % [part, j, slot])
 			if slot == "R":
 				var tool_: bool = Data.arms[part].get("holdsTool", false)
@@ -115,7 +116,7 @@ func wear(slot: String, part: String) -> void: ## shows one part in a place on h
 				for s in ["eyes", "ears"]: _seat(s)
 
 
-func _seat(slot: String, off := Vector3.ZERO, size := Vector3.ONE) -> void: ## robotic eyes and ears sit where his head has room for them, off and size are while they slide in
+func _seat(slot: String, off := Vector3.ZERO, size := Vector3.ONE) -> void: ## all heads have their eyes and ears in the same places (site/data/fit.js). 'mount' in data/rules.json can move them on a head that is different. off and size are while they slide in
 	var m: Dictionary = Data.parts[_head].get("mount", {}).get(slot, {})
 	var at: Array = m.get("at", [0, 0, 0])
 	var by: Array = m.get("size", [1, 1, 1])

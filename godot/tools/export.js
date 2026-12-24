@@ -48,7 +48,7 @@ function models() {
   }
   { // the boy, with every part he can wear
     const b = makeBoy(), names = new Map([[b.root, 'boy']]); for (const n of ['hips', 'torso', 'head', 'legL', 'shinL', 'legR', 'shinR']) names.set(b.J[n], n);
-    for (const s of ['L', 'R']) { names.set(b.parts[s].socket, 'socket' + s); for (const k in ARMS) { const a = b.parts[s][k]; names.set(a.arm, `${k}_arm${s}`); names.set(a.fore, `${k}_fore${s}`); names.set(a.tip, `${k}_tip${s}`); }
+    for (const s of ['L', 'R']) { names.set(b.parts[s].socket, 'socket' + s); names.set(b.parts[s].mount, 'mount' + s); for (const k in ARMS) { const a = b.parts[s][k]; names.set(a.arm, `${k}_arm${s}`); names.set(a.fore, `${k}_fore${s}`); names.set(a.tip, `${k}_tip${s}`); }
       const kids = Object.keys(LEGS); for (const [j, part] of [['leg' + s, 'leg'], ['shin' + s, 'shin']]) { const own = b.J[j].children.filter(o => ![...names.keys()].includes(o)); kids.forEach((k, i) => names.set(own[i], `${k}_${part}${s}`)); } }
     for (const s in b.bits) { names.set(b.bits[s], 'bits_' + s); for (const k in b.bits[s].list) names.set(b.bits[s].list[k], k); }
     const hand = b.parts.R.human.tip.children.at(-1), back = b.J.torso.children.at(-1); names.set(hand, 'wrench_hand'); names.set(back, 'wrench_back'); names.set(b.face, 'face'); names.set(b.lamps, 'lamps'); names.set(b.J.torso.children.find(o => o.isMesh && o.material.map), 'badge');

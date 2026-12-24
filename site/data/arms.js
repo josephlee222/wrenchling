@@ -1,4 +1,4 @@
-// Every arm the boy can wear. To add one: write its look in art-parts.js, its moves in moves.js, then an entry here.
+// Every arm the boy can wear. To add one: write its look in art-worn.js, its moves in moves.js, then an entry here.
 // Nothing else needs to change: the buttons, workbench, repairs, finishers and saves all read this list.
 'use strict';
 const ARMS = {
@@ -10,7 +10,7 @@ const ARMS = {
     finisher: { L: [[0, 2.2], [1, 2.2]], R: [[0, 1.7], [2, 2]] }   // [step in moves.js, damage multiplier]
   },
   swift: {
-    name: 'Swift', power: 1, build: swiftArm, moves: 'swift', icon: 'swift', color: '#7fe6da', snap: 'cut',
+    name: 'Swift', power: 1, build: swiftWorn, moves: 'swift', icon: 'swift', color: '#7fe6da', snap: 'cut',
     pro: 'Hold for a run of fast cuts. Best at cutting limbs loose.', con: 'Each cut is weak against the body.',
     bonus: { limb: 1.5 }, wear: .6, spare: 15,                     // wear: condition lost per point of damage taken
     finisher: [[0, 1.3], [1, 1.3], [2, 1.3], [3, 1.3], [4, 1.3], [5, 1.3]],
@@ -27,7 +27,7 @@ const ARMS = {
     lesson: { text: 'Hold [the orange button|<arm>] to charge, let go to slam.', charge: .6 }
   },
   volt: {
-    name: 'Volt', power: 2, build: voltArm, moves: 'volt', icon: 'volt', color: '#ffe14d', snap: 'volt', crackle: true, // crackle: small sparks at the hand
+    name: 'Volt', power: 2, build: voltWorn, moves: 'volt', icon: 'volt', color: '#ffe14d', snap: 'volt', crackle: true, // crackle: small sparks at the hand
     pro: 'Hold to zap from a distance. Every fourth zap freezes a robot and jumps to the others.', con: 'Weak hits, and takes 2 power.',
     wear: .6, spare: 15,
     finisher: [[0, 2], [1, 2], [2, 2], [3, 3]], last: true,
@@ -35,7 +35,7 @@ const ARMS = {
     lesson: { text: 'Hold [the yellow button|<arm>]. The fourth zap freezes them.', step: 3 }
   },
   magnet: {
-    name: 'Magnet', power: 2, build: magnetArm, moves: 'magnet', icon: 'magnet', color: '#ff7d6e',
+    name: 'Magnet', power: 2, build: magnetWorn, moves: 'magnet', icon: 'magnet', color: '#ff7d6e',
     pro: 'Pulls light robots to you, and you to heavy ones. You can tear loose limbs from far away.', con: 'Slow between pulls, and takes 2 power.',
     wear: .6, spare: 15, tear: 7.5,                                // tear: how far away a loose limb can be
     finisher: [[0, 1.5], [1, 2], [2, 2.6]], last: true,
