@@ -4,7 +4,7 @@
 const V3 = THREE.Vector3;
 const INK = 0x1c1a2b;
 const COL = {
-  skin: 0xffcfa3, hair: 0x2a2440, jacket: 0x31448f, jacketDark: 0x22306b, shorts: 0xcdb58a, boot: 0x7a4630, sole: 0xf3ead6,
+  skin: 0xffcfa3, hair: 0x2a2440, shorts: 0xcdb58a, boot: 0x7a4630, sole: 0xf3ead6,
   steel: 0xa9b4c0, dark: 0x3c4152, black: 0x24232f, red: 0xe5323b, cream: 0xf2e3c2,
   orange: 0xff7f1f, orangeDark: 0xd95d12, yellow: 0xffc928, white: 0xf7fbff, teal: 0x17bfae, tealDark: 0x0d8f88,
   loader: 0x8fa39a, loaderDark: 0x64786f, volt: 0xffdf3d, copper: 0xc4682f
@@ -15,14 +15,16 @@ const ramp = (() => {
   const t = new THREE.DataTexture(new Uint8Array([20, 20, 20, 20, 60, 235, 255, 255]), 8, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 })();
-function toonMat(extra) {
+function toonMat(extra, warm) { // warm: softer, warmer shade, for skin and clothes
   const m = new THREE.MeshToonMaterial(Object.assign({ vertexColors: true, gradientMap: ramp }, extra));
   m.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>',
       `float rim = 1. - abs(dot(normalize(vViewPosition), normal));
        outgoingLight += smoothstep(.70, .74, rim) * diffuseColor.rgb * vec3(.55, .34, .2);
+       ${warm ? 'outgoingLight += diffuseColor.rgb * vec3(.2, .11, .13) * (1. - smoothstep(.5, .85, dot(outgoingLight, vec3(1.)) / max(.01, dot(diffuseColor.rgb, vec3(1.)))));' : ''}
        #include <opaque_fragment>`);
   };
+  if (warm) m.customProgramCacheKey = () => 'warm';
   return m;
 }
 // Ink outline: the same shape drawn inside out and pushed along smoothed normals.
@@ -32,6 +34,7 @@ function inkMat(thick) {
     uniforms: { th: { value: thick }, ink: { value: new THREE.Color(INK) }, fogC: { value: new THREE.Color(0xf3b088) } },
     vertexShader: `attribute vec3 smoothN; uniform float th; varying float d;
       void main(){ vec4 c = modelViewMatrix * vec4(position, 1.); d = -c.z;
+        if (dot(smoothN, smoothN) < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
         vec3 n = normalize(normalMatrix * smoothN);
         c.xyz += n * th * clamp(d * .13, .7, 5.);
         gl_Position = projectionMatrix * c; }`,
@@ -59,20 +62,20 @@ function rbox(w, h, d, r) { // box with soft edges
 }
 class Builder {
   constructor() { this.p = []; this.n = []; this.c = []; this.s = []; }
-  add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, line = true) { // line: false leaves out the ink line round this shape
     g = g.index ? g.toNonIndexed() : g;
     _m.compose(new V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new V3(sx, sy, sz));
     g.applyMatrix4(_m);
-    const P = g.attributes.position.array, N = g.attributes.normal.array, c = new THREE.Color(color), sum = new Map(), keys = [];
+    const P = g.attributes.position.array, N = g.attributes.normal.array, own = g.attributes.color?.array, c = new THREE.Color(own ? 0 : color), sum = new Map(), keys = []; // a shape can bring its own colours
     for (let i = 0; i < P.length; i += 3) {
       const k = Math.round(P[i] * 500) + ',' + Math.round(P[i + 1] * 500) + ',' + Math.round(P[i + 2] * 500);
       keys.push(k); let a = sum.get(k); if (!a) sum.set(k, a = [0, 0, 0]);
       a[0] += N[i]; a[1] += N[i + 1]; a[2] += N[i + 2];
     }
     for (let i = 0, j = 0; i < P.length; i += 3, j++) {
-      const a = sum.get(keys[j]), l = Math.hypot(a[0], a[1], a[2]) || 1;
+      const a = sum.get(keys[j]), l = line ? Math.hypot(a[0], a[1], a[2]) || 1 : 1e9;
       this.p.push(P[i], P[i + 1], P[i + 2]); this.n.push(N[i], N[i + 1], N[i + 2]);
-      this.c.push(c.r, c.g, c.b); this.s.push(a[0] / l, a[1] / l, a[2] / l);
+      own ? this.c.push(own[i], own[i + 1], own[i + 2]) : this.c.push(c.r, c.g, c.b); this.s.push(a[0] / l, a[1] / l, a[2] / l);
     }
     return this;
   }
@@ -119,13 +122,6 @@ function sign(text, w, h, bg, fg, o = {}) { // flat painted sign or decal
 
 // ---------- arms ----------
 // Each arm hangs down from the shoulder. `side` is 1 for left (+x) and -1 for right (-x).
-function humanArm(mat, side) {
-  const up = new Builder().sph(.115, COL.jacket).cyl(.1, .115, .27, COL.jacket, 0, -.14, 0);
-  const lo = new Builder().cyl(.115, .125, .2, COL.jacket, 0, -.1, 0).cyl(.13, .13, .05, COL.jacketDark, 0, -.2, 0)
-    .sph(.085, COL.skin, 0, -.3, 0, 0, 0, 0, 1, 1.05, 1).sph(.035, COL.skin, side * -.06, -.28, .05);
-  const arm = joint(null, 0, 0, 0, up.mesh(mat)), fore = joint(arm, 0, -.29, 0, lo.mesh(mat));
-  return { arm, fore, tip: joint(fore, 0, -.34, 0) };
-}
 function breakerArm(mat, side, k) { // the Loader's own arm: blocky, like construction machinery
   const up = new Builder().rb(.8, .74, .82, .12, COL.orange, side * .06, .02, 0).rb(.3, .5, .86, .06, COL.orangeDark, side * .36, .02, 0)
     .cyl(.2, .2, .62, COL.dark, 0, -.5, 0).cyl(.09, .09, .6, COL.steel, side * -.2, -.52, .16).cyl(.26, .26, .62, COL.black, 0, -.84, 0, 0, 0, Math.PI / 2);
@@ -188,12 +184,8 @@ function magnetArm(mat, side) { // the Foreman's magnet, rebuilt to fit a boy: a
 
 // ---------- legs ----------
 // The hip is at the origin, the knee at -.29 and the ground at -.59, whatever he wears.
-function humanLeg(mat) {
-  return { leg: new Builder().cyl(.095, .1, .24, COL.shorts, 0, -.1, 0).cyl(.06, .055, .12, COL.skin, 0, -.24, 0).mesh(mat),
-    shin: new Builder().cyl(.075, .09, .16, COL.boot, 0, -.13, 0).rb(.18, .13, .3, .055, COL.boot, 0, -.21, .045).rb(.19, .05, .32, .02, COL.sole, 0, -.275, .045).mesh(mat) };
-}
 function breakerLeg(mat, side) { // the Loader's leg, rebuilt to fit a boy
-  const up = new Builder().cyl(.095, .1, .14, COL.shorts, 0, -.05, 0).rb(.19, .15, .2, .04, COL.orange, side * .01, -.17, 0).rb(.05, .11, .15, .02, COL.orangeDark, side * .1, -.17, 0).cyl(.07, .07, .19, COL.black, 0, -.275, 0, 0, 0, Math.PI / 2);
+  const up = stub(new Builder()).rb(.19, .15, .2, .04, COL.orange, side * .01, -.17, 0).rb(.05, .11, .15, .02, COL.orangeDark, side * .1, -.17, 0).cyl(.07, .07, .19, COL.black, 0, -.275, 0, 0, 0, Math.PI / 2);
   const lo = new Builder().rb(.2, .17, .2, .04, COL.orange, 0, -.11, 0).box(.21, .024, .21, COL.black, 0, -.075, 0).box(.21, .024, .21, COL.yellow, 0, -.099, 0).box(.21, .024, .21, COL.black, 0, -.123, 0)
     .rb(.215, .1, .33, .035, COL.dark, 0, -.225, .045).rb(.2, .085, .1, .03, COL.steel, 0, -.228, .19).rb(.23, .04, .36, .014, COL.black, 0, -.28, .05).cyl(.024, .024, .15, COL.steel, side * .1, -.12, -.06);
   return { leg: up.mesh(mat, inkThin), shin: lo.mesh(mat, inkThin) };
@@ -201,98 +193,36 @@ function breakerLeg(mat, side) { // the Loader's leg, rebuilt to fit a boy
 const SPRING = new THREE.CatmullRomCurve3([[0, 0], [-.05, -.12], [-.13, -.26], [-.1, -.42], [.05, -.505], [.2, -.5]].map(([z, y]) => new V3(0, y, z)));
 const runner = (b, k) => b.add(new THREE.TubeGeometry(SPRING, 14, .032, 6), COL.tealDark, 0, 0, 0, 0, 0, 0, 2 * k, k, k).rb(.13 * k, .035 * k, .16 * k, .012 * k, COL.black, 0, -.535 * k, .13 * k); // springy running blade
 function swiftLeg(mat) { // the Courier's running blade, cut down to fit a boy
-  return { leg: new Builder().cyl(.095, .1, .14, COL.shorts, 0, -.05, 0).cyl(.045, .045, .2, COL.dark, 0, -.17, 0).rb(.135, .16, .15, .045, COL.white, 0, -.175, .005).cyl(.055, .055, .13, COL.teal, 0, -.285, 0, 0, 0, Math.PI / 2).mesh(mat, inkThin),
+  return { leg: stub(new Builder()).cyl(.045, .045, .2, COL.dark, 0, -.17, 0).rb(.135, .16, .15, .045, COL.white, 0, -.175, .005).cyl(.055, .055, .13, COL.teal, 0, -.285, 0, 0, 0, Math.PI / 2).mesh(mat, inkThin),
     shin: runner(new Builder().rb(.1, .12, .105, .03, COL.white, 0, -.065, -.005), .555).mesh(mat, inkThin) };
 }
-function wrenchMesh(mat) { // grip at the origin, head along +z
-  const b = new Builder().rb(.09, .11, .78, .03, COL.steel, 0, 0, .34).rb(.12, .14, .34, .04, COL.red, 0, 0, .02)
-    .tor(.1, .045, COL.steel, 0, 0, -.2, Math.PI / 2, 0, 0);
-  b.rb(.12, .3, .2, .04, COL.steel, 0, 0, .8).rb(.12, .12, .26, .03, COL.steel, 0, .13, .95).rb(.12, .12, .26, .03, COL.steel, 0, -.13, .95);
-  return b.mesh(mat, inkThin);
-}
-
-// ---------- the boy ----------
-function faceTex(blink) {
-  return canvasTex(512, 384, (c, W, H) => {
-    for (const s of [-1, 1]) {
-      const x = W / 2 + s * 104, y = 190; c.lineCap = 'round';
-      c.strokeStyle = '#2a2440'; c.lineWidth = 15; c.beginPath(); c.moveTo(x - 46, 92 + s * -9); c.quadraticCurveTo(x, 78, x + 46, 92 + s * 9); c.stroke();
-      if (blink) { c.lineWidth = 12; c.beginPath(); c.moveTo(x - 44, y + 12); c.quadraticCurveTo(x, y + 36, x + 44, y + 12); c.stroke(); continue; }
-      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x, y, 46, 62, 0, 0, 7); c.fill();
-      const g = c.createLinearGradient(0, y - 55, 0, y + 55); g.addColorStop(0, '#2b1c12'); g.addColorStop(.55, '#a24d16'); g.addColorStop(1, '#ffb04d');
-      c.fillStyle = g; c.beginPath(); c.ellipse(x - s * 4, y + 6, 33, 52, 0, 0, 7); c.fill();
-      c.fillStyle = '#1c1220'; c.beginPath(); c.ellipse(x - s * 4, y + 4, 14, 24, 0, 0, 7); c.fill();
-      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x - 14, y - 22, 13, 17, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 13, y + 30, 7, 8, 0, 0, 7); c.fill();
-      c.lineWidth = 15; c.beginPath(); c.moveTo(x - 50, y - 26); c.quadraticCurveTo(x, y - 82, x + 50, y - 26); c.stroke();
-    }
-    c.fillStyle = 'rgba(255,110,90,.35)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(W / 2 + s * 150, 268, 30, 15, 0, 0, 7); c.fill(); }
-    c.strokeStyle = '#7a3524'; c.lineWidth = 9; c.beginPath(); c.moveTo(W / 2 - 24, 306); c.quadraticCurveTo(W / 2 + 6, 324, W / 2 + 32, 300); c.stroke();
-    c.fillStyle = '#fff'; c.save(); c.translate(W / 2 - 4, 244); c.rotate(-.12); c.fillRect(-32, -10, 64, 20); c.strokeStyle = '#d8b79a'; c.lineWidth = 3; c.strokeRect(-32, -10, 64, 20); c.restore();
-  });
-}
-function makeBoy() {
-  const mat = toonMat(), root = new THREE.Group(), hips = joint(root, 0, .64, 0), J = { hips };
-  const seat = new Builder().rb(.36, .22, .27, .09, COL.shorts, 0, 0, 0);
-  hips.add(seat.mesh(mat));
-  J.torso = joint(hips, 0, .06, 0);
-  const t = new Builder().rb(.47, .46, .36, .13, COL.jacket, 0, .2, 0).rb(.5, .12, .39, .05, COL.jacketDark, 0, .01, 0)
-    .box(.035, .4, .02, COL.cream, 0, .2, .18).rb(.13, .13, .03, .02, COL.jacketDark, .13, .24, .175).rb(.13, .13, .03, .02, COL.jacketDark, -.13, .24, .175)
-    .tor(.15, .075, COL.red, 0, .44, .01, Math.PI / 2, 0, 0).rb(.1, .06, .03, .015, COL.yellow, -.13, .34, .18);
-  J.torso.add(t.mesh(mat));
-  const back = sign('工', .2, .2, null, '#fff7e6'); back.position.set(0, .2, -.186); back.rotation.y = Math.PI; J.torso.add(back);
-  J.head = joint(J.torso, 0, .47, 0);
-  const B = { root, J, mat, spinner: hips, worn: {} }, bits = {}; // heads, eyes and ears: every one in data/heads.js, all on the neck
-  for (const s in SLOTS) if (SLOTS[s].from) { const g = bits[s] = joint(J.head, 0, 0, 0); g.list = {}; for (const k in SLOTS[s].list) { const f = SLOTS[s].list[k].build; if (f) g.add(g.list[k] = f(mat, B)); } }
-  const legs = {}; // every pair in data/legs.js, only one of them showing
-  for (const k in LEGS) legs[k] = [];
-  for (const [n, s] of [['L', 1], ['R', -1]]) {
-    J['leg' + n] = joint(hips, s * .1, -.05, 0); J['shin' + n] = joint(J['leg' + n], 0, -.29, 0);
-    for (const k in LEGS) { const l = LEGS[k].build(mat, s); J['leg' + n].add(l.leg); J['shin' + n].add(l.shin); legs[k].push(l.leg, l.shin); }
-  }
-  const parts = {};
-  for (const [n, s] of [['L', 1], ['R', -1]]) {
-    const socket = joint(J.torso, s * .27, .34, 0);
-    parts[n] = { socket };
-    for (const k in ARMS) { parts[n][k] = ARMS[k].build(mat, s); socket.add(parts[n][k].arm); } // every arm in data/arms.js
-  }
-  const inHand = wrenchMesh(mat); inHand.position.set(0, 0, .03); inHand.rotation.x = .5; parts.R.human.tip.add(inHand);
-  const onBack = wrenchMesh(mat); onBack.position.set(-.2, .0, -.27); onBack.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(.62, .78, 0).normalize()); J.torso.add(onBack);
-  Object.assign(B, { parts, bits,
-    wear(side, kind) {
-      B.worn[side] = kind;
-      if (bits[side]) { const shut = HEADS[B.worn.head]?.closes || []; for (const s in bits) { bits[s].visible = !shut.includes(s); for (const k in bits[s].list) bits[s].list[k].visible = k === B.worn[s]; } return; }
-      if (side === 'legs') { for (const k in legs) legs[k].forEach(m => m.visible = k === kind); return; }
-      for (const k in ARMS) parts[side][k].arm.visible = k === kind;
-      J['arm' + side] = parts[side][kind].arm; J['fore' + side] = parts[side][kind].fore; J['tip' + side] = parts[side][kind].tip;
-      if (side === 'R') { inHand.visible = !!ARMS[kind].holdsTool; onBack.visible = !ARMS[kind].holdsTool; }
-    }
-  });
-  for (const s in SLOTS) B.wear(s, starterFor(s));
-  return B;
-}
+// ---------- the boy's scarf. The boy himself is in art-boy.js ----------
 class Scarf { // two tails that trail behind the boy
   constructor(scene, off, len) {
     this.off = off; this.n = 8; this.gap = len / this.n; this.pts = Array.from({ length: this.n }, () => new V3());
-    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
-    const ix = []; for (let i = 0; i < this.n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
+    const ix = [], strip = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3)); return g; }, g = this.g = strip(), line = this.line = strip(); // line: the same strip, a little wider and drawn behind it in ink
+    for (let i = 0; i < this.n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix); line.setIndex(ix);
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: off > 0 ? 0xe5323b : 0xb71f33, side: THREE.DoubleSide }));
-    this.mesh.frustumCulled = false; scene.add(this.mesh); this.t = off * 9;
+    const edge = new THREE.Mesh(line, new THREE.MeshBasicMaterial({ color: INK, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })); this.mesh.add(edge); this.mesh.frustumCulled = edge.frustumCulled = false; scene.add(this.mesh); this.t = off * 9;
   }
   reset(p) { this.pts.forEach(q => q.copy(p)); }
   update(dt, anchor, back) {
-    this.t += dt; const P = this.pts, a = this.g.attributes.position.array, side = new V3(back.z, 0, -back.x);
+    this.t += dt; const P = this.pts, side = new V3(back.z, 0, -back.x);
     P[0].copy(anchor).addScaledVector(side, this.off * .08);
     for (let i = 1; i < this.n; i++) {
       const p = P[i], w = Math.sin(this.t * 6 - i * .8) * .5;
       p.x += (back.x * 1.7 + side.x * w) * dt; p.z += (back.z * 1.7 + side.z * w) * dt; p.y += (-1.1 + Math.sin(this.t * 5 - i) * .7) * dt;
       const d = p.clone().sub(P[i - 1]), l = d.length() || 1e-3; p.copy(P[i - 1]).addScaledVector(d, this.gap / l); if (p.y < .06) p.y = .06;
     }
-    for (let i = 0; i < this.n; i++) {
-      const w = .05 + i * .008, p = P[i];
-      a[i * 6] = p.x + side.x * w * .5; a[i * 6 + 1] = p.y + w; a[i * 6 + 2] = p.z + side.z * w * .5;
-      a[i * 6 + 3] = p.x - side.x * w * .5; a[i * 6 + 4] = p.y - w; a[i * 6 + 5] = p.z - side.z * w * .5;
+    for (const [g, more] of [[this.g, 0], [this.line, .017]]) {
+      const a = g.attributes.position.array, tip = P[this.n - 1].clone().sub(P[this.n - 2]).normalize();
+      for (let i = 0; i < this.n; i++) {
+        const w = .05 + i * .008 + more, p = P[i], k = i === this.n - 1 ? more : 0; // the ink also shows past the end
+        a[i * 6] = p.x + side.x * w * .5 + tip.x * k; a[i * 6 + 1] = p.y + w + tip.y * k; a[i * 6 + 2] = p.z + side.z * w * .5 + tip.z * k;
+        a[i * 6 + 3] = p.x - side.x * w * .5 + tip.x * k; a[i * 6 + 4] = p.y - w + tip.y * k; a[i * 6 + 5] = p.z - side.z * w * .5 + tip.z * k;
+      }
+      g.attributes.position.needsUpdate = true;
     }
-    this.g.attributes.position.needsUpdate = true;
   }
 }
 

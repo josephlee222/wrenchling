@@ -1,4 +1,4 @@
-// Heads, eyes and ears for the boy. Each function returns a group that sits on his neck joint, so (0, .25, 0) is the middle of the head.
+// Robotic heads, eyes and ears for the boy. Each function returns a group that sits on his neck joint, so (0, .25, 0) is the middle of the head.
 // Everything is human-sized. His own eyes are at x .095, y .21, z .245 and his ears at x .265, y .22.
 'use strict';
 COL.hunter = 0x2f7d58; COL.hunterDark = 0x1d5540;
@@ -6,21 +6,6 @@ const glowMat = c => new THREE.MeshBasicMaterial({ color: c });
 const bitsOf = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
 const shape = (g, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
 
-function humanHead(mat, B) { // hair, headband, goggles and face. B gets the face, so that he can blink
-  const h = new Builder().sph(.27, COL.skin, 0, .25, 0, 0, 0, 0, 1, .95, .96).sph(.05, COL.skin, .265, .22, 0).sph(.05, COL.skin, -.265, .22, 0)
-    .sph(.285, COL.hair, 0, .3, -.045, 0, 0, 0, 1.02, .96, .98);
-  // spiky hair: [x, y, z, tilt x, tilt z, size]
-  for (const [x, y, z, rx, rz, s] of [[0, .56, .06, .5, 0, 1], [.13, .54, .04, .3, -.6, 1], [-.13, .54, .04, .3, .6, 1], [.23, .42, -.05, -.3, -1.2, .95], [-.23, .42, -.05, -.3, 1.2, .95],
-    [0, .5, -.2, -1.0, 0, 1.15], [.15, .36, -.24, -1.5, -.5, 1], [-.15, .36, -.24, -1.5, .5, 1], [0, .2, -.26, -2.0, 0, .9], [.09, .5, .2, 1.9, -.3, .62], [-.03, .51, .22, 2.1, .2, .7], [-.15, .47, .2, 2.0, .5, .6], [.19, .42, .17, 2.3, -.4, .55]])
-    h.cone(.115 * s, .32 * s, COL.hair, x, y, z, rx, 0, rz);
-  h.tor(.278, .022, COL.boot, 0, .39, -.02, Math.PI / 2 - .28, 0, 0);
-  for (const s of [-1, 1]) h.cyl(.075, .075, .07, COL.steel, s * .09, .455, .2, 1.2, 0, 0).cyl(.055, .055, .08, COL.teal, s * .09, .458, .205, 1.2, 0, 0);
-  B.open = faceTex(false); B.shut = faceTex(true);
-  const face = B.face = new THREE.Mesh(new THREE.SphereGeometry(.2735, 20, 14, Math.PI * .22, Math.PI * .56, Math.PI * .34, Math.PI * .42),
-    new THREE.MeshToonMaterial({ map: B.open, transparent: true, gradientMap: ramp }));
-  face.position.y = .25; face.scale.set(1, .95, .96);
-  return bitsOf(h.mesh(mat), face);
-}
 function breakerHead(mat, B) { // the Loader's cab, cut down to fit a boy. He keeps his goggles
   const b = new Builder().rb(.48, .38, .42, .085, COL.orange, 0, .27, -.01).rb(.4, .17, .06, .03, COL.black, 0, .25, .195).rb(.34, .13, .3, .045, COL.dark, 0, .075, .055).rb(.56, .15, .5, .045, COL.orangeDark, 0, .42, .015);
   for (let i = -2; i < 3; i++) b.box(.052, .1, .02, i % 2 ? COL.black : COL.yellow, i * .095, .42, .263, 0, 0, -.35);

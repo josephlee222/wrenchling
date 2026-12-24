@@ -157,6 +157,8 @@ function updateBoy(dt) {
   const d = Math.hypot(P.p.x, P.p.z); if (G.yard) yardWalk(dt); else if (d > 12.6) { P.p.x *= 12.6 / d; P.p.z *= 12.6 / d; }
   applyPose(pose || base, pose ? 60 : 16, dt); boy.spinner.rotation.set(roll, spin, 0); boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw;
 }
+// Which of the FACES in art-boy.js he shows
+const moodNow = shut => { const a = P.act?.kind; return a === 'hurt' || a === 'ko' ? 'hurt' : P.act && a !== 'dodge' && a !== 'climb' ? 'grit' : shut ? 'shut' : G.mode === 'won' || (G.mode === 'bench' && G.time < P.glad) ? 'glad' : 'calm'; };
 function applyPose(pose, k, dt) {
   const J = boy.J; for (const n of JOINTS) { const r = J[n].rotation, p = pose[n] || [0]; r.x = damp(r.x, p[0] || 0, k, dt); r.y = damp(r.y, p[1] || 0, k, dt); r.z = damp(r.z, p[2] || 0, k, dt); }
   J.hips.position.y = damp(J.hips.position.y, .64 + (pose.hipY || 0), k, dt);
@@ -164,7 +166,7 @@ function applyPose(pose, k, dt) {
   if (P.fit.legs > 0) { const u = P.fit.legs = Math.max(0, P.fit.legs - dt / .22); for (const [n, o] of [['legL', 1], ['legR', -1]]) { J[n].position.x = o * (.1 + u * u * .7); J[n].scale.setScalar(1 + Math.sin(u * Math.PI) * .22); } if (!u) { fx.kick(.12); Snd.play('fit'); J.shinL.getWorldPosition(t1); fx.star(t1, LEGS[G.legs].snap || 'hit', .8); wordAt('カチッ', t1, '#fff', 1); fx.sparks(t1, 10, [0xffffff, 0xffc928], 2.5); } }
   for (const s in boy.bits) if (P.fit[s] > 0) { const u = P.fit[s] = Math.max(0, P.fit[s] - dt / .24), g = boy.bits[s], v = SLOTS[s].from; g.position.set(v[0] * u * u, v[1] * u * u, v[2] * u * u); g.scale.setScalar(1 + Math.sin(u * Math.PI) * .12); if (!u) { fx.kick(.12); Snd.play('fit'); dotOf(s, t1); fx.star(t1, PARTS[wornAt(s)].snap || 'hit', .7); wordAt('カチッ', t1, '#fff', 1); fx.sparks(t1, 10, [0xffffff, 0xffc928], 2.5); } }
   for (const s of ['L', 'R']) if (armData(s).crackle && !isBroken(s) && Math.random() < dt * 5) fx.crackle(J['tip' + s].getWorldPosition(t1), .11, .014);
-  P.blink -= dt; const shut = P.blink < 0 || P.act?.kind === 'hurt' || P.act?.kind === 'ko'; boy.face.material.map = shut ? boy.shut : boy.open; boy.lamps.scale.y = shut ? .15 : 1; if (P.blink < -.11) P.blink = 1.6 + Math.random() * 3;
+  P.blink -= dt; const shut = P.blink < 0 || P.act?.kind === 'hurt' || P.act?.kind === 'ko'; boy.look(moodNow(shut)); boy.lamps.scale.y = shut ? .15 : 1; if (P.blink < -.11) P.blink = 1.6 + Math.random() * 3;
   boy.mat.emissive.setHex(P.flash > 0 ? 0xff5a4a : 0);
 }
 

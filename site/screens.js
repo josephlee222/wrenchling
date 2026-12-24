@@ -44,7 +44,7 @@ function drawBench() {
 }
 function pickSlot(s) { if (G.slot === s) return; G.slot = s; Snd.play('tap'); drawBench(); }
 const powerUsed = (w = null) => Object.keys(SLOTS).reduce((n, s) => n + PARTS[w ? w[s] : wornAt(s)].power, 0);
-const setWorn = (s, k) => { if (s in G.arms) G.arms[s] = k; else G[s] = k; boy.wear(s, k); P.fit[s] = noRoom(s) ? 0 : 1; };
+const setWorn = (s, k) => { P.glad = G.time + 1.6; if (s in G.arms) G.arms[s] = k; else G[s] = k; boy.wear(s, k); P.fit[s] = noRoom(s) ? 0 : 1; };
 function plan(s, k) { // what he would wear if you picked k, and what has to come off for it
   const w = Object.fromEntries(Object.keys(SLOTS).map(o => [o, wornAt(o)])), off = []; let moved = null;
   if (!PARTS[k].starter) for (const o in w) if (o !== s && w[o] === k) { w[o] = starterFor(o); moved = o; } // you only have one of each
