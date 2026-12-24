@@ -17,7 +17,7 @@ const HEADS = {
   breakerHead: {
     name: 'Breaker', power: 1, build: breakerHead, icon: 'butt', color: '#ff7f1f', closes: ['eyes', 'ears'],
     pro: 'Adds a headbutt button. He charges in and knocks a robot off balance.', con: 'No room for robotic eyes or ears.',
-    wear: .5, spare: 15, use: { move: 'headbutt', wait: 4.5, safe: .32 }, lesson: 'Press the small orange button to charge in head first.'
+    wear: .5, spare: 15, use: { move: 'headbutt', wait: 4.5, safe: .32 }, lesson: 'Press [the small orange button|<head>] to charge in head first.'
   }
 };
 const EYES = {

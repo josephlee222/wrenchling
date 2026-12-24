@@ -1,6 +1,6 @@
 # Wrenchling: working notes
 
-A boy with a wrench tears parts off robots and wears them. Phone first, 3D, anime look, single player.
+A boy with a wrench tears parts off robots and wears them. Phone first, also on Windows PCs, 3D, anime look, single player.
 Concept doc: https://claude.ai/artifact/CHoZFHDnSCvFb7GHRAhwqf
 
 ## Step 1: first fight (24 December 2026)
@@ -183,6 +183,25 @@ Known gaps:
 - Not seen on a real phone yet. The busiest view went from 244,000 to about 308,000 triangles and from 168 to 189 draws. Building the yard takes about 0.2 seconds longer on the test machine, once, when you enter it.
 - Gulls, smoke and lamps are only for show.
 
+## Step 11: mouse and keyboard on a Windows PC (24 December 2026)
+
+Done:
+- The same game at the same address now plays with a mouse and keyboard. Nothing to install, though Chrome and Edge may offer "Install on this PC".
+- Left button is the left arm, right button is the right arm, both together (or R) is the finisher. W A S D to move, Space to dodge, E to tear and to use a workbench, F for a robotic head, Esc to pause. J, K, L, T and the arrow keys still work.
+- While exploring, the mouse turns the view, up and down too. In a fight the camera holds on to the robot as on a phone, and pushing the mouse towards a limb aims at it. The wheel or T goes through the limbs, Q through the robots.
+- With nothing to aim at, a click hits where he is walking, or where you look.
+- The game holds on to the mouse while you play. Esc frees it and pauses; so does switching to another window.
+- Everything on screen is drawn larger on a big window. The buttons show their keys, and hints and the pause screen name keys instead of colours and taps.
+- "Mouse speed" on the pause screen, kept on that computer.
+- It follows what you last used: touch the screen of a laptop and the touch controls come back.
+- On a slow computer with a big monitor it may now draw fewer dots than the screen has, to stay smooth. Phones keep their old limit.
+- Touch play is unchanged: practice fights are identical over 224 checkpoints, and the phone tests give the same results.
+
+Known gaps:
+- Only tested in a desktop test browser at sizes from 700 x 900 to 3840 x 2000, not on a real Windows PC. Mouse speed, and how far you push to change limb, are guesses.
+- No game controllers. Keys can't be changed in the game, only in `data/controls.js`.
+- The phone and the PC each keep their own save.
+
 ## Putting a new version online
 
 - Push to `main` on GitHub. Coolify rebuilds the site from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and `node deploy/pack.js` prints the version of the code you have.
@@ -210,6 +229,7 @@ Known gaps:
 - `site/art-decals.js`: signs, posters, scribbles, stains and tracks, all on one shared picture
 - `site/art.js`: colours, the toon look and his scarf
 - `site/art-shapes.js`: the shapes that the boy and the robots are built from: soft forms, metal plates, pistons, hoses, bolts, stripes and chipped paint
+- `site/data/controls.js` and `site/pc.js`: which key and mouse button does what, mouse and screen size settings, and the code for playing on a computer
 - `site/data/setups.js` and `site/setups.js`: which parts set each other up, and the code that runs them
 - `site/data/tuning.js` and `site/tuning.js`: upgrades and bonuses, and how they change a part
 - `site/art-parts.js`: robotic arms and legs, for the robots and for the boy
@@ -232,6 +252,8 @@ Known gaps:
 
 - New arm: write a model builder in `art-parts.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
 - New set-up: an entry in `data/setups.js`. New state for a robot to be in: an entry in `STATES` in the same file.
+- Another key for something: `CONTROLS` in `data/controls.js`. A new action also needs a line in `DO` in `pc.js`.
+- A hint that differs between touch and PC: write `[Tap it|Press <tear>]`. The first half is for touch. `<tear>` becomes the key, and `<arm>` the button of the arm it is about.
 - New upgrade or bonus: an entry in `TUNING` or `TRAITS` in `data/tuning.js`. It can change any number in a part's own entry or in its attacks. A new robotic part needs two steps in `TUNING`.
 - New legs: a model builder in `art-parts.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
 - New head, eyes or ears: a model builder in `art-head.js`, then an entry in `data/heads.js`. `sees`, `dark`, `weak`, `hears` and `warns` work on any part in any place, so a new part can mix them without code. `use` gives a head a button with an attack from `data/moves.js`, and `closes` says which places it leaves no room for.
@@ -254,7 +276,7 @@ Known gaps:
 
 Playable link: https://wrench.cat2.link (the older https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn stays at step 7.2)
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node setups.js` (every set-up on the robots it should and shouldn't work on), `node tuning.js` (every upgrade, buying and undoing with real taps, clean tears, odd saves, and does it fit on seven screens), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
+Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node pc.js` (real mouse and keys: every control, aiming, pausing, the workbench, six window sizes, switching to touch and back), `node setups.js` (every set-up on the robots it should and shouldn't work on), `node tuning.js` (every upgrade, buying and undoing with real taps, clean tears, odd saves, and does it fit on seven screens), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
 
 ## Decisions
 

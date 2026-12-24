@@ -6,7 +6,7 @@ This is an early prototype: a small scrapyard to explore, three kinds of robot, 
 
 ## Play it
 
-https://wrench.cat2.link. After the first visit it also plays with no connection.
+https://wrench.cat2.link. It works by touch on a phone, and with a mouse and keyboard in Chrome or Edge on a Windows PC. After the first visit it also plays with no connection.
 
 ## Run it from the code
 

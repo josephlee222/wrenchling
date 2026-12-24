@@ -15,7 +15,7 @@ ROBOTS.foreman = {
   name: 'Foreman', plural: 'Foremen', giant: true, grounded: true, build: makeForeman,
   intro: "The Foreman's cab is too high to reach. Break a front leg to bring it down.",
   outro: ' That was the last new fight for now. From here they repeat, and keep getting tougher.',
-  guide: { up: 'Hit a front leg until it breaks.', down: 'The cab is down. Hit it!', rise: 'It is getting back up. Break the other leg!', fallen: "It can't get up any more. Go for the cab!", beaten: 'Get to the magnet and press Tear!', high: 'The cab is too high. Break a front leg first.' },
+  guide: { up: 'Hit a front leg until it breaks.', down: 'The cab is down. Hit it!', rise: 'It is getting back up. Break the other leg!', fallen: "It can't get up any more. Go for the cab!", beaten: 'Get to the magnet and press [Tear|<tear>]!', high: 'The cab is too high. Break a front leg first.' },
   hp: { body: 620, legL: 215, legR: 215 }, radius: 2.2, block: 2, core: 'core', stand: 3.3, eye: 0xfff0b0, tearAt: [1.25, 4.2],
   panel: ['legR', 'body', 'legL'], bodyLabel: 'Cab', shutLabel: 'Too high', cam: { dist: 3.4, h: 1.0, look: 1.1, mid: .34, wide: { dist: 4.4, h: .6, look: 2.1, mid: .34 } },
   limbs: {
