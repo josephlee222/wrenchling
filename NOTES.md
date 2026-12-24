@@ -73,6 +73,21 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - A scripted player that steps out of most red ground wins in 33 to 62 seconds, depending on the arm.
 - Loader, Courier and Welder fights are unchanged: identical over 224 checkpoints.
 
+## Step 6: a small scrapyard to explore (24 December 2026)
+
+- The title screen has a new main button, "Enter the scrapyard". The old run of fights is still there as "Practice fights". Each has its own save.
+- Four yards joined by roads, and three side rooms. Each new arm opens the next way on: Breaker smashes the cracked wall, Swift cuts the tied-up gate, Volt wakes the fuse box, and the Magnet arm pulls you up to steel plates on containers.
+- The way through: Loader, wall, Courier, gate, Welder, fuse box (then an ambush), the Foreman on the quay, up the blue container and out over the wall.
+- Robots stand about until they notice you. That is from 9.5 metres with a human body, and 1.3 metres less for each robotic part you wear. A first hit before they notice does double damage. Walk far enough away and they give up.
+- A robot that still has a part you need comes back after you use a workbench, so you can't get stuck. Other beaten robots stay beaten.
+- Four workbenches. Using one heals you, saves, and is where you wake up after being knocked out. Nothing else is lost.
+- To find: five tin robots, a battery that raises the power limit from 3 to 4, scrap in crates, and drinks machines that drop cans to heal with.
+- Drag on the right side of the screen to look around. The camera also swings round behind him while he walks. A yellow arrow on the ground points to the next goal, and the pause screen repeats it.
+- Pause has "Skip to the boss" here too, for testing.
+- A scripted player that knows the way gets out in about three and a half minutes. A person will need longer; how much longer is unknown.
+- Practice fights are unchanged: identical over 224 checkpoints.
+- Not in yet: patrols that walk a route, anything past the exit (the rail hub), survivors, story.
+
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
@@ -83,6 +98,9 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - `site/data/robots.js`: every robot: health, limbs, what each limb drops, its attacks
 - `site/data/foreman.js`: the boss, with its feet, crane, phases and attacks
 - `site/data/fights.js`: which robots are in each fight, and tips
+- `site/data/yard.js`: the scrapyard: yards, roads, gates, containers, robots, things to find, goals. The top of the file explains every entry
+- `site/yard.js`: exploring: walking, climbing, gates, crates, robots that notice you, goals, workbenches, its save
+- `site/art-yard.js`: how the yards, gates, containers and finds look, and the shape you can walk in
 - `site/art.js`: models, colours and the scrapyard, all built in code
 - `site/art-foreman.js`: the model of the boss
 - `site/giant.js`: the engine for giant robots: feet that stay planted, legs that break, a crane that reaches anywhere
@@ -98,13 +116,14 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - New robot: write its model in `art.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
 - New giant: like a robot, with `giant: true` and the extra entries explained at the top of `data/foreman.js`.
 - New fight: add a line in `data/fights.js`.
+- More scrapyard: a new yard is a line in `places` and `roads` in `data/yard.js`, and the walls, ground and junk around it build themselves. Robots, gates, crates, containers, finds and goals are lists in the same file. A new kind of obstacle is an entry in `KINDS` plus a model in `makeThing` in `art-yard.js`.
 - `test/ext.js` adds a robot and an arm from data only, as a working example.
 
 ## Run it
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills).
 
 ## Decisions
 
@@ -112,4 +131,4 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (ar
 - No downloaded art or sound: everything is made in code.
 - Worn robotic parts are human-scaled (24 December 2026).
 - Mechanics are modular and data-driven, so new parts and robots are mostly data (24 December 2026).
-- Power limit is 3, as in the concept doc: Swift costs 1, Breaker costs 2.
+- Power limit is 3, as in the concept doc: Swift costs 1, Breaker costs 2. The battery hidden in the scrapyard adds 1.

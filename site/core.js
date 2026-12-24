@@ -23,7 +23,7 @@ const touch = matchMedia('(pointer:coarse)').matches;
 
 // what a new game starts with
 const freshArms = () => ({ arms: { L: 'human', R: 'human' }, legs: 'humanLegs', owned: Object.fromEntries(EXTRA.map(k => [k, false])), cond: Object.fromEntries(EXTRA.map(k => [k, 100])) });
-const G = { slot: 'R', fresh: [], turn: 0, intro: [], mode: 'title', auto: true, round: 1, scrap: 0, best: 0, ...freshArms(),
+const G = { yard: false, cells: 0, slot: 'R', fresh: [], turn: 0, intro: [], mode: 'title', auto: true, round: 1, scrap: 0, best: 0, ...freshArms(),
   robots: [], pool: [], tgt: null, time: 0, stop: 0, slow: 1, slowT: 0, cam: { yaw: 0, d: 7, h: 3 }, fly: [], hints: {}, endT: 0, got: [], smashed: false };
 const P = { p: new V3(0, 0, 5), v: new V3(), yaw: Math.PI, hp: 100, combo: 0, act: null, buf: null, bufT: 0, held: { L: false, R: false }, pressT: { L: -9, R: -9 }, chain: { L: null, R: null }, inv: 0, dodgeCd: 0, extra: 0, calm: 0, queue: [], run: 0, step: 0, pose: {}, spin: 0, roll: 0, blink: 2, fit: { L: 0, R: 0, legs: 0 }, flash: 0, perfect: false };
 let R3, scene, camera, sun, fx, boy, scarves, world, W = 1, H = 1;
@@ -32,10 +32,13 @@ const input = { x: 0, y: 0, id: null, sx: 0, sy: 0, st: 0, moved: false, keys: {
 const t1 = new V3(), t2 = new V3(), t3 = new V3();
 
 // ---------- saved progress (this browser only) ----------
-const KEY = 'wrenchling-first-fight';
+const KEY = 'wrenchling-first-fight', YARD_KEY = 'wrenchling-scrapyard'; // the practice fights and the scrapyard are saved apart
 const soloists = () => FIGHTS.slice(0, G.round - 1).filter(f => f.robots.length === 1).map(f => f.robots[0]); // robots he should have met alone by now
-const saveState = () => ({ met: soloists().filter(t => !G.intro.includes(t)), round: G.round, scrap: G.scrap, best: G.best, arms: { ...G.arms }, legs: G.legs, owned: { ...G.owned }, cond: { ...G.cond } });
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saveState())); } catch (e) { } };
+const saveState = () => ({ met: soloists().filter(t => !G.intro.includes(t)), round: G.round, scrap: G.scrap, best: G.best, arms: { ...G.arms }, legs: G.legs, owned: { ...G.owned }, cond: { ...G.cond }, ...(G.yard && { yard: yardState() }) });
+const readSave = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+const newGame = () => Object.assign(G, { round: 1, intro: [], scrap: 0, best: 0, cells: 0, fresh: [], got: [], slot: 'R', ...freshArms() });
+const powerMax = () => POWER + G.cells; // a battery found in the scrapyard adds one
+const save = () => { try { localStorage.setItem(G.yard ? YARD_KEY : KEY, JSON.stringify(saveState())); } catch (e) { } };
 function load(s) {
   if (!s || !(s.round >= 1)) return false;
   G.round = s.round; const met = s.met || ['loader', 'courier']; G.intro = soloists().filter(t => !met.includes(t)); // a robot added to the game since this save

@@ -1,0 +1,12 @@
+// The scrapyard with real touches and the real clock: walk with one finger, look with another, use the workbench button, reload the page.
+const run = require('./run.js');
+(async () => { await run({ w: 412, h: 780 }, async (p, go, shot) => {
+  const cdp = await p.context().newCDPSession(p), touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([id, x, y]) => ({ id, x, y })) }), at = () => p.evaluate(() => [P.p.x, P.p.z, G.cam.yaw, G.mode]);
+  await p.evaluate(() => { self.MANUAL = false; last = performance.now(); requestAnimationFrame(loop); }); await p.tap('#explore'); await p.waitForTimeout(900); const a = await at();
+  await touch('touchStart', [1, 90, 640]); for (let i = 1; i <= 6; i++) { await touch('touchMove', [1, 90, 640 - i * 10]); await p.waitForTimeout(20); } await p.waitForTimeout(700); const b = await at();
+  await touch('touchStart', [1, 90, 580], [2, 330, 330]); for (let i = 1; i <= 10; i++) { await touch('touchMove', [1, 90, 580], [2, 330 - i * 12, 330]); await p.waitForTimeout(20); } const c = await at(); await touch('touchMove', [1, 90, 640], [2, 210, 330]); await touch('touchEnd'); await p.waitForTimeout(150); const s = await p.evaluate(() => [input.x, input.y, input.id]);
+  console.log(`one finger walked ${Math.hypot(b[0] - a[0], b[1] - a[1]).toFixed(1)} m; the second turned the view by ${(c[2] - b[2]).toFixed(2)} while still walking (${Math.hypot(c[0] - b[0], c[1] - b[1]).toFixed(1)} m); let go: ${JSON.stringify(s)}`);
+  await p.evaluate(() => { for (const id of Object.keys(Y.live)) despawn(id); P.p.set(-23.4, 0, 87.6); G.owned.breaker = true; G.scrap = 7; }); await p.waitForTimeout(400); await p.tap('#use'); await p.waitForTimeout(500); const m = await p.evaluate(() => G.mode); await p.tap('#slotR'); await p.tap('#oRbreaker'); await p.tap('#next'); await p.waitForTimeout(400);
+  console.log(`workbench button: ${m}, then ${await p.evaluate(() => `${G.mode}, right arm ${G.arms.R}, facing the wall ${Math.abs(turn(P.yaw, Math.atan2(-27.2 - P.p.x, 76.7 - P.p.z))).toFixed(2)}`)}`); await p.evaluate(() => { Y.open.wall = 1; Y.found.toy1 = 1; save(); });
+  await p.reload(); await p.waitForFunction(() => self.WRENCH); console.log('after closing and opening it again:', await p.evaluate(() => { const t = [$('explore').textContent, $('start').textContent]; $('explore').click(); return `${t.join(' / ')}, arm ${G.arms.R}, scrap ${G.scrap}, wall ${Y.things[0].alive ? 'shut' : 'open'}, tin robots ${toys()}, at ${P.p.x.toFixed(0)},${P.p.z.toFixed(0)}`; }));
+}); })();

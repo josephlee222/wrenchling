@@ -456,8 +456,9 @@ function buildWorld(scene) {
   const b = new Builder();
   b.cyl(30, 31, 1.6, 0x9c7a68, 0, -.86, 0); // quay wall
   // scrap heaps around the yard, open towards the sea (-z)
-  for (const [x, z, r, h, n] of [[-19, 2, 4.2, 5, 34], [-17, 11, 3.6, 4, 26], [-9, 18, 4, 4.6, 30], [2, 20, 4.4, 5.4, 34], [12, 17, 4, 4.4, 28], [19, 7, 4, 5.2, 32], [20, -3, 3, 3, 18], [-20, -7, 3, 2.6, 16]]) heap(b, x, z, r, h, n);
-  car(b, -17, 2.6, 4.5, .7, 0xb63d3a, .12); car(b, -19.5, 0, -2.5, 1.9, 0x4f8f8b); car(b, -19.3, 1.25, -2.7, 2.1, 0xd9a13b, .05); car(b, 17.6, 0, -9, -.6, 0xe9dcc0); car(b, 17.8, 2.4, 9, .4, 0x4a6391, -.14); car(b, 5, 3, 19, 1.3, 0xd9c79e, .1);
+  const plug = new Builder(), town = new Builder(); // plug: the heap where the road to the other yards comes in
+  for (const [x, z, r, h, n] of [[-19, 2, 4.2, 5, 34], [-17, 11, 3.6, 4, 26], [-9, 18, 4, 4.6, 30], [2, 20, 4.4, 5.4, 34], [12, 17, 4, 4.4, 28], [19, 7, 4, 5.2, 32], [20, -3, 3, 3, 18], [-20, -7, 3, 2.6, 16]]) heap(x === 2 ? plug : b, x, z, r, h, n);
+  car(b, -17, 2.6, 4.5, .7, 0xb63d3a, .12); car(b, -19.5, 0, -2.5, 1.9, 0x4f8f8b); car(b, -19.3, 1.25, -2.7, 2.1, 0xd9a13b, .05); car(b, 17.6, 0, -9, -.6, 0xe9dcc0); car(b, 17.8, 2.4, 9, .4, 0x4a6391, -.14); car(plug, 5, 3, 19, 1.3, 0xd9c79e, .1);
   for (const [x, z] of [[14.6, -11.2], [15.5, -10.4], [-14.8, -10.6]]) b.cyl(.5, .5, 1.3, JUNK[Math.floor(rnd() * 8)], x, .65, z).cyl(.52, .52, .08, COL.steel, x, 1, z);
   // low sea wall and railings
   for (let i = -6; i <= 6; i++) { const a = -Math.PI / 2 + i * .135, x = Math.cos(a) * 21, z = Math.sin(a) * 21; b.box(3, .7, .6, 0xe6d3bb, x, .35, z, 0, -a - Math.PI / 2, 0); if (i % 3 === 0) b.cyl(.09, .09, 1.1, COL.steel, x, 1, z); }
@@ -472,10 +473,10 @@ function buildWorld(scene) {
   const poles = [[-24, -10], [-22, 10], [-6, 24], [14, 22], [25, 4]];
   for (const [x, z] of poles) b.cyl(.16, .22, 11, 0x6d5648, x, 5.5, z).box(3, .16, .16, 0x6d5648, x, 10, z, 0, Math.atan2(x, z), 0).box(2.2, .14, .14, 0x6d5648, x, 9.2, z, 0, Math.atan2(x, z), 0).cyl(.28, .28, .8, 0x9aa3ab, x + .3, 8.2, z);
   // little town on the far shore
-  for (let i = 0; i < 26; i++) { const a = rr(1.0, 2.5) + (i % 2 ? .4 : -.4), d = rr(38, 58), x = Math.cos(a) * d, z = Math.sin(a) * d, w = rr(3, 6), h = rr(2.5, 6); b.box(w, h, w, [0xe9d8c0, 0xd7b9a0, 0xc9c3cf, 0xb98d7a][i % 4], x, h / 2 - .5, z, 0, a, 0).add(new THREE.ConeGeometry(w * .82, 1.8, 4), [0x4a5a86, 0x8b4a3e, 0x3f6f74][i % 3], x, h + .3, z, 0, a + .78, 0); }
-  b.cyl(3.4, 3.4, 3, 0xd7e0e2, 34, 12, 26).cyl(.4, .5, 11, 0x8d97a3, 34, 5.5, 26);
-  const w = b.mesh(toonMat(), inkWorld); scene.add(w);
-  const land = new THREE.Mesh(new THREE.CircleGeometry(120, 40, Math.PI * 1.12, Math.PI * .76), new THREE.MeshToonMaterial({ color: 0xa7a86a, gradientMap: ramp })); land.rotation.x = -Math.PI / 2; land.position.y = -.4; scene.add(land);
+  for (let i = 0; i < 26; i++) { const a = rr(1.0, 2.5) + (i % 2 ? .4 : -.4), d = rr(38, 58), x = Math.cos(a) * d, z = Math.sin(a) * d, w = rr(3, 6), h = rr(2.5, 6); town.box(w, h, w, [0xe9d8c0, 0xd7b9a0, 0xc9c3cf, 0xb98d7a][i % 4], x, h / 2 - .5, z, 0, a, 0).add(new THREE.ConeGeometry(w * .82, 1.8, 4), [0x4a5a86, 0x8b4a3e, 0x3f6f74][i % 3], x, h + .3, z, 0, a + .78, 0); }
+  town.cyl(3.4, 3.4, 3, 0xd7e0e2, 34, 12, 26).cyl(.4, .5, 11, 0x8d97a3, 34, 5.5, 26);
+  const w = b.mesh(toonMat(), inkWorld), W2 = { plug: plug.mesh(toonMat(), inkWorld), town: town.mesh(toonMat(), inkWorld) }; scene.add(w, W2.plug, W2.town);
+  const land = new THREE.Mesh(new THREE.CircleGeometry(190, 40, Math.PI * 1.12, Math.PI * .76), new THREE.MeshToonMaterial({ color: 0xa7a86a, gradientMap: ramp })); land.rotation.x = -Math.PI / 2; land.position.y = -.4; scene.add(land);
   // wires
   const wp = []; for (let i = 0; i < poles.length - 1; i++) for (const off of [-1.2, 0, 1.2]) { const [x1, z1] = poles[i], [x2, z2] = poles[i + 1]; let pr = null; for (let k = 0; k <= 12; k++) { const t = k / 12, p = [x1 + (x2 - x1) * t + off * .5, 10.1 - Math.sin(t * Math.PI) * 1.6, z1 + (z2 - z1) * t + off * .5]; if (pr) wp.push(...pr, ...p); pr = p; } }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: INK })));
@@ -489,5 +490,5 @@ function buildWorld(scene) {
   put(sign('修理', 1.5, .7, '#17bfae', '#fff', {}), wx - 1.1, 2.75, wz + 1.5, -.75);
   const ry = -1.15, fx = Math.sin(ry), fz = Math.cos(ry); // vending machine front, glowing
   put(new THREE.Mesh(new THREE.PlaneGeometry(.92, 1.75), new THREE.MeshBasicMaterial({ map: canvasTex(128, 256, (c, W, H) => { c.fillStyle = '#fff8e0'; c.fillRect(0, 0, W, H); for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) { c.fillStyle = ['#e5323b', '#17bfae', '#ffc928', '#31448f', '#ff7f1f'][(r * 2 + k) % 5]; c.fillRect(8 + k * 23, 14 + r * 46, 16, 32); } c.fillStyle = '#3c4152'; c.fillRect(14, 196, 100, 40); c.fillStyle = '#e5323b'; c.fillRect(8, 160, 112, 22); }) })), 14.2 + fx * .44, 1.1, -7.6 + fz * .44, ry);
-  return { sea: seaT, sky };
+  return { sea: seaT, sky, ...W2 };
 }

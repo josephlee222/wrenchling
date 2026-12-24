@@ -4,10 +4,10 @@
 const armOf = s => G.arms[s], armData = s => ARMS[G.arms[s]], isBroken = s => !armData(s).starter && G.cond[armOf(s)] <= 0;
 const wornAt = s => s === 'legs' ? G.legs : G.arms[s], legs = () => LEGS[G.legs].starter || G.cond[G.legs] > 0 ? LEGS[G.legs] : BROKEN_LEGS;
 const movesOf = s => isBroken(s) ? 'broken' : sided(armData(s).moves, s); // which set in moves.js this arm uses
-const robotNear = () => G.robots.filter(r => r.alive && r.st !== 'drop').sort((a, b) => a.dist() - b.dist())[0];
+const robotNear = () => G.robots.filter(r => r.alive && r.st !== 'drop' && (!G.yard || r.dist() < (r.awake ? 16 : 6))).sort((a, b) => a.dist() - b.dist())[0];
 const gapTo = (r, n) => { const q = r.at(n); return Math.hypot(P.p.x - q.x, P.p.z - q.z) - q.r; }; // from him to the surface of a part
 const faceTo = t => { const q = t.r.at(t.part); return Math.atan2(q.x - P.p.x, q.z - P.p.z); };
-function aimAt() { if (!G.tgt || !G.tgt.r.alive || (G.tgt.part !== 'body' && G.tgt.r.gone[G.tgt.part])) { const r = G.tgt?.r.alive ? G.tgt.r : robotNear(); G.tgt = r ? { r, part: 'body' } : null; } if (G.tgt) G.tgt.part = G.tgt.r.aimPart(G.tgt.part); return G.tgt; }
+function aimAt() { if (!G.tgt || !G.tgt.r.alive || (G.tgt.part !== 'body' && G.tgt.r.gone[G.tgt.part])) { const r = G.tgt?.r.alive ? G.tgt.r : robotNear(); G.tgt = r ? { r, part: 'body' } : null; } if (G.tgt) G.tgt.part = G.tgt.r.aimPart(G.tgt.part); if (G.yard && !(G.tgt && (G.tgt.r.awake || G.tgt.r.dist() < 4))) return thingNear() || G.tgt; return G.tgt; }
 function press(s) {
   if (G.mode !== 'fight' && G.mode !== 'won') return; const now = performance.now() / 1000; P.held[s] = true; P.pressT[s] = now; const o = other(s);
   if (P.combo >= 100 && P.held[o] && now - P.pressT[o] < .28 && P.act?.kind !== 'tear' && G.tgt) return finisher();
@@ -50,7 +50,7 @@ function land(a) {
   r.hit(part, dmg, { arm, poise: m.poise * a.mult }); if (m.stun) { r.shock(m.stun); if (m.chain) jump(r, m, dmg * m.pass, arm); } if (!a.fin) P.combo = Math.min(100, P.combo + m.gain); G.hits = (G.hits || 0) + 1;
 }
 function grab(a, r, part) { // the Magnet arm: light robots come to you, and you fly to heavy ones
-  const q = r.at(part), dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, gap = d - q.r - 1; if (gap < .3) return; Snd.play('hum');
+  const q = r.at(part), dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, gap = d - q.r - 1; if (r.pull) return r.pull(a); if (gap < .3) return; Snd.play('hum');
   if (r.d.giant || r.d.radius > 1.2) a.zip = { vx: dx / d * gap / .17, vz: dz / d * gap / .17, until: a.t + .17 }; else { r.kx = -dx / d * gap * 6; r.kz = -dz / d * gap * 6; r.tug(); }
 }
 function jump(from, m, dmg, arm) { // the shock leaps from robot to robot, always to the closest one left
@@ -69,7 +69,7 @@ function stomp(s) { // Breaker legs land hard
   for (const r of G.robots) if (r.alive && r.st !== 'drop' && gapTo(r, r.aimPart('body')) < s.radius) { const d = r.dist() || 1, n = r.aimPart('body'); r.kx += (r.x - P.p.x) / d * 3; r.kz += (r.z - P.p.z) / d * 3; r.part(n, t1); fx.star(t1, 'hit', 1.7); r.hit(n, s.dmg, { arm: G.legs, poise: s.poise }); P.combo = Math.min(100, P.combo + 6); G.hints[G.legs] = 1; }
 }
 function hurt(dmg, r, push, numb = 0) { // numb: extra seconds before he can act again
-  if (P.hp <= 0 || G.mode !== 'fight') return;
+  if (P.hp <= 0 || G.mode !== 'fight' || P.p.y > 1.2) return;
   if (P.inv > 0) { if (P.act?.kind === 'dodge' && P.perfect) { P.perfect = false; G.slow = .25; G.slowT = .45; P.combo = Math.min(100, P.combo + 22); word('ヒラリ', boy.J.head, '#8ffff0', 1.3); say('Perfect dodge!', 1.2); } return; }
   const hyper = P.act?.kind === 'charge' && P.act.t > P.act.c.full, L = legs(); if (hyper) dmg *= .5; dmg *= L.tough || 1;
   P.hp -= dmg; P.calm = 0; P.flash = .12; Snd.play('hurt'); fx.kick(.5); pulse('ouch'); fx.star(t2.set(P.p.x, 1.1, P.p.z), 'hurt', 2.4); G.stop = .07; if (numb) word('ビリビリ', boy.J.head, '#ffe14d', 1.2); else word('ぐっ', boy.J.head, '#ff8a7a', 1);
@@ -110,7 +110,7 @@ const toward = (pose, from, base, u) => { const o = {}; for (const n of [...JOIN
 function updateBoy(dt) {
   const J = boy.J; P.inv = Math.max(0, P.inv - dt); P.dodgeCd -= dt; P.bufT -= dt; if (P.bufT <= 0) P.buf = null; P.calm += dt; P.flash -= dt;
   const live = G.mode === 'fight' || G.mode === 'won', a0 = P.act; let vx = 0, vz = 0, pose = null, spin = 0, roll = 0;
-  if (live && P.hp > 0 && P.calm > 3.5) P.hp = Math.min(100, P.hp + dt * ((armData('L').heals || 0) + (armData('R').heals || 0) + (legs().heals || 0))); // human parts heal on their own
+  if (live && P.hp > 0 && P.calm > 3.5) P.hp = Math.min(100, P.hp + dt * ((armData('L').heals || 0) + (armData('R').heals || 0) + (legs().heals || 0)) * (G.yard && !Y.hot ? 3 : 1)); // human parts heal on their own
   // what to do next
   const free = !a0 || (a0.m && a0.t * a0.speed >= a0.m.go);
   if (live && P.hp > 0 && free) {
@@ -140,13 +140,16 @@ function updateBoy(dt) {
       if (!a.did) { pose = toward(a.r.d.limbs[a.part].leg ? POSE.pullLow : POSE.pull, a.from, base, a.t / .16); pose.torso[0] -= clamp((a.t - .25) * 1.3, 0, .5); pose.torso[2] += Math.sin(G.time * 55) * .05; if (Math.random() < dt * 30) fx.sparks(t1, 1, [0xffc928, 0xffffff], 3.5); a.r.J[a.r.d.limbs[a.part].root].rotation.z += a.r.d.limbs[a.part].side * dt * .7; a.r.kx = a.r.kz = 0; }
       if (a.t > .8 && !a.did) { a.did = true; snapArm(a); a.from = snap(); } if (a.did) pose = toward(POSE.yank, a.from, base, (a.t - .8) / .08);
       if (a.t > 1.35) { P.act = null; P.inv = .6; if (a.r.d.limbs[a.part].last) P.inv = 3; else if (a.r.d.limbs[a.part].leg) a.r.fall(a.r.d.limbs[a.part]); else a.r.set('stagger'); if (a.r.alive) G.tgt = { r: a.r, part: 'body' }; }
+    } else if (a.kind === 'climb') { // pulled up by the Magnet arm
+      const u = clamp((a.t - .1) / .5, 0, 1), k = ease(u); P.p.set(lerp(a.x0, a.x1, clamp(k * 1.5 - .5, 0, 1) * .75 + k * .25), lerp(a.y0, a.y1 + Math.sin(u * Math.PI) * .7, k), lerp(a.z0, a.z1, clamp(k * 1.5 - .5, 0, 1) * .75 + k * .25)); P.yaw += turn(P.yaw, Math.atan2(a.x1 - a.x0, a.z1 - a.z0)) * Math.min(1, dt * 14); pose = toward(u < .75 ? POSE.climb : POSE.tuck, a.from, base, a.t / .1); if (a.side === 'L') pose = { ...pose, armL: flip(pose.armR, -1), foreL: pose.foreR, armR: flip(pose.armL, -1), foreR: pose.foreL };
+      if (u >= 1) { P.act = null; Y.on = a.ledge; Y.vy = 0; fx.puff(P.p, 8, .4, 3); fx.kick(.15); Snd.play('fit'); word('スタッ', boy.J.hips, '#fff', 1.1); }
     } else if (a.kind === 'ko') pose = toward(POSE.down, a.from, base, a.t / .5);
   } else if (can && mv.lengthSq() > .02) { const s = legs().run; vx = mv.x * s; vz = mv.z * s; P.yaw += turn(P.yaw, Math.atan2(vx, vz)) * Math.min(1, dt * 14); G.moved = (G.moved || 0) + dt; }
   else if (G.tgt && can && G.tgt.r.dist() < 7) P.yaw += turn(P.yaw, faceTo(G.tgt)) * Math.min(1, dt * 8);
   const want = a ? 0 : Math.hypot(vx, vz); P.run = damp(P.run, want, 14, dt); const s0 = P.step; P.step += dt * P.run * 2.5; if (P.run > 3 && Math.floor(s0 / Math.PI) !== Math.floor(P.step / Math.PI)) { const f = legs().step; fx.puff(P.p, f.dust, .1, .6); if (f.shake) fx.kick(f.shake); }
   P.p.x += vx * dt; P.p.z += vz * dt;
   for (const r of G.robots) if (r.alive && r.st !== 'drop' && a?.kind !== 'tear') for (const o of r.solids()) { const dx = P.p.x - o.x, dz = P.p.z - o.z, d = Math.hypot(dx, dz) || 1, m = P.act?.kind === 'dodge' ? o.m * .73 : o.m; if (d < m) { P.p.x = o.x + dx / d * m; P.p.z = o.z + dz / d * m; } }
-  const d = Math.hypot(P.p.x, P.p.z); if (d > 12.6) { P.p.x *= 12.6 / d; P.p.z *= 12.6 / d; }
+  const d = Math.hypot(P.p.x, P.p.z); if (G.yard) yardWalk(dt); else if (d > 12.6) { P.p.x *= 12.6 / d; P.p.z *= 12.6 / d; }
   applyPose(pose || base, pose ? 60 : 16, dt); boy.spinner.rotation.set(roll, spin, 0); boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw;
 }
 function applyPose(pose, k, dt) {
