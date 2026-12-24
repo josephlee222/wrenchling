@@ -1,11 +1,11 @@
 // The boy: attacks, charging, finishers, dodging, tearing, getting hurt, and how he moves.
 'use strict';
 // ---------- the boy ----------
-const armOf = s => G.arms[s], armData = s => ARMS[G.arms[s]], isBroken = s => !armData(s).starter && G.cond[armOf(s)] <= 0;
-const wornAt = s => s in G.arms ? G.arms[s] : G[s], works = s => PARTS[wornAt(s)].starter || G.cond[wornAt(s)] > 0, legs = () => LEGS[G.legs].starter || G.cond[G.legs] > 0 ? LEGS[G.legs] : BROKEN_LEGS;
+const armOf = s => G.arms[s], armData = s => tuned(G.arms[s]), isBroken = s => !armData(s).starter && G.cond[armOf(s)] <= 0;
+const wornAt = s => s in G.arms ? G.arms[s] : G[s], works = s => PARTS[wornAt(s)].starter || G.cond[wornAt(s)] > 0, legs = () => works('legs') ? tuned(G.legs) : BROKEN_LEGS;
 const noRoom = s => (PARTS[G.head].closes || []).includes(s); // a robotic head has no place for eyes or ears
-const sense = n => { for (const s in SLOTS) { const v = PARTS[wornAt(s)][n]; if (v && !noRoom(s) && works(s)) return typeof v === 'object' ? { ...v, from: wornAt(s) } : v; } return null; }; // what his parts let him notice. See data/heads.js
-const headUse = () => works('head') && PARTS[G.head].use, usedBy = s => s === 'H' ? G.head : armOf(s);
+const sense = n => { for (const s in SLOTS) { const v = tuned(wornAt(s))[n]; if (v && !noRoom(s) && works(s)) return typeof v === 'object' ? { ...v, from: wornAt(s) } : v; } return null; }; // what his parts let him notice. See data/heads.js
+const headUse = () => works('head') && tuned(G.head).use, usedBy = s => s === 'H' ? G.head : armOf(s);
 const movesOf = s => isBroken(s) ? 'broken' : sided(armData(s).moves, s); // which set in moves.js this arm uses
 const robotNear = () => G.robots.filter(r => r.alive && r.st !== 'drop' && (!G.yard || r.dist() < (r.awake ? 16 : 6))).sort((a, b) => a.dist() - b.dist())[0];
 const gapTo = (r, n) => { const q = r.at(n); return Math.hypot(P.p.x - q.x, P.p.z - q.z) - q.r; }; // from him to the surface of a part
@@ -24,7 +24,7 @@ function finisher() {
   if (!P.queue.length) P.queue.push(['broken', 'L', 0, 1], ['broken', 'R', 0, 1]); // both arms are broken
 }
 function begin(kind, side, step, mult, fin) {
-  const set = MOVES[kind], m = set[step % set.length], a = { kind, side, step: step % set.length, m, t: 0, did: false, mult, fin, from: snap(), speed: fin ? 1.35 : 1 }; P.act = a; const tg = aimAt();
+  const set = hitsOf(kind, usedBy(side)), m = set[step % set.length], a = { kind, side, step: step % set.length, m, t: 0, did: false, mult, fin, from: snap(), speed: fin ? 1.35 : 1 }; P.act = a; const tg = aimAt();
   if (tg) { P.yaw = faceTo(tg); const gap = gapTo(tg.r, tg.part) - m.reach * .72; const l = clamp(gap, 0, fin ? 6 : m.lunge + 1); a.vx = Math.sin(P.yaw) * l / (m.hit / a.speed); a.vz = Math.cos(P.yaw) * l / (m.hit / a.speed); }
   else { a.vx = Math.sin(P.yaw) * m.lunge / m.hit * .5; a.vz = Math.cos(P.yaw) * m.lunge / m.hit * .5; }
   Snd.play(STYLE[kind].swing);
@@ -41,21 +41,24 @@ function land(a) {
   if (m.arc !== undefined) fx.slash(t1.set(P.p.x + fxn * .5, 1.0, P.p.z + fzn * .5), P.yaw, (m.arc || 0) * (s === 'L' ? -1 : 1), look.trail, look.trailSize + (m.spin ? .5 : 0));
   const inReach = (r, n = r.aimPart('body')) => r.alive && r.st !== 'drop' && gapTo(r, n) < m.reach + .5;
   const hand = (m.zap || m.pull) && boy.J['tip' + s].getWorldPosition(new V3());
-  if (m.slam) { t1.set(P.p.x + fxn * 1.3, 0, P.p.z + fzn * 1.3); fx.ring(t1, 2.4 + a.mult * 1.2, 0xffd9a0, .35); fx.puff(t1, 10, .8, 4 + a.mult); }
+  if (m.slam) { t1.set(P.p.x + fxn * 1.3, 0, P.p.z + fzn * 1.3); fx.ring(t1, 2.4 + a.mult * 1.2 + (m.wide || 0), 0xffd9a0, .35); fx.puff(t1, 10, .8, 4 + a.mult); }
   if (tg && !inReach(tg.r, tg.part)) { const alt = G.robots.find(r => inReach(r)); tg = alt ? { r: alt, part: alt.aimPart('body') } : null; }
   if (!tg) { if (m.pull) fx.hookshot(boy.J['tip' + s], t1.set(P.p.x + fxn * m.reach, .7, P.p.z + fzn * m.reach)); if (m.zap) { fx.arc(hand, t1.set(P.p.x + fxn * 2.8, .1, P.p.z + fzn * 2.8), .05); Snd.play('zap'); } if (m.slam) { Snd.play('boom'); fx.kick(.2); } if (look.miss) word(look.miss, boy.J.head, '#fff', 1); return; }
-  const r = tg.r, part = r.gone[tg.part] ? 'body' : tg.part, dmg = m.dmg * a.mult, heavy = m.slam || m.big;
-  r.part(part, t1); if (m.pull) { fx.hookshot(boy.J['tip' + s], t1); grab(a, r, part); } if (m.zap) { fx.arc(hand, t1, m.big ? .2 : .1, m.big ? .3 : .13); if (m.big) for (let i = 0; i < 2; i++) fx.arc(hand, t1, .06, .26, .7); } t1.lerp(t2.set(P.p.x, 1.1, P.p.z), m.zap || m.pull ? .1 : .32); fx.star(t1, look.star || (heavy ? 'heavy' : 'hit'), look.starSize ? look.starSize * (m.big ? 2.2 : 1) + (m.spin ? 1 : 0) : heavy ? 2.6 + a.mult * .5 : 1.7);
+  const r = tg.r, part = r.gone[tg.part] ? 'body' : tg.part, heavy = m.slam || m.big, u = a.kind === 'broken' ? null : setupFor(r, part, arm, a.step); let dmg = m.dmg * a.mult;
+  r.part(part, t1); if (m.pull) { fx.hookshot(boy.J['tip' + s], t1); if (u?.fling) fling(r, u.fling, arm); else grab(a, r, part); } if (m.zap) { fx.arc(hand, t1, m.big ? .2 : .1, m.big ? .3 : .13); if (m.big) for (let i = 0; i < 2; i++) fx.arc(hand, t1, .06, .26, .7); } t1.lerp(t2.set(P.p.x, 1.1, P.p.z), m.zap || m.pull ? .1 : .32); fx.star(t1, look.star || (heavy ? 'heavy' : 'hit'), look.starSize ? look.starSize * (m.big ? 2.2 : 1) + (m.spin ? 1 : 0) : heavy ? 2.6 + a.mult * .5 : 1.7);
   fx.sparks(t1, heavy ? 18 : 6, look.sparks, heavy ? 7 : 4.5); if (m.word) wordAt(m.word, t1, look.word, heavy ? 1.1 + a.mult * .22 : .85);
   Snd.play(look.hit); if (m.big) Snd.play(m.zap ? 'shock' : 'punch');
   G.stop = m.stop * (m.slam ? .7 + a.mult * .45 : 1); fx.kick(m.shake * (m.slam ? .5 + a.mult * .45 : 1)); if (m.slam && a.mult > 1.8) pulse('lines');
   r.kx += fxn * m.poise * .05 * a.mult; r.kz += fzn * m.poise * .05 * a.mult;
-  if (m.slam) for (const q of G.robots) if (q.alive && q.st !== 'drop' && (q.d.giant || q.dist() - q.d.radius < 1.6 + a.mult)) for (const n of ['body', ...q.limbs]) if (!(q === r && n === part) && !q.gone[n] && !q.d.limbs[n]?.head && !q.loose[n] && !q.shut(n) && gapTo(q, n) < 1.6 + a.mult) q.hit(n, dmg * .3, { arm, poise: 0 });
-  r.hit(part, dmg, { arm, poise: m.poise * a.mult }); if (m.stun) { r.shock(m.stun); if (m.chain) jump(r, m, dmg * m.pass, arm); } if (!a.fin) P.combo = Math.min(100, P.combo + m.gain); G.hits = (G.hits || 0) + 1;
+  const wide = 1.6 + a.mult + (m.wide || 0); if (m.slam) for (const q of G.robots) if (q.alive && q.st !== 'drop' && (q.d.giant || q.dist() - q.d.radius < wide)) for (const n of ['body', ...q.limbs]) if (!(q === r && n === part) && !q.gone[n] && !q.d.limbs[n]?.head && !q.loose[n] && !q.shut(n) && gapTo(q, n) < wide) q.hit(n, dmg * .3, { arm, poise: 0 });
+  const first = dmg; if (u) { // it completes a set-up
+    tellSetup(u, r, part); dmg *= part === 'body' ? u.body ?? u.damage ?? 1 : u.damage ?? 1; if (u.loosen && part !== 'body') { dmg = r.isLoose(part) ? 0 : 1e4; r.clean = G.time + CLEAN.shatter; } if (u.ends) STATES[u.when].clear?.(r); P.combo = Math.min(100, P.combo + (a.fin ? 0 : u.gain)); G.hints['setup-' + u.when] = 1;
+  }
+  r.hit(part, dmg, { arm, poise: m.poise * a.mult }); if (m.cut) cutOpen(r, part, m.cut); if (m.stun) { r.shock(m.stun); if (m.chain) jump(r, m, first * m.pass, arm); } if (!a.fin) P.combo = Math.min(100, P.combo + m.gain); G.hits = (G.hits || 0) + 1;
 }
 function grab(a, r, part) { // the Magnet arm: light robots come to you, and you fly to heavy ones
-  const q = r.at(part), dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, gap = d - q.r - 1; if (r.pull) return r.pull(a); if (gap < .3) return; Snd.play('hum');
-  if (r.d.giant || r.d.radius > 1.2) a.zip = { vx: dx / d * gap / .17, vz: dz / d * gap / .17, until: a.t + .17 }; else { r.kx = -dx / d * gap * 6; r.kz = -dz / d * gap * 6; r.tug(); }
+  const q = r.at(part), dx = q.x - P.p.x, dz = q.z - P.p.z, d = Math.hypot(dx, dz) || 1, gap = d - q.r - 1, hold = a.m.hold || 0; if (r.pull) return r.pull(a); r.pulled = G.time + PULLED + hold; if (gap < .3) return; Snd.play('hum');
+  if (r.d.giant || r.d.radius > 1.2) a.zip = { vx: dx / d * gap / .17, vz: dz / d * gap / .17, until: a.t + .17 }; else { r.kx = -dx / d * gap * 6; r.kz = -dz / d * gap * 6; r.tug(hold); }
 }
 function jump(from, m, dmg, arm) { // the shock leaps from robot to robot, always to the closest one left
   const left = G.robots.filter(q => q !== from && q.alive && q.st !== 'drop'); let a = from.part('body', new V3());
@@ -74,24 +77,25 @@ function stomp(s) { // Breaker legs land hard
 }
 function hurt(dmg, r, push, numb = 0) { // numb: extra seconds before he can act again
   if (P.hp <= 0 || G.mode !== 'fight' || P.p.y > 1.2) return;
-  if (P.inv > 0) { if (P.act?.kind === 'dodge' && P.perfect) { P.perfect = false; G.slow = .25; G.slowT = .45; P.combo = Math.min(100, P.combo + 22); word('ヒラリ', boy.J.head, '#8ffff0', 1.3); say('Perfect dodge!', 1.2); } return; }
+  if (P.inv > 0) { if (P.act?.kind === 'dodge' && P.perfect) { P.perfect = false; P.sharp = G.time + CLEAN.dodge; G.slow = .25; G.slowT = .45; P.combo = Math.min(100, P.combo + 22); word('ヒラリ', boy.J.head, '#8ffff0', 1.3); say('Perfect dodge!', 1.2); } return; }
   const hyper = P.act?.kind === 'charge' && P.act.t > P.act.c.full, L = legs(); if (hyper) dmg *= .5; dmg *= L.tough || 1;
   P.hp -= dmg; P.calm = 0; P.flash = .12; Snd.play('hurt'); fx.kick(.5); pulse('ouch'); fx.star(t2.set(P.p.x, 1.1, P.p.z), 'hurt', 2.4); G.stop = .07; if (numb) word('ビリビリ', boy.J.head, '#ffe14d', 1.2); else word('ぐっ', boy.J.head, '#ff8a7a', 1);
-  for (const s in SLOTS) { const a = wornAt(s), A = PARTS[a]; if (!A.starter && G.cond[a] > 0) { G.cond[a] = Math.max(0, G.cond[a] - dmg * A.wear); if (G.cond[a] <= 0) { word('バキン', boy.J[SLOTS[s].at], '#ff7f1f', 1.3); say(`Your ${A.name} ${SLOTS[s].noun} broke. Repair ${itOf(a)} at the workbench.`, 3); pads(); } } }
+  for (const s in SLOTS) { const a = wornAt(s), A = tuned(a); if (!A.starter && G.cond[a] > 0) { G.cond[a] = Math.max(0, G.cond[a] - dmg * A.wear); if (G.cond[a] <= 0) { word('バキン', boy.J[SLOTS[s].at], '#ff7f1f', 1.3); say(`Your ${A.name} ${SLOTS[s].noun} broke. Repair ${itOf(a)} at the workbench.`, 3); pads(); } } }
   if (P.hp <= 0) { P.hp = 0; P.act = { kind: 'ko', t: 0, from: snap() }; P.queue = []; G.slow = .3; G.slowT = .8; Snd.play('lose'); G.mode = 'ko'; G.endT = 0; return; }
   if (L.steady && !hyper) { P.inv = .55; word('ガシッ', boy.J.hips, '#ff9a3a', 1); return; }
   if (!hyper) { const dx = P.p.x - r.x, dz = P.p.z - r.z, d = Math.hypot(dx, dz) || 1; P.act = { kind: 'hurt', t: 0, numb, vx: dx / d * 7 * push, vz: dz / d * 7 * push, from: snap() }; P.queue = []; P.inv = .75 + numb; }
 }
 const tearReach = () => Math.max(3.9, ...['L', 'R'].map(s => !isBroken(s) && armData(s).tear || 0));
-function tearable() { if (G.mode !== 'fight' || P.hp <= 0 || P.p.y > 1) return null; let b = null; for (const r of G.robots) if (r.alive && r.st !== 'drop') for (const s of r.limbs) if (r.isLoose(s) && r.reachTo(s) < tearReach()) { r.J[r.d.limbs[s].root].getWorldPosition(t1); const d = t1.distanceTo(P.p); if (!b || d < b.d) b = { r, part: s, d }; } return b; }
+function tearable() { if (G.mode !== 'fight' || P.hp <= 0 || P.p.y > 1) return null; let b = null; for (const r of G.robots) if (r.alive && r.st !== 'drop' && !r.air) for (const s of r.limbs) if (r.isLoose(s) && r.reachTo(s) < tearReach()) { r.J[r.d.limbs[s].root].getWorldPosition(t1); const d = t1.distanceTo(P.p); if (!b || d < b.d) b = { r, part: s, d }; } return b; }
 function tear() {
-  const b = tearable(); if (!b || P.act?.kind === 'tear' || P.act?.kind === 'hurt') return; const { r, part } = b, l = r.d.limbs[part], s = l.side, at = l.tearAt || r.d.tearAt; r.cancel(); r.set('held'); P.inv = 9; P.queue = [];
+  const b = tearable(); if (!b || P.act?.kind === 'tear' || P.act?.kind === 'hurt') return; const { r, part } = b, l = r.d.limbs[part], s = l.side, at = l.tearAt || r.d.tearAt, clean = cleanTear(r, part); r.cancel(); r.set('held'); P.inv = 9; P.queue = [];
   const fx1 = Math.sin(r.yaw), fz1 = Math.cos(r.yaw), rx = Math.cos(r.yaw) * s, rz = -Math.sin(r.yaw) * s; // the robot's side that the arm hangs on
-  P.act = { kind: 'tear', t: 0, r, part, sx: P.p.x, sz: P.p.z, ex: r.x + rx * at[0] + fx1 * at[1], ez: r.z + rz * at[0] + fz1 * at[1], up: at[2] || 0, did: false, from: snap() }; Snd.play('creak'); word('ギギギ', r.J[r.d.limbs[part].tip], '#ffc928', 1.2);
+  P.act = { kind: 'tear', t: 0, r, part, clean, sx: P.p.x, sz: P.p.z, ex: r.x + rx * at[0] + fx1 * at[1], ez: r.z + rz * at[0] + fz1 * at[1], up: at[2] || 0, did: false, from: snap() }; Snd.play('creak'); word('ギギギ', r.J[r.d.limbs[part].tip], '#ffc928', 1.2);
 }
 function snapArm(a) {
   a.r.detach(a.part); a.r.flash.body = .15; const p = t1.copy(G.fly[G.fly.length - 1].from); fx.star(p, 'heavy', 5); fx.sparks(p, 34, [0xffc928, 0xffffff, 0xff7f1f], 8); fx.scrap(p, a.r.d.tornScrap); fx.kick(.7); pulse('lines'); pulse('flash'); Snd.play('snap'); wordAt('バキッ！！', p, '#ffc928', 2); G.stop = .16; G.slow = .35; G.slowT = .4; P.combo = Math.min(100, P.combo + 30);
-  a.r.poise = 0; const k = a.r.d.limbs[a.part].drop, A = PARTS[k], S = SLOT_OF[k]; if (G.owned[k]) { G.scrap += A.spare; say(`${S.many ? 'Spare' : 'A spare'} ${A.name} ${S.one}. Stripped for ${A.spare} scrap.`, 3); } else { G.owned[k] = true; G.got.push(k); say(`You got the ${A.name} ${S.noun}!${a.r.d.limbs[a.part].last ? '' : a.r.blind ? ` Now the ${a.r.d.name} can't see you. It only hears you.` : ` Now finish the ${a.r.d.name}.`}`, 4); } G.hints.tear = 1; save();
+  a.r.poise = 0; const limb = a.r.d.limbs[a.part]; if (a.clean) { wordAt('スパッ', t2.copy(p).setY(p.y + .7), '#8ffff0', 1.7); fx.sparks(p, 20, [0x8ffff0, 0xffffff], 7); Snd.play('full'); }
+  say(takePart(limb.drop, a.clean, limb.last ? '' : a.r.blind ? ` Now the ${a.r.d.name} can't see you. It only hears you.` : ` Now finish the ${a.r.d.name}.`), a.clean ? 5 : 4); G.hints.tear = 1; save();
 }
 const moveDir = out => { let x = input.x, y = input.y; const k = input.keys; if (k.a || k.arrowleft) x -= 1; if (k.d || k.arrowright) x += 1; if (k.w || k.arrowup) y -= 1; if (k.s || k.arrowdown) y += 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const c = Math.cos(G.cam.yaw), s = Math.sin(G.cam.yaw); return out.set(x * c + y * s, 0, -x * s + y * c); };
 function loco() { // standing and running poses
@@ -112,9 +116,9 @@ function keyed(keys, t, from, base) {
 const toward = (pose, from, base, u) => { const o = {}; for (const n of [...JOINTS, 'hipY']) o[n] = mix(from[n], pose[n] ?? base[n], ease(clamp(u, 0, 1)), n); return o; };
 
 function updateBoy(dt) {
-  const J = boy.J; P.inv = Math.max(0, P.inv - dt); P.dodgeCd -= dt; P.headCd -= dt; P.bufT -= dt; if (P.bufT <= 0) P.buf = null; P.calm += dt; P.flash -= dt;
+  const J = boy.J; P.inv = Math.max(0, P.inv - dt); P.dodgeCd -= dt; P.headCd -= dt; P.bufT -= dt; if (P.bufT <= 0 && !(P.held[P.buf] && P.buf !== 'H' && armData(P.buf).charge)) P.buf = null; /* a charge you are already holding starts as soon as it can */ P.calm += dt; P.flash -= dt;
   const live = G.mode === 'fight' || G.mode === 'won', a0 = P.act; let vx = 0, vz = 0, pose = null, spin = 0, roll = 0;
-  if (live && P.hp > 0 && P.calm > 3.5) P.hp = Math.min(100, P.hp + dt * ((armData('L').heals || 0) + (armData('R').heals || 0) + (legs().heals || 0)) * (G.yard && !Y.hot ? 3 : 1)); // human parts heal on their own
+  if (live && P.hp > 0 && P.calm > 3.5) P.hp = Math.min(100, P.hp + dt * (partsOn().reduce((n, k) => n + (tuned(k).heals || 0), 0)) * (G.yard && !Y.hot ? 3 : 1)); // human parts heal on their own
   // what to do next
   const free = !a0 || (a0.m && a0.t * a0.speed >= a0.m.go);
   if (live && P.hp > 0 && free) {

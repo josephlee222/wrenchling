@@ -65,6 +65,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #hint{position:absolute;left:50%;top:132px;transform:translateX(-50%);width:max-content;max-width:min(88vw,430px);background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:7px 14px;text-align:center;font-size:16px;transition:opacity .2s}
 #hint:empty{opacity:0}
 @media(orientation:landscape){#hint{top:74px}}
+#setup{position:absolute;left:16px;top:214px;font:400 31px/1 var(--show);color:var(--yellow);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;white-space:nowrap;transform-origin:0 50%;opacity:0}#setup.go{animation:setup 1.3s forwards}
+@media(orientation:landscape){#setup{top:142px;font-size:26px}}
 #aim{position:absolute;left:0;top:0;width:64px;height:64px;margin:-32px;color:var(--red)}
 #aim svg{width:100%;height:100%;stroke-width:3;animation:spin 5s linear infinite}
 #aim.loose{color:var(--yellow)}
@@ -77,6 +79,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 #padD{width:66px;height:66px;right:86px;bottom:104px;background:var(--arm,#c9d6f2)!important}
 #padL,#padR{background:var(--arm)!important}#pads .broke{background:#8c8794!important;color:#4c4756}
 #pads .full{animation:glow .3s steps(2) infinite}
+#pads .now{outline:6px solid var(--yellow);outline-offset:3px;animation:glow .26s steps(2) infinite}
+#tear.clean{background:#8ffff0;font-size:21px}
 #pads em{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--red) calc(var(--c,0)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 86%,#000 87%);mask:radial-gradient(closest-side,transparent 86%,#000 87%)}
 #tear{position:absolute;right:16px;bottom:248px;border:4px solid var(--ink);background:var(--yellow);border-radius:16px;font:400 25px/1 var(--show);padding:15px 20px;box-shadow:0 5px 0 var(--ink);animation:pulse .5s infinite alternate}
 @media(orientation:landscape) and (max-height:520px){#tear{bottom:auto;top:50%;right:240px}#pads{bottom:10px}}
@@ -135,13 +139,23 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 .card.locked{background:#e6dac4;color:#6b6472;border-style:dashed;box-shadow:none;justify-content:center}.card .from{font-size:13px}
 #info{min-height:68px;margin-top:5px;font-size:14px;line-height:1.25}
 #sheet p{margin:0}
+#tuning{display:grid;gap:9px;margin-top:9px;font-size:14px;line-height:1.2}
+#tuning .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#tuning button{border:3px solid var(--ink);border-radius:13px;background:#fff;padding:6px 9px 7px;display:flex;flex-direction:column;gap:2px;text-align:left;box-shadow:0 3px 0 var(--ink);min-height:84px;touch-action:manipulation}
+#tuning button b{font-size:16px;font-weight:800;line-height:1.1}#tuning button span{font-size:13px;flex:1}#tuning button small{font-size:13px;font-weight:800;color:#5d5668}
+#tuning button[aria-pressed=true]{background:var(--arm);box-shadow:inset 0 0 0 3px var(--ink),0 3px 0 var(--ink)}#tuning button[aria-pressed=true] small{color:var(--ink)}
+#tuning .later button{background:#e6dac4;color:#6b6472;border-style:dashed;box-shadow:none}
+#bench s{display:inline-block;width:11px;height:11px;margin:0 6px 1px 2px;background:#8ffff0;border:2.5px solid var(--ink);transform:rotate(45deg);vertical-align:middle}
+.card .tune{font-style:normal;font-size:12px;font-weight:800;background:var(--ink);color:#fff;border-radius:8px;padding:3px 4px 4px;margin-top:2px;display:flex;align-items:center;gap:2px}
+.card q{width:8px;height:8px;border-radius:50%;border:2px solid var(--yellow);quotes:none}.card q.on{background:var(--yellow)}.card q:first-of-type{margin-left:3px}
 #points p{display:grid;grid-template-columns:18px 1fr;gap:7px;margin-top:4px}
 #points p::before{content:"+";width:18px;height:18px;border-radius:50%;background:#3fae5a;color:#fff;display:grid;place-items:center;font:800 15px/1 inherit;font-size:15px;line-height:1}#points .con::before{content:"\2212";background:var(--red)}
 #loot.alert{background:var(--yellow)}
 #sheet .acts{flex-wrap:nowrap;margin-top:8px}#sheet .acts button{white-space:nowrap;line-height:1.1}#fix{flex:none}#sheet .acts small{display:block;white-space:normal;font-size:13px;opacity:.95;margin-top:2px}#sheet .big{flex:1 1 auto;padding:8px 14px}#sheet .plain{padding:6px 12px}#sheet .plain:disabled{opacity:.6}
 @media(orientation:landscape){#sheet{left:auto;top:0;width:min(52%,540px);border-width:0 0 0 4px;border-radius:0;display:flex;flex-direction:column;justify-content:center;overflow:auto}#bench header{right:calc(min(52%,540px) + 12px)}#loot{right:calc(min(52%,540px) + 12px)}.tags{height:calc(100% - max(104px,var(--top,0px)) - 8px)}#tags-right{right:calc(min(52%,540px) + 12px)}}
 @media(max-width:380px){.tags{width:94px}.tag span{font-size:14px}.card{min-height:122px;font-size:15px}#info{font-size:13px}}
-@media(max-height:460px){#sheet{padding:7px 14px 10px}#bench header h2{font-size:21px}#loot{top:38px;font-size:13px}.tags{top:max(92px,var(--top,0px));height:calc(100% - max(92px,var(--top,0px)) - 4px)}.card{min-height:114px;padding:4px 5px}.card>svg{width:26px;height:26px}#cards{padding-top:10px}#info{min-height:52px;font-size:13px;margin-top:3px}#sheet .big{min-height:46px;padding:5px 14px}}
+@media(max-height:340px){#tuning button{min-height:0!important}#tuning button span{font-size:12px;line-height:1.1}#tuning .trait{font-size:13px}#sheet:has(#tuning:not([hidden])){padding-top:4px;padding-bottom:7px}}
+@media(max-height:460px){#tuning{gap:7px;margin-top:6px}#tuning button{min-height:70px;padding:4px 8px 5px}#tuning button b{font-size:15px}#sheet{padding:7px 14px 10px}#bench header h2{font-size:21px}#loot{top:38px;font-size:13px}.tags{top:max(92px,var(--top,0px));height:calc(100% - max(92px,var(--top,0px)) - 4px)}.card{min-height:114px;padding:4px 5px}.card>svg{width:26px;height:26px}#cards{padding-top:10px}#info{min-height:52px;font-size:13px;margin-top:3px}#sheet .big{min-height:46px;padding:5px 14px}}
 .panel h2{margin:0;font:400 25px/1.1 var(--show)}
 .panel p{margin:5px 0 0}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:11px}
@@ -165,6 +179,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 @keyframes flash{0%{opacity:.85}to{opacity:0}}
 @keyframes lines{0%,60%{opacity:.8}25%{transform:rotate(4deg)}50%{transform:rotate(-3deg)}to{opacity:0}}
 @keyframes word{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(2)}14%{opacity:1;transform:translate(-50%,-50%) rotate(var(--r)) scale(.94)}22%,72%{opacity:1;transform:translate(-50%,-50%) rotate(var(--r)) scale(1)}to{opacity:0;transform:translate(-50%,-90%) rotate(var(--r)) scale(1)}}
+@keyframes setup{0%{opacity:0;transform:rotate(-4deg) scale(1.9)}12%,75%{opacity:1;transform:rotate(-4deg)}to{opacity:0;transform:rotate(-4deg) translateX(-24px)}}
 @keyframes banner{0%{opacity:0;transform:scale(1.7) rotate(-4deg)}12%,80%{opacity:1;transform:rotate(-4deg)}to{opacity:0;transform:rotate(-4deg)}}
 @media(prefers-reduced-motion:reduce){#lines{display:none}#flash.go,#aim svg,#tear,#sheet{animation:none}}
 </style>
@@ -179,7 +194,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
     <div id="aim"><svg viewBox="0 0 48 48"><path d="M24 4v9M24 35v9M4 24h9M35 24h9"/><circle cx="24" cy="24" r="14"/></svg></div>
     <div id="me"><div class="bar" id="hp" aria-label="Health"><i></i></div><div class="bar" id="combo" aria-label="Finisher"><i></i></div><div id="meta"></div></div>
     <div id="foe"></div>
-    <div id="hint" aria-live="polite"></div>
+    <div id="hint" aria-live="polite"></div><div id="setup" aria-live="polite"></div>
     <div id="corner"><button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button></div>
     <div id="stick"><i></i></div>
     <div id="keys" hidden>WASD move, J and K arms, L head, Space dodge, E tear, T aim</div>
@@ -208,7 +223,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
       <div class="head"><h3 id="slotName"></h3><div id="power" role="img"></div></div>
       <div id="cards"></div>
       <div id="info"><div id="points"></div></div>
-      <div class="acts"><button class="plain" id="fix"></button><button class="big" id="next">Next fight</button></div>
+      <div id="tuning" hidden></div>
+      <div class="acts"><button class="plain" id="fix"></button><button class="plain" id="untune" hidden>Back</button><button class="big" id="next">Next fight</button></div>
     </div>
   </section>
 
@@ -216,7 +232,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 
   <section id="pause" class="panel mid" hidden><h2>Paused</h2>
     <p id="goal" hidden></p><ul id="how"></ul>
-    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="skip">Skip this fight</button><button class="plain" id="toBoss">Skip to the boss</button><button class="plain" id="full">Full screen</button><button class="plain" id="toTitle">Title screen</button></div></section>
+    <div class="acts"><button class="big" id="resume">Keep fighting</button><button class="plain" id="sound">Sound is on</button><button class="plain" id="skip">Skip this fight</button><button class="plain" id="toBoss">Skip to the boss</button><button class="plain" id="full">Full screen</button><button class="plain" id="toTitle">Title screen</button></div><ul id="together" aria-label="What his parts can do together"></ul></section>
 
   <section id="done" class="panel mid" hidden><h2>Out of the scrapyard</h2><p>You made it over the wall. The rail hub is next, in a later version.</p><ul id="doneList"></ul><div class="acts"><button class="big" id="keepOn">Keep exploring</button><button class="plain" id="doneTitle">Title screen</button></div></section>
 </div>
@@ -237,6 +253,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 <script src="data/heads.js"></script>
 <script src="data/parts.js"></script>
 <script src="data/moves.js"></script>
+<script src="data/setups.js"></script>
+<script src="data/tuning.js"></script>
 <script src="data/robots.js"></script>
 <script src="art-foreman.js"></script>
 <script src="data/foreman.js"></script>
@@ -244,6 +262,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 <script src="data/yard.js"></script>
 <script src="art-yard.js"></script>
 <script src="core.js"></script>
+<script src="tuning.js"></script>
+<script src="setups.js"></script>
 <script src="robot.js"></script>
 <script src="giant.js"></script>
 <script src="boy.js"></script>

@@ -35,7 +35,7 @@ class Giant extends Robot {
     const g = this.d.guide; return this.st === 'beaten' ? g.beaten : this.phase > 2 ? '' : this.st === 'down' ? g.down : G.hints['leg-' + this.type] ? '' : g.up; }
   // ---------- being hit ----------
   hit(part, dmg, o) {
-    if (!this.alive || this.st === 'drop' || this.bang || this.st === 'beaten') return; if (this.gone[part] || this.shut(part)) part = this.aimPart('body'); const bonus = PARTS[o.arm].bonus || {}; this.flash[part] = .07;
+    if (!this.alive || this.st === 'drop' || this.bang || this.st === 'beaten') return; if (this.gone[part] || this.shut(part)) part = this.aimPart('body'); const bonus = tuned(o.arm).bonus || {}; this.flash[part] = .07;
     if (part === 'body') { this.hp.body -= dmg * (bonus.body || 1); const low = this.phase < 3 ? this.max.body * this.d.guard : 0; if (this.hp.body <= low) { this.hp.body = low; if (low) this.getUp(); else this.beat(); } return; }
     this.hp[part] -= dmg * (bonus.limb || 1) * (this.st === 'recover' && this.a.stuck && this.stamp?.limb === part ? this.a.stuck : 1); if (this.hp[part] <= 0) this.buckle(part);
   }
