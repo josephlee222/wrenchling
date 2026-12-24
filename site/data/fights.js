@@ -7,7 +7,7 @@ const FIGHTS = [
   { robots: ['courier'] },
   { robots: ['welder'] },
   { robots: ['loader', 'courier'] },
-  { robots: ['welder', 'courier'] },
+  { robots: ['welder', 'courier'], find: 'trackerEyes' },
   { robots: ['loader', 'welder'] },
   { robots: ['loader', 'courier', 'welder'] },
   { robots: ['foreman'] }
@@ -22,6 +22,8 @@ const TIPS = [
   'The Welder overheats after a big shock. Hit it while it steams.',
   'The Volt arm freezes robots, but not the Welder. It is made for electricity.',
   'Dodge at the last moment to slow time down.',
+  "A robot without its head can't see you. It swings at where it last heard you.",
+  'A robotic head has a power of its own, but no room for robotic eyes and ears.',
   "The Foreman's magnet only pulls on robotic parts. A human body doesn't feel it.",
   "When the Foreman stamps, its foot sticks for a moment. Hit that leg.",
   "Stay close to the Foreman's body and its big swing goes over you."

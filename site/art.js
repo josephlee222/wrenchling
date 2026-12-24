@@ -241,19 +241,8 @@ function makeBoy() {
   J.torso.add(t.mesh(mat));
   const back = sign('工', .2, .2, null, '#fff7e6'); back.position.set(0, .2, -.186); back.rotation.y = Math.PI; J.torso.add(back);
   J.head = joint(J.torso, 0, .47, 0);
-  const h = new Builder().sph(.27, COL.skin, 0, .25, 0, 0, 0, 0, 1, .95, .96).sph(.05, COL.skin, .265, .22, 0).sph(.05, COL.skin, -.265, .22, 0)
-    .sph(.285, COL.hair, 0, .3, -.045, 0, 0, 0, 1.02, .96, .98);
-  // spiky hair: [x, y, z, tilt x, tilt z, size]
-  for (const [x, y, z, rx, rz, s] of [[0, .56, .06, .5, 0, 1], [.13, .54, .04, .3, -.6, 1], [-.13, .54, .04, .3, .6, 1], [.23, .42, -.05, -.3, -1.2, .95], [-.23, .42, -.05, -.3, 1.2, .95],
-    [0, .5, -.2, -1.0, 0, 1.15], [.15, .36, -.24, -1.5, -.5, 1], [-.15, .36, -.24, -1.5, .5, 1], [0, .2, -.26, -2.0, 0, .9], [.09, .5, .2, 1.9, -.3, .62], [-.03, .51, .22, 2.1, .2, .7], [-.15, .47, .2, 2.0, .5, .6], [.19, .42, .17, 2.3, -.4, .55]])
-    h.cone(.115 * s, .32 * s, COL.hair, x, y, z, rx, 0, rz);
-  h.tor(.278, .022, COL.boot, 0, .39, -.02, Math.PI / 2 - .28, 0, 0);
-  for (const s of [-1, 1]) h.cyl(.075, .075, .07, COL.steel, s * .09, .455, .2, 1.2, 0, 0).cyl(.055, .055, .08, COL.teal, s * .09, .458, .205, 1.2, 0, 0);
-  J.head.add(h.mesh(mat));
-  const open = faceTex(false), shut = faceTex(true);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(.2735, 20, 14, Math.PI * .22, Math.PI * .56, Math.PI * .34, Math.PI * .42),
-    new THREE.MeshToonMaterial({ map: open, transparent: true, gradientMap: ramp }));
-  face.position.y = .25; face.scale.set(1, .95, .96); J.head.add(face);
+  const B = { root, J, mat, spinner: hips, worn: {} }, bits = {}; // heads, eyes and ears: every one in data/heads.js, all on the neck
+  for (const s in SLOTS) if (SLOTS[s].from) { const g = bits[s] = joint(J.head, 0, 0, 0); g.list = {}; for (const k in SLOTS[s].list) { const f = SLOTS[s].list[k].build; if (f) g.add(g.list[k] = f(mat, B)); } }
   const legs = {}; // every pair in data/legs.js, only one of them showing
   for (const k in LEGS) legs[k] = [];
   for (const [n, s] of [['L', 1], ['R', -1]]) {
@@ -268,16 +257,17 @@ function makeBoy() {
   }
   const inHand = wrenchMesh(mat); inHand.position.set(0, 0, .03); inHand.rotation.x = .5; parts.R.human.tip.add(inHand);
   const onBack = wrenchMesh(mat); onBack.position.set(-.2, .0, -.27); onBack.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(.62, .78, 0).normalize()); J.torso.add(onBack);
-  const B = {
-    root, J, mat, parts, spinner: hips, face, open, shut, worn: {},
+  Object.assign(B, { parts, bits,
     wear(side, kind) {
+      B.worn[side] = kind;
+      if (bits[side]) { const shut = HEADS[B.worn.head]?.closes || []; for (const s in bits) { bits[s].visible = !shut.includes(s); for (const k in bits[s].list) bits[s].list[k].visible = k === B.worn[s]; } return; }
       if (side === 'legs') { for (const k in legs) legs[k].forEach(m => m.visible = k === kind); return; }
       for (const k in ARMS) parts[side][k].arm.visible = k === kind;
-      B.worn[side] = kind; J['arm' + side] = parts[side][kind].arm; J['fore' + side] = parts[side][kind].fore; J['tip' + side] = parts[side][kind].tip;
+      J['arm' + side] = parts[side][kind].arm; J['fore' + side] = parts[side][kind].fore; J['tip' + side] = parts[side][kind].tip;
       if (side === 'R') { inHand.visible = !!ARMS[kind].holdsTool; onBack.visible = !ARMS[kind].holdsTool; }
     }
-  };
-  B.wear('L', 'human'); B.wear('R', 'human'); B.wear('legs', 'humanLegs');
+  });
+  for (const s in SLOTS) B.wear(s, starterFor(s));
   return B;
 }
 class Scarf { // two tails that trail behind the boy
@@ -308,7 +298,7 @@ class Scarf { // two tails that trail behind the boy
 
 // ---------- the Loader ----------
 function makeLoader(num) {
-  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat(), leg: toonMat() }, hips = joint(root, 0, 1.12, 0), J = { hips };
+  const root = new THREE.Group(), mats = { body: toonMat(), head: toonMat(), armL: toonMat(), armR: toonMat(), leg: toonMat() }, hips = joint(root, 0, 1.12, 0), J = { hips };
   hips.add(new Builder().rb(1.15, .4, .9, .12, COL.dark, 0, 0, 0).cyl(.3, .36, .3, COL.black, 0, .25, 0).mesh(mats.body));
   J.body = joint(hips, 0, .3, 0);
   const b = new Builder().rb(2.0, 1.5, 1.5, .2, COL.loader, 0, .75, 0).rb(2.06, .3, 1.56, .08, COL.loaderDark, 0, .2, 0)
@@ -321,7 +311,7 @@ function makeLoader(num) {
   const l1 = sign('安全第一', 1.15, .3, '#f2e3c2', '#1d7a4a', { border: true }); l1.position.set(0, 1.05, .762); J.body.add(l1);
   const l2 = sign(num, .62, .5, null, '#fff7e6'); l2.position.set(0, 1.0, -1.115); l2.rotation.y = Math.PI; J.body.add(l2);
   J.head = joint(J.body, 0, 1.72, .22);
-  J.head.add(new Builder().rb(.92, .5, .72, .16, COL.loader, 0, .2, 0).rb(.78, .26, .12, .06, COL.black, 0, .2, .35).cyl(.03, .03, .4, COL.steel, .34, .6, -.1).sph(.07, COL.red, .34, .82, -.1).mesh(mats.body));
+  J.head.add(new Builder().rb(.92, .5, .72, .16, COL.loader, 0, .2, 0).rb(.78, .26, .12, .06, COL.black, 0, .2, .35).cyl(.03, .03, .4, COL.steel, .34, .6, -.1).sph(.07, COL.red, .34, .82, -.1).mesh(mats.head));
   const eye = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe08a })); eye.position.set(0, .2, .4); eye.scale.z = .5; J.head.add(eye);
   for (const [n, s] of [['L', 1], ['R', -1]]) {
     J['leg' + n] = joint(hips, s * .48, -.05, 0, new Builder().cyl(.2, .2, .5, COL.dark, 0, -.25, 0).rb(.5, .5, .56, .1, COL.orangeDark, 0, -.52, 0).mesh(mats.leg));
@@ -334,7 +324,7 @@ function makeLoader(num) {
 }
 
 function makeCourier(num) { // slim delivery robot on running blades, with a parcel box on its back
-  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat(), leg: toonMat() }, hips = joint(root, 0, 1.0, 0), J = { hips };
+  const root = new THREE.Group(), mats = { body: toonMat(), head: toonMat(), armL: toonMat(), armR: toonMat(), leg: toonMat() }, hips = joint(root, 0, 1.0, 0), J = { hips };
   hips.add(new Builder().rb(.34, .2, .28, .08, COL.dark).rb(.17, .24, .33, .05, COL.white, 0, -.02, 0).cyl(.1, .12, .24, COL.black, 0, .16, 0).mesh(mats.body, inkThin));
   J.body = joint(hips, 0, .22, 0);
   const b = new Builder().cyl(.35, .16, .5, COL.white, 0, .3, 0, 0, 0, 0, 1, 1, .7).rb(.62, .16, .4, .07, COL.white, 0, .52, 0).cyl(.13, .15, .12, COL.black, 0, .64, 0)
@@ -348,7 +338,7 @@ function makeCourier(num) { // slim delivery robot on running blades, with a par
   J.head = joint(J.body, 0, .7, .02);
   const h = new Builder().sph(.25, COL.white, 0, .18, -.02, 0, 0, 0, .92, .96, 1.12).sph(.22, COL.black, 0, .15, .075, 0, 0, 0, .93, .62, .98).rb(.05, .07, .36, .02, COL.teal, 0, .41, -.05, -.12);
   for (const s of [-1, 1]) h.cyl(.075, .075, .05, COL.tealDark, s * .235, .16, -.02, 0, 0, Math.PI / 2).cone(.05, .46, COL.teal, s * .25, .33, -.17, -.85, 0, s * -.12);
-  J.head.add(h.mesh(mats.body, inkThin));
+  J.head.add(h.mesh(mats.head, inkThin));
   const eye = new THREE.Mesh(new THREE.BoxGeometry(.27, .045, .05), new THREE.MeshBasicMaterial({ color: 0x8ffff0 })); eye.position.set(0, .16, .275); J.head.add(eye);
   for (const [n, s] of [['L', 1], ['R', -1]]) {
     J['leg' + n] = joint(hips, s * .16, -.05, 0, new Builder().cyl(.05, .05, .4, COL.dark, 0, -.2, 0).rb(.17, .32, .21, .06, COL.white, 0, -.17, .01).cyl(.068, .068, .16, COL.teal, 0, -.42, 0, 0, 0, Math.PI / 2).mesh(mats.leg, inkThin));
@@ -361,7 +351,7 @@ function makeCourier(num) { // slim delivery robot on running blades, with a par
 }
 
 function makeWelder(num) { // a squat transformer on rubber tracks, with a welding mask for a face
-  const root = new THREE.Group(), mats = { body: toonMat(), armL: toonMat(), armR: toonMat() }, hips = joint(root, 0, .66, 0), J = { hips };
+  const root = new THREE.Group(), mats = { body: toonMat(), head: toonMat(), armL: toonMat(), armR: toonMat() }, hips = joint(root, 0, .66, 0), J = { hips };
   hips.add(new Builder().rb(.86, .24, .95, .08, COL.dark, 0, -.12, 0).cyl(.34, .38, .2, COL.black, 0, .06, 0).mesh(mats.body));
   for (const [n, s] of [['L', 1], ['R', -1]]) {
     const t = new Builder().rb(.34, .52, 1.4, .25, COL.black, 0, .27, 0).rb(.4, .1, 1.0, .04, COL.volt, 0, .55, 0).rb(.36, .08, .3, .03, COL.volt, 0, .47, .6, .75, 0, 0).rb(.36, .08, .3, .03, COL.volt, 0, .47, -.6, -.75, 0, 0);
@@ -383,7 +373,7 @@ function makeWelder(num) { // a squat transformer on rubber tracks, with a weldi
   J.head = joint(J.body, 0, 1.02, .05);
   const h = new Builder().sph(.24, COL.black, 0, .2, -.05).rb(.56, .5, .3, .13, COL.dark, 0, .22, .12, -.08).rb(.42, .22, .08, .04, COL.black, 0, .27, .265, -.08).rb(.3, .14, .2, .06, COL.dark, 0, -.01, .16, -.3).rb(.12, .06, .34, .02, COL.volt, 0, .49, .06, -.1);
   for (const s of [-1, 1]) h.cyl(.085, .085, .07, COL.volt, s * .29, .24, .02, 0, 0, Math.PI / 2).box(.03, .16, .02, COL.steel, s * .09, .04, .285, -.3);
-  J.head.add(h.mesh(mats.body, inkThin));
+  J.head.add(h.mesh(mats.head, inkThin));
   const eye = new THREE.Mesh(new THREE.BoxGeometry(.32, .11, .05), new THREE.MeshBasicMaterial({ color: 0xfff38a })); eye.position.set(0, .275, .295); eye.rotation.x = -.08; J.head.add(eye);
   for (const [n, s] of [['L', 1], ['R', -1]]) { const a = voltArm(mats['arm' + n], s); a.arm.position.set(s * .82, .74, 0); a.arm.scale.setScalar(1.8); J.body.add(a.arm); J['arm' + n] = a.arm; J['fore' + n] = a.fore; J['tip' + n] = a.tip; }
   J.core = joint(J.body, 0, .5, .35);

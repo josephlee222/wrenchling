@@ -2,6 +2,8 @@
 // To add one: write its model in art.js, then an entry here, then list it in fights.js.
 //
 // limbs:   parts that can be worn down and torn off. drop: the arm in arms.js you get, root: joint that comes off,
+//          head: true for a head. It is up high, so shockwaves miss it and he climbs up to pull it off (tearAt: [side, front, height]).
+//          Without its head a robot can't see: it swings at where it last heard you. See `blind` in robot.js.
 //          leg: true for a leg. Losing it knocks the robot down (fall: seconds) and leaves it limping at speed `lame`.
 //          tip and mid: joints used for aiming, shrink: how much the arm shrinks to fit the boy as it flies to him.
 // orbit:   leave out to walk straight at you. near and far: the distance it likes to keep, pace: its circling speed.
@@ -19,11 +21,12 @@
 const ROBOTS = {
   loader: {
     name: 'Loader', plural: 'Loaders', build: i => makeLoader('0' + (7 + i)),
-    hp: { body: 320, armL: 72, armR: 72, leg: 90 }, radius: 1.5, block: 1.85, core: 'core', stand: 1.12, eye: 0xffe08a, tearAt: [2.35, 1],
+    hp: { body: 320, head: 80, armL: 72, armR: 72, leg: 90 }, radius: 1.5, block: 1.85, core: 'core', stand: 1.12, eye: 0xffe08a, tearAt: [2.35, 1],
     limbs: {
       armL: { label: 'Arm', drop: 'breaker', root: 'armL', tip: 'tipL', mid: 'foreL', side: 1, shrink: .38 },
       armR: { label: 'Arm', drop: 'breaker', root: 'armR', tip: 'tipR', mid: 'foreR', side: -1, shrink: .38 },
-      leg: { label: 'Leg', leg: true, drop: 'breakerLegs', root: 'legR', tip: 'shinR', mid: 'legR', side: -1, shrink: .52, tearAt: [1.0, 1.7], fall: 1.9 }
+      leg: { label: 'Leg', leg: true, drop: 'breakerLegs', root: 'legR', tip: 'shinR', mid: 'legR', side: -1, shrink: .52, tearAt: [1.0, 1.7], fall: 1.9 },
+      head: { label: 'Head', head: true, drop: 'breakerHead', root: 'head', tip: 'head', mid: 'head', lift: .25, side: 0, shrink: .55, tearAt: [0, 1.15, 1.75] }
     },
     lame: .55,
     looseHp: 26, scrap: 12, tornScrap: 5, smashedScrap: 6,
@@ -60,11 +63,12 @@ const ROBOTS = {
   courier: { // fast and light: circles you, darts in, cuts twice, hops away
     name: 'Courier', plural: 'Couriers', build: i => makeCourier('0' + (1 + i)),
     intro: 'The Courier is fast. Dodge its dash, then hit it while it catches its breath.',
-    hp: { body: 230, armL: 58, armR: 58, leg: 64 }, radius: .75, block: 1.15, core: 'core', stand: 1.0, eye: 0x8ffff0, tearAt: [1.25, .85],
+    hp: { body: 230, head: 56, armL: 58, armR: 58, leg: 64 }, radius: .75, block: 1.15, core: 'core', stand: 1.0, eye: 0x8ffff0, tearAt: [1.25, .85],
     limbs: {
       armL: { label: 'Arm', drop: 'swift', root: 'armL', tip: 'tipL', mid: 'foreL', side: 1, shrink: .77 },
       armR: { label: 'Arm', drop: 'swift', root: 'armR', tip: 'tipR', mid: 'foreR', side: -1, shrink: .77 },
-      leg: { label: 'Leg', leg: true, drop: 'swiftLegs', root: 'legR', tip: 'shinR', mid: 'legR', side: -1, shrink: .6, tearAt: [.6, 1.25], fall: 1.6 }
+      leg: { label: 'Leg', leg: true, drop: 'swiftLegs', root: 'legR', tip: 'shinR', mid: 'legR', side: -1, shrink: .6, tearAt: [.6, 1.25], fall: 1.6 },
+      head: { label: 'Head', head: true, drop: 'swiftEars', root: 'head', tip: 'head', mid: 'head', lift: .2, side: 0, shrink: .8, tearAt: [0, .62, .8] }
     },
     lame: .5,
     looseHp: 24, scrap: 12, tornScrap: 5, smashedScrap: 6,
@@ -110,10 +114,11 @@ const ROBOTS = {
   welder: { // slow, on tracks: shocks the floor around it and sends lightning along the ground
     name: 'Welder', plural: 'Welders', build: i => makeWelder('0' + (4 + i)),
     intro: 'The Welder shocks the floor. Get off the red, then hit it while it steams.',
-    hp: { body: 285, armL: 66, armR: 66 }, radius: 1.0, block: 1.45, core: 'core', stand: .66, eye: 0xfff38a, tearAt: [1.55, .85], grounded: true,
+    hp: { body: 285, head: 66, armL: 66, armR: 66 }, radius: 1.0, block: 1.45, core: 'core', stand: .66, eye: 0xfff38a, tearAt: [1.55, .85], grounded: true,
     limbs: {
       armL: { label: 'Arm', drop: 'volt', root: 'armL', tip: 'tipL', mid: 'foreL', side: 1, shrink: .56 },
-      armR: { label: 'Arm', drop: 'volt', root: 'armR', tip: 'tipR', mid: 'foreR', side: -1, shrink: .56 }
+      armR: { label: 'Arm', drop: 'volt', root: 'armR', tip: 'tipR', mid: 'foreR', side: -1, shrink: .56 },
+      head: { label: 'Head', head: true, drop: 'voltEyes', root: 'head', tip: 'head', mid: 'head', lift: .22, side: 0, shrink: .8, tearAt: [0, .85, .75] }
     },
     looseHp: 26, scrap: 12, tornScrap: 5, smashedScrap: 6,
     speed: 2.1, turn: 3.2, stop: 2.9, engage: [99, 99], rest: [.55, .7], poise: 62, stagger: .95, spacing: 3.2,

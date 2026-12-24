@@ -1,7 +1,7 @@
 // Stills of the scrapyard. node yard-look.js [names]
 const run = require('./run.js'); const want = process.argv.slice(2);
 const V = { // name: [x, z, camera yaw, height or 0]
-  home: [-30, 97, 0], wall: [-28.6, 81, 0], lanes: [-25.5, 67, 0], east: [-16, 55, -1.2], power: [-3, 45, -1.3], gate: [3.2, 34, 0], quay: [1.5, 9, 0], shed: [-45, 94, 1.6], stacks: [-41, 60, 1.6], store: [19, 44.3, -1.5], ledge: [-33, 89, .7], ledge2: [-8, 5, 1.2]
+  home: [-30, 97, 0], wall: [-28.6, 81, 0], lanes: [-25.5, 67, 0], east: [-16, 55, -1.2], power: [-3, 45, -1.3], gate: [3.2, 34, 0], quay: [1.5, 9, 0], shed: [-45, 94, 1.6], stacks: [-41, 60, 1.6], store: [19, 44.3, -1.5], ledge: [-33, 89, .7], ledge2: [-8, 5, 1.2], shutter: [-20.6, 91, 1.4], depot: [-7, 89, -1.6]
 };
 (async () => {
   const top = !want.length || want.includes('top');

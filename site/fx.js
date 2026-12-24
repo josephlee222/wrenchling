@@ -143,7 +143,7 @@ const Snd = {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur);
   },
-  play(n) {
+  play(n, k = 1) { // k: higher or lower
     if (!this.ctx || !this.on) return; const t = this.ctx.currentTime;
     ({
       swing: () => this.noise(t, .16, 700, 1.2, .25, 'bandpass', 1900),
@@ -170,6 +170,7 @@ const Snd = {
       pick: () => this.tone(t, .08, 1300 + Math.random() * 500, 0, .08, 'triangle'),
       win: () => [523, 659, 784, 1047].forEach((f, i) => this.tone(t + i * .1, .4, f, 0, .16, 'triangle')),
       lose: () => [392, 330, 262].forEach((f, i) => this.tone(t + i * .18, .5, f, 0, .16, 'triangle')),
+      ping: () => { this.tone(t, .1, 1568 * k, 0, .13, 'sine'); this.tone(t + .06, .3, 2349 * k, 2300 * k, .1, 'sine'); },
       tap: () => this.tone(t, .05, 900, 0, .1, 'square')
     })[n]?.();
   },

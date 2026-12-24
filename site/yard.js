@@ -3,6 +3,7 @@
 'use strict';
 const Y = { built: null, hot: false, on: null, vy: 0, open: {}, cleared: {}, found: {}, bench: 'home', done: false, time: 0, scrapped: 0, place: null, near: null, anims: [], live: {}, picks: [] };
 const TOYS = YARD.finds.filter(f => f.kind === 'toy').length;
+const findOf = id => YARD.finds.find(f => f.id === id);
 const inRect = (l, x, z, m = 0) => { const dx = x - l.x, dz = z - l.z, a = dx * l.c - dz * l.s, b = dx * l.s + dz * l.c; return { a, b, in: Math.abs(a) < l.w / 2 + m && Math.abs(b) < l.d / 2 + m }; };
 
 // ---------- things you can hit ----------
@@ -13,7 +14,7 @@ class Thing { // looks enough like a robot for every attack to work on it
     if (o.road) { const q = acrossRoad(o.road, o.t); this.x = q.x; this.z = q.z; this.ry = q.ry; } else if (o.ledge) { const l = o.ledge; this.x = l.x + l.s * l.d / 2; this.z = l.z + l.c * l.d / 2; this.ry = l.ry; } else { const p = YARD.places[o.face]; this.x = at[0]; this.z = at[1]; this.ry = p ? Math.atan2(p.x - this.x, p.z - this.z) : (this.x * 7) % 1; }
     this.g.position.set(this.x, 0, this.z); this.g.rotation.y = this.ry; this.reset();
   }
-  reset() { this.alive = true; this.left = this.hp; this.gives = this.cans; this.parts.forEach((p, i) => { p.position.copy(this.rest[i][0]); p.rotation.copy(this.rest[i][1]); p.visible = true; }); if (this.id && Y.open[this.id]) this.open(true); }
+  reset() { this.alive = true; this.found = false; if (this.falls === 'dug') this.g.visible = false; this.left = this.hp; this.gives = this.cans; this.parts.forEach((p, i) => { p.position.copy(this.rest[i][0]); p.rotation.copy(this.rest[i][1]); p.visible = true; }); if (this.falls === 'dug') this.move(0); if (this.id && Y.open[this.id]) this.open(true); }
   // the same questions the fight code asks a robot
   at() { if (!this.side) return { x: this.x, z: this.z, r: this.width ? .4 : this.r }; const c = Math.cos(this.ry), s = Math.sin(this.ry); return { x: this.x + this.side * c + .6 * s, z: this.z - this.side * s + .6 * c, r: this.r }; }
   near() { if (!this.width || this.side) { const q = this.at(); return Math.hypot(P.p.x - q.x, P.p.z - q.z) - q.r; } const q = this.along(P.p.x, P.p.z); return Math.hypot(P.p.x - q[0], P.p.z - q[1]) - .4; }
@@ -23,6 +24,7 @@ class Thing { // looks enough like a robot for every attack to work on it
   aimPart() { return 'body'; } shut() { return false; } isLoose() { return false; } reachTo() { return 99; } shock() { } tug() { } low() { return true; }
   blocks() { return this.alive || this.shutNow; }
   works(arm) { return !this.arm || this.arm === arm; }
+  get there() { return this.alive && (!this.needs || !!this.found); } // buried things are only there for someone who hears them
   hit(part, dmg, o) {
     if (!this.alive) return; if (!this.works(o.arm)) { Snd.play('clang'); if (this.say) say(this.say, 3); return; } if (this.kind === 'plate') return;
     this.left -= dmg; this.shake = .2; const q = this.part('body', t1); if (this.kind === 'drinks') { if (this.left <= 0) { this.left = this.hp; if (this.gives > 0) { this.gives--; Snd.play('clang'); word('ガコン', this.g, '#8ffff0', 1.2); drop('can', this.x + Math.sin(this.ry) * 1.3, this.z + Math.cos(this.ry) * 1.3); } else say('Empty. It fills up when you use a workbench.', 2.5); } return; }
@@ -31,11 +33,13 @@ class Thing { // looks enough like a robot for every attack to work on it
   }
   open(quiet) {
     this.alive = false; const q = this.part('body', t2); if (this.lamp) this.lamp.material.color.setHex(0x5dff9a);
-    if (this.kind === 'crate' || this.falls === 'burst') { for (const p of this.parts) p.visible = false; if (quiet) return; fx.puff(t1.set(this.x, 0, this.z), 14, .9, 5); fx.sparks(q, 22, this.kind === 'crate' ? [0xb98452, 0x8a5a34, 0xffc928] : [0xd9cfc6, 0x9aa3ab, 0xff7f1f], 7); fx.star(q, 'heavy', this.kind === 'crate' ? 2.2 : 4.5); Snd.play('boom'); wordAt(this.kind === 'crate' ? 'バキッ' : 'ドガァン', q, '#ffc928', this.kind === 'crate' ? 1.1 : 1.8); fx.scrap(q, this.scrap || 8); fx.kick(this.kind === 'crate' ? .15 : .6); return; }
+    if (this.kind === 'crate' || this.falls === 'burst') { for (const p of this.parts) p.visible = false; if (quiet) return; this.free(); fx.puff(t1.set(this.x, 0, this.z), 14, .9, 5); fx.sparks(q, 22, this.kind === 'crate' ? [0xb98452, 0x8a5a34, 0xffc928] : [0xd9cfc6, 0x9aa3ab, 0xff7f1f], 7); fx.star(q, 'heavy', this.kind === 'crate' ? 2.2 : 4.5); Snd.play('boom'); wordAt(this.kind === 'crate' ? 'バキッ' : 'ドガァン', q, '#ffc928', this.kind === 'crate' ? 1.1 : 1.8); fx.scrap(q, this.scrap || 8); fx.kick(this.kind === 'crate' ? .15 : .6); return; }
+    if (this.falls === 'dug') { this.move(1); this.g.visible = true; if (quiet) return; this.free(); fx.puff(t1.set(this.x, 0, this.z), 16, .8, 5); fx.star(q, 'heavy', 2.4); fx.kick(.2); Snd.play('fit'); wordAt('ザクッ', q, '#ffc928', 1.4); fx.scrap(q, this.scrap); return; }
     if (quiet) return this.move(1); fx.star(q, 'heavy', 3.4); fx.kick(.4); Snd.play(this.falls === 'slide' ? 'shock' : 'cut'); wordAt(this.falls === 'slide' ? 'ウィーン' : 'スパッ', q, '#ffc928', 1.6); animate(this.falls === 'slide' ? 1.1 : .55, u => this.move(u), () => { if (this.falls === 'flat') { fx.puff(t1.set(this.x, 0, this.z), 16, 1.6, 4); fx.kick(.4); Snd.play('boom'); } });
   }
+  free() { const f = this.hides && !Y.found[this.hides] && !Y.picks.some(o => o.id === this.hides) && findOf(this.hides); if (f) drop(f.kind, this.x, this.z, 0, f.id); } // what was inside
   move(u) { // how far open the gate is, 0 to 1
-    if (this.falls === 'flat') { this.parts[0].rotation.x = -Math.PI / 2 * u * u * .97; this.parts[0].position.y = u * .12; } else if (this.falls === 'slide') this.parts.forEach((p, i) => { p.position.x = this.rest[i][0].x + (i ? 1 : -1) * this.width * .47 * ease(u); });
+    if (this.falls === 'dug') { this.parts[0].visible = u < 1; this.parts[1].visible = u >= 1; return; } if (this.falls === 'flat') { this.parts[0].rotation.x = -Math.PI / 2 * u * u * .97; this.parts[0].position.y = u * .12; } else if (this.falls === 'slide') this.parts.forEach((p, i) => { p.position.x = this.rest[i][0].x + (i ? 1 : -1) * this.width * .47 * ease(u); });
   }
   pull(a) { // the Magnet arm: up you go
     if (this.kind !== 'plate') return; const l = this.ledge, x = l.x + l.s * (l.d / 2 - .9), z = l.z + l.c * (l.d / 2 - .9); P.held.L = P.held.R = false; P.queue = []; P.buf = null; Snd.play('hum'); G.hints.climb = 1;
@@ -44,21 +48,22 @@ class Thing { // looks enough like a robot for every attack to work on it
 }
 const animate = (time, step, end) => Y.anims.push({ t: 0, time, step, end });
 const thingNear = (max = 3) => { // what you would hit right now if there is no robot to fight
-  let b = null; for (const q of Y.things) { if (!q.alive) continue; const pl = q.kind === 'plate', d = q.near() - (pl ? 0 : 0); if (pl ? !(d < q.reach && P.p.y < 1 && ['L', 'R'].some(s => armOf(s) === 'magnet' && !isBroken(s))) : d > max || Math.abs(P.p.y) > 1) continue; const s = d + (pl ? 1 : 0); if (!b || s < b.s) b = { r: q, part: 'body', s }; } return b;
+  let b = null; for (const q of Y.things) { if (!q.there) continue; const pl = q.kind === 'plate', d = q.near() - (pl ? 0 : 0); if (pl ? !(d < q.reach && P.p.y < 1 && ['L', 'R'].some(s => armOf(s) === 'magnet' && !isBroken(s))) : d > max || Math.abs(P.p.y) > 1) continue; const s = d + (pl ? 1 : 0); if (!b || s < b.s) b = { r: q, part: 'body', s }; } return b;
 };
 
 // ---------- finds ----------
-function drop(kind, x, z, y = 0, id) { const f = makeFind(kind); f.g.position.set(x, y, z); Y.built.root.add(f.g); const o = { kind, id, x, y, z, ...f, t: 0 }; Y.picks.push(o); return o; }
+function drop(kind, x, z, y = 0, id) { const f = makeFind(kind, id && findOf(id).gives); f.g.position.set(x, y, z); Y.built.root.add(f.g); const o = { kind, id, x, y, z, ...f, t: 0 }; Y.picks.push(o); return o; }
 function take(o) {
   o.g.visible = false; o.taken = true; const p = t1.set(o.x, o.y + .7, o.z); fx.star(p, 'hit', 1.8); fx.sparks(p, 14, [0xffe14d, 0xffffff], 4); Snd.play(o.kind === 'can' ? 'fit' : 'win');
   if (o.kind === 'can') { P.hp = Math.min(100, P.hp + 45); wordAt('ゴクゴク', p, '#8ffff0', 1.2); return; }
-  Y.found[o.id] = 1; wordAt('ゲット！', p, '#ffc928', 1.6); if (o.kind === 'battery') { G.cells = 1; banner('Power up'); say(`A battery! You can now carry ${powerMax()} power of robotic parts.`, 5); } else { const n = toys(); say(n === TOYS ? 'That is all of the tin robots!' : `Tin robot ${n} of ${TOYS}.`, 3); } save();
+  Y.found[o.id] = 1; wordAt('ゲット！', p, '#ffc928', 1.6); if (o.kind === 'part') { const k = findOf(o.id).gives; G.owned[k] = true; G.got.push(k); banner(PARTS[k].name + ' ' + SLOT_OF[k].noun); say(`${oneOf(k)[0].toUpperCase() + oneOf(k).slice(1)}! Fit ${itOf(k)} at a workbench.`, 5); } else if (o.kind === 'battery') { G.cells = cells(); banner('Power up'); say(`A battery! You can now carry ${powerMax()} power of robotic parts.`, 5); } else { const n = toys(); say(n === TOYS ? 'That is all of the tin robots!' : `Tin robot ${n} of ${TOYS}.`, 3); } save();
 }
+const cells = () => YARD.finds.filter(f => f.kind === 'battery' && Y.found[f.id]).length;
 const toys = () => YARD.finds.filter(f => f.kind === 'toy' && Y.found[f.id]).length;
 
 // ---------- robots ----------
 const inPlace = (id, m = 0) => { const q = YARD.places[id]; return Math.hypot(P.p.x - q.x, P.p.z - q.z) < q.r - m; };
-const groupReady = (id, g) => !Y.cleared[id] && !Y.live[id] && (!g.after || Y.cleared[g.after] || Y.open[g.after]);
+const groupReady = (id, g) => !Y.cleared[id] && !Y.live[id] && (!g.after || Y.cleared[g.after] || Y.open[g.after]) && !(g.spare && G.owned[g.gives]);
 function spawn(id) {
   const g = YARD.groups[id], pl = YARD.places[g.at], used = new Set(G.robots); Y.live[id] = { id, g, awake: !!(g.drop || g.boss), t: 0, robots: g.robots.map(([type, x, z], i) => {
     let r = G.pool.find(q => q.type === type && !used.has(q)); if (!r) G.pool.push(r = makeRobot(type, G.pool.length)); used.add(r); r.reset(g.level, x, z, .2 + i * .35, { x: pl.x, z: pl.z, r: pl.r - .6 }); r.group = id;
@@ -68,27 +73,28 @@ function spawn(id) {
 function despawn(id) { const L = Y.live[id]; if (!L) return; for (const r of L.robots) { r.root.visible = false; r.hide(); } G.robots = G.robots.filter(r => !L.robots.includes(r)); if (G.tgt && L.robots.includes(G.tgt.r)) G.tgt = null; delete Y.live[id]; }
 const spawnAll = () => { for (const [id, g] of Object.entries(YARD.groups)) if (!g.boss && !g.drop && groupReady(id, g)) spawn(id); };
 const noticeAt = () => Math.max(YARD.least, YARD.notice - YARD.perPart * Object.keys(SLOTS).filter(s => !PARTS[wornAt(s)].starter).length); // the more robotic you look, the closer you get
-function wake(id) { const L = Y.live[id]; if (!L || L.awake) return; L.awake = true; for (const r of L.robots) if (r.alive) { r.awake = true; r.cool = .7; word('！', r.J.head, '#ffc928', 1.6); } Snd.play('warn'); }
+function wake(id) { const L = Y.live[id]; if (!L || L.awake) return; L.awake = true; for (const r of L.robots) if (r.alive) { r.awake = true; r.cool = .7; word('！', r.crown, '#ffc928', 1.6); } Snd.play('warn'); }
 function groupOver(r) { // called when a robot blows up
-  Y.scrapped++; const L = Y.live[r.group]; if (!L || L.robots.some(q => q.alive)) return; const g = L.g, id = r.group; L.over = 3; if (g.gives && !G.owned[g.gives]) { say(`No arm left to take. Another ${r.d.name} will come once you have used a workbench.`, 5); L.back = true; } else { Y.cleared[id] = 1; if (g.boss) banner(r.d.name + ' down'); } save(); after(id);
+  Y.scrapped++; const L = Y.live[r.group]; if (!L || L.robots.some(q => q.alive)) return; const g = L.g, id = r.group; L.over = 3; if (g.gives && !G.owned[g.gives]) { say(`No ${SLOT_OF[g.gives].many || g.spare ? 'head' : 'arm'} left to take. Another ${r.d.name} will come once you have used a workbench.`, 5); L.back = true; } else { Y.cleared[id] = 1; if (g.boss) banner(r.d.name + ' down'); const s = Object.values(YARD.groups).find(s => s.spare && s.after === id && !G.owned[s.gives]); if (s) say(`Another ${ROBOTS[s.robots[0][0]].name} will turn up once you have used a workbench.`, 5); } save(); after(id);
 }
-function after(id) { for (const [k, g] of Object.entries(YARD.groups)) if (g.after === id && groupReady(k, g)) { spawn(k); if (g.drop) { banner('Ambush'); Snd.play('horn'); } } const n = goal(); if (n && Y.said !== n) { Y.said = n; Y.sayIn = 2.2; } }
+function after(id) { for (const [k, g] of Object.entries(YARD.groups)) if (g.after === id && !g.spare && groupReady(k, g)) { spawn(k); if (g.drop) { banner('Ambush'); Snd.play('horn'); } } const n = goal(); if (n && Y.said !== n) { Y.said = n; Y.sayIn = 2.2; } }
 
 // ---------- what to do next ----------
-const reached = u => u === 'done' ? Y.done : u in G.owned ? G.owned[u] || YARD.goals.some((g, i) => g.wear === u && Y.open[g.until]) : Y.open[u] || Y.cleared[u];
+const reached = u => u === 'done' ? Y.done : u in G.owned ? G.owned[u] || YARD.goals.some((g, i) => g.wear === u && Y.open[g.until]) : Y.open[u] || Y.cleared[u] || Y.found[u];
+const wearing = k => Object.keys(SLOTS).some(s => wornAt(s) === k && works(s) && !noRoom(s));
 const goal = () => YARD.goals.find(g => !reached(g.until));
 function goalSpot(g) { // where the arrow points: to a workbench first if you still need to put the arm on
-  if (!g || g.wear && ['L', 'R'].some(s => armOf(s) === g.wear && !isBroken(s)) || !g.wear) return g?.at; return Object.values(YARD.benches).filter(([, , need]) => !need || Y.open[need] || Y.cleared[need]).sort((a, b) => Math.hypot(a[0] - P.p.x, a[1] - P.p.z) - Math.hypot(b[0] - P.p.x, b[1] - P.p.z))[0] || g.at;
+  if (!g) return null; if (!g.wear || wearing(g.wear)) { if (typeof g.at?.[0] !== 'string') return g.at; const L = g.at.map(id => Y.live[id]).find(L => L && L.over === undefined), r = L?.robots.find(r => r.alive); return r && [r.x, r.z]; } return Object.values(YARD.benches).filter(([, , need]) => !need || Y.open[need] || Y.cleared[need]).sort((a, b) => Math.hypot(a[0] - P.p.x, a[1] - P.p.z) - Math.hypot(b[0] - P.p.x, b[1] - P.p.z))[0] || g.at;
 }
 const yardMeta = () => { const n = toys(); return `Scrap ${G.scrap}${n && !Y.hot && !G.tgt ? `\nTin robots ${n} of ${TOYS}` : ''}`; };
 function yardHint() {
-  if (Y.near?.bench && !Y.hot) return ''; const q = Y.near?.thing; if (q && !q.works(armOf('L')) && !q.works(armOf('R')) && q.hint) return q.hint; if (q?.kind === 'plate') return touch ? 'Press the Magnet arm button to pull yourself up.' : 'Use the Magnet arm to pull yourself up.'; if (q?.kind === 'drinks' && !G.hints.drinks) return q.hint;
+  if (Y.near?.bench && !Y.hot) return ''; const q = Y.near?.thing; if (q && !['L', 'R'].some(s => q.works(armOf(s))) && !(q.works(G.head) && headUse()) && q.hint) return q.hint; if (q?.kind === 'plate') return touch ? 'Press the Magnet arm button to pull yourself up.' : 'Use the Magnet arm to pull yourself up.'; if (q?.kind === 'drinks' && !G.hints.drinks) return q.hint;
   const g = goal(); return Y.calm < 9 || !g ? '' : g.text;
 }
 
 // ---------- walking about ----------
 function yardWalk(dt) { // keep him inside the yard, out of things, and on or off the containers
-  const p = P.p; if (P.act?.kind === 'climb') return;
+  const p = P.p; if (P.act?.kind === 'climb' || P.act?.up) return;
   if (Y.on) { const l = Y.on, q = inRect(l, p.x, p.z), bridge = l.exit && Math.abs(q.a) < .9 && q.b < 0 && q.b > -l.d / 2 - 14.4; if (q.in || bridge) { p.y = l.h; return; }
     const from = inRect(l, Y.px, Y.pz), off = walkGap(p.x, p.z) < -.25 && !(l.exit && from.b < -l.d / 2); if (off) { Y.on = null; Y.vy = 1; } else { const a = from.b < -l.d / 2 ? clamp(q.a, -.88, .88) : clamp(q.a, -l.w / 2 + .01, l.w / 2 - .01), b = clamp(q.b, from.b < -l.d / 2 ? -l.d / 2 - 14.38 : -l.d / 2 + .01, l.d / 2 - .01); p.x = l.x + a * l.c + b * l.s; p.z = l.z - a * l.s + b * l.c; p.y = l.h; return; } }
   if (p.y > 0) { Y.vy -= 26 * dt; p.y += Y.vy * dt; if (p.y <= 0) { p.y = 0; fx.puff(p, 8, .4, 3); fx.kick(.1); Snd.play('step'); } }
@@ -101,7 +107,7 @@ function push(p, m, y = 0) { // out of anything solid
   for (const q of Y.built.bumps) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 1e-3, r = q.r + m; if (d < r) { p.x = q.x + dx / d * r; p.z = q.z + dz / d * r; } }
   for (const s of Y.built.shelters) pushBox(s, p, m);
   for (const l of Object.values(Y.ledges)) if (y <= l.h - .25) pushBox(l, p, m);
-  for (const q of Y.things) { if (!q.blocks() || q.kind === 'plate') continue; const [cx, cz] = q.width ? q.along(p.x, p.z) : [q.x, q.z], r = q.width ? .55 + m : q.block + m - .42, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz) || 1e-3; if (d < r) { if (q.width) { const n = Math.sin(q.ry) * dx + Math.cos(q.ry) * dz < 0 ? -1 : 1; if (Math.hypot(dx, dz) < .05) { p.x += Math.sin(q.ry) * n * r; p.z += Math.cos(q.ry) * n * r; continue; } } p.x = cx + dx / d * r; p.z = cz + dz / d * r; } }
+  for (const q of Y.things) { if (!q.blocks() || q.kind === 'plate' || q.block === 0) continue; const [cx, cz] = q.width ? q.along(p.x, p.z) : [q.x, q.z], r = q.width ? .55 + m : q.block + m - .42, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz) || 1e-3; if (d < r) { if (q.width) { const n = Math.sin(q.ry) * dx + Math.cos(q.ry) * dz < 0 ? -1 : 1; if (Math.hypot(dx, dz) < .05) { p.x += Math.sin(q.ry) * n * r; p.z += Math.cos(q.ry) * n * r; continue; } } p.x = cx + dx / d * r; p.z = cz + dz / d * r; } }
 }
 function inside(p) { let b = null, d = 1e9; for (const s of SHAPES) { const g = shapeGap(s, p.x, p.z); if (g < d) { d = g; b = s; } } if (d <= 0) return; const [cx, cz] = b.seg ? segNear(p.x, p.z, b.seg) : [b.x, b.z], l = Math.hypot(p.x - cx, p.z - cz), k = b.r / l; p.x = cx + (p.x - cx) * k; p.z = cz + (p.z - cz) * k; }
 function yardCam(v, dt, cut) { // pull the camera in when a wall would be in the way
@@ -138,11 +144,11 @@ function yardUpdate(dt) {
     if (q.shutFor) { const on = !!Y.live[q.shutFor] && Y.live[q.shutFor].over === undefined && !q.alive; if (on !== !!q.shutNow) { q.shutNow = on; Snd.play('clang'); animate(.7, u => q.move(on ? 1 - u : u)); } }
     if (q.shake > 0) { q.shake -= dt; q.g.position.x = q.x + (q.shake > 0 ? Math.sin(G.time * 70) * .05 : 0); } if (q.kind === 'plate') q.parts[0].scale.setScalar(1 + Math.max(0, Math.sin(G.time * 4)) * .07);
   }
-  for (const o of Y.picks) { if (o.taken) continue; o.t += dt; o.m.rotation.y += dt * 1.8; o.m.position.y = Math.abs(Math.sin(o.t * 2.6)) * .16; o.halo.scale.setScalar(1 + (o.t * .9 % 1) * .5); o.halo.material.opacity = .8 * (1 - o.t * .9 % 1); if (P.hp > 0 && Math.hypot(p.x - o.x, p.z - o.z) < 1.1 && Math.abs(p.y - o.y) < 1.2) take(o); } Y.picks = Y.picks.filter(o => !o.taken || o.g.parent && (o.g.removeFromParent(), false));
+  for (const o of Y.picks) { if (o.taken) continue; o.t += dt; o.m.rotation.y += dt * 1.8; o.m.position.y = Math.abs(Math.sin(o.t * 2.6)) * .16; o.halo.scale.setScalar(1 + (o.t * .9 % 1) * .5); o.halo.material.opacity = .8 * (1 - o.t * .9 % 1); if (P.hp > 0 && o.t > .6 && Math.hypot(p.x - o.x, p.z - o.z) < 1.1 && Math.abs(p.y - o.y) < 1.2) take(o); } Y.picks = Y.picks.filter(o => !o.taken || o.g.parent && (o.g.removeFromParent(), false));
   // lock on to a robot that has seen you, let go of one that is far away
   const T = G.tgt?.r; if (T && !T.d.thing && (!T.alive || T.dist() > (T.awake ? 17 : 9))) G.tgt = null; if (!G.tgt && hot) { const r = G.robots.filter(r => r.alive && r.awake && r.dist() < 15).sort((a, c) => a.dist() - c.dist())[0]; if (r) G.tgt = { r, part: 'body' }; }
   // what is within reach: a workbench, or a thing worth a hint
-  let bench = null; for (const [id, [x, z]] of Object.entries(YARD.benches)) if (!hot && p.y < 1 && Math.hypot(p.x - x, p.z - z) < 2.6) bench = id; const th = hot ? null : Y.things.filter(q => q.alive && q.hint && q.near() < (q.kind === 'plate' ? 5.5 : 3.4) && p.y < 1).sort((a, c) => a.near() - c.near())[0]; if (th?.kind === 'drinks' && th.gives < th.cans) G.hints.drinks = 1; Y.near = { bench, thing: th };
+  let bench = null; for (const [id, [x, z]] of Object.entries(YARD.benches)) if (!hot && p.y < 1 && Math.hypot(p.x - x, p.z - z) < 2.6) bench = id; const th = hot ? null : Y.things.filter(q => q.there && q.hint && q.near() < (q.kind === 'plate' ? 5.5 : 3.4) && p.y < 1).sort((a, c) => a.near() - c.near())[0]; if (th?.kind === 'drinks' && th.gives < th.cans) G.hints.drinks = 1; Y.near = { bench, thing: th };
   if (Y.sayIn > 0 && !hot && (Y.sayIn -= dt) <= 0) { const g = goal(); if (g) say(g.text, 6); }
   const pl = Object.entries(YARD.places).find(([, q]) => Math.hypot(p.x - q.x, p.z - q.z) < q.r - 1.5)?.[0]; if (pl && pl !== Y.place) { Y.place = pl; if (!hot && !(Y.seen[pl] > Y.time - 60)) banner(YARD.places[pl].name); } if (pl) Y.seen[pl] = Y.time;
   if (Y.on?.exit && inRect(Y.on, p.x, p.z).b < -9) finish();
@@ -167,19 +173,19 @@ function showYard(on) { // swap between the yard and the single arena of the pra
 const yardState = () => ({ open: { ...Y.open }, cleared: { ...Y.cleared }, found: { ...Y.found }, bench: Y.bench, done: Y.done, time: Math.round(Y.time), scrapped: Y.scrapped });
 function enterYard(fresh) {
   G.yard = true; buildOnce(); const s = fresh ? null : readSave(YARD_KEY); newGame(); if (s) load(s); const y = s?.yard || {}; G.hints = s ? { move: 1 } : {};
-  Object.assign(Y, { open: { ...y.open }, cleared: { ...y.cleared }, found: { ...y.found }, bench: YARD.benches[y.bench] ? y.bench : 'home', done: !!y.done, time: y.time || 0, scrapped: y.scrapped || 0, seen: {}, place: null, anims: [], said: null, sayIn: 2.5 }); G.cells = Y.found.battery ? 1 : 0;
+  Object.assign(Y, { open: { ...y.open }, cleared: { ...y.cleared }, found: { ...y.found }, bench: YARD.benches[y.bench] ? y.bench : 'home', done: !!y.done, time: y.time || 0, scrapped: y.scrapped || 0, seen: {}, place: null, anims: [], said: null, sayIn: 2.5 }); G.cells = cells();
   showYard(true); standUp(s ? YARD.benches[Y.bench] : [YARD.start.x, YARD.start.z]); save();
 }
 function standUp([x, z]) { // put him somewhere, with every robot he hasn't beaten back in its place
   for (const id of Object.keys(Y.live)) despawn(id); for (const r of G.pool) { r.root.visible = false; r.hide(); } G.robots = []; Y.live = {}; for (const o of Y.picks) o.g.removeFromParent(); Y.picks = []; Y.anims = [];
   only(null); $('hud').hidden = false; G.mode = 'fight'; Object.assign(P, { hp: 100, combo: 0, act: null, buf: null, queue: [], inv: 1, yaw: Math.PI, run: 0, calm: 9 }); P.held.L = P.held.R = false; P.p.set(x, 0, z); Y.on = null; Y.vy = 0; Y.hot = false; Y.calm = 0; Y.near = null; Y.k = undefined; G.fly = []; G.tgt = null; G.got = []; G.cam.yaw = 0; G.slow = 1; G.slowT = 0; G.stop = 0; sayT = 0; world.crane.visible = !Y.cleared.boss;
-  for (const q of Y.things) { q.shutNow = false; q.reset(); } spawnAll(); for (const f of YARD.finds) if (!Y.found[f.id]) { const l = f.on && Y.ledges[f.on]; if (l) drop(f.kind, l.x - l.s * .3 + l.c * 1.5, l.z - l.c * .3 - l.s * 1.5, l.h, f.id); else drop(f.kind, f.at[0], f.at[1], 0, f.id); }
+  for (const q of Y.things) { q.shutNow = false; q.reset(); } spawnAll(); for (const f of YARD.finds) if (!Y.found[f.id]) { if (f.inside) { const q = Y.things.find(q => q.hides === f.id && q.id && Y.open[q.id]); if (q) drop(f.kind, q.x, q.z, 0, f.id); continue; } const l = f.on && Y.ledges[f.on]; if (l) drop(f.kind, l.x - l.s * .3 + l.c * 1.5, l.z - l.c * .3 - l.s * 1.5, l.h, f.id); else drop(f.kind, f.at[0], f.at[1], 0, f.id); }
   yardLight(); wearAll(); boy.root.position.copy(P.p); boy.root.rotation.y = P.yaw; boy.root.updateMatrixWorld(true); neck(t1); scarves.forEach(s => s.reset(t1)); updateCamera(0, true); updateHud(0);
 }
 function restAt(id) { standUp(YARD.benches[id]); G.bench.set(YARD.benches[id][0], 0, YARD.benches[id][1]); }
-function useBench() { const id = Y.near?.bench; if (!id || G.mode !== 'fight') return; Y.bench = id; const [x, z] = YARD.benches[id]; G.bench.set(x, 0, z); const n = G.got.length, k = G.got[n - 1]; openBench(n ? `You tore off a ${PARTS[k].name} ${SLOT_OF[k].one}${SLOT_OF[k].pair ? ' and built its twin' : ''}. Try ${SLOT_OF[k].pair ? 'them' : 'it'} on.` : 'Rested. Your health is full again.'); }
+function useBench() { const id = Y.near?.bench; if (!id || G.mode !== 'fight') return; Y.bench = id; const [x, z] = YARD.benches[id]; G.bench.set(x, 0, z); const n = G.got.length, k = G.got[n - 1]; openBench(n ? `You got ${oneOf(k)}${SLOT_OF[k].pair ? ' and built its twin' : ''}. Try ${itOf(k)} on.` : 'Rested. Your health is full again.'); }
 const leaveBench = () => { standUp(YARD.benches[Y.bench]); const g = goal(), to = goalSpot(g); if (to) { P.yaw = Math.atan2(to[0] - P.p.x, to[1] - P.p.z); G.cam.yaw = P.yaw + Math.PI; updateCamera(0, true); yardLight(); } if (g) { Y.said = g; Y.sayIn = .6; } };
-function finish() { if (G.mode !== 'fight') return; Y.done = true; save(); G.mode = 'done'; Snd.play('win'); const m = Math.floor(Y.time / 60), n = toys(); $('doneList').innerHTML = [`Time: ${m} minutes ${Math.floor(Y.time % 60)} seconds`, `Robots scrapped: ${Y.scrapped}`, `Tin robots found: ${n} of ${TOYS}`, Y.found.battery ? 'Battery found' : 'There is still a battery hidden here'].map(x => `<li>${x}</li>`).join(''); only('done'); }
+function finish() { if (G.mode !== 'fight') return; Y.done = true; save(); G.mode = 'done'; Snd.play('win'); const m = Math.floor(Y.time / 60), n = toys(); $('doneList').innerHTML = [`Time: ${m} minutes ${Math.floor(Y.time % 60)} seconds`, `Robots scrapped: ${Y.scrapped}`, `Tin robots found: ${n} of ${TOYS}`, `Batteries found: ${cells()} of ${YARD.finds.filter(f => f.kind === 'battery').length}`].map(x => `<li>${x}</li>`).join(''); only('done'); }
 function keepExploring() { const l = Y.ledges.quay; only(null); G.mode = 'fight'; P.p.set(l.x, l.h, l.z); Y.on = l; }
 function yardSkip() { // for testing: straight to the big gate with the first three arms
   for (const k of ['breaker', 'swift', 'volt']) G.owned[k] = true; for (const k of ['wall', 'cables', 'gate']) Y.open[k] = 1; for (const k of ['loader', 'courier', 'welder', 'ambush']) Y.cleared[k] = 1; Y.bench = 'power'; restAt('power'); openBench('Skipped to the boss, for testing. Go through the big gate when you are ready.');

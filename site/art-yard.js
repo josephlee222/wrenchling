@@ -21,7 +21,7 @@ const KIT = { // pieces to build with. White parts take the tint
   house() { const b = new Builder().box(7, 3.2, 4.6, 0xe9d8c0, 0, 1.6, 0).box(7.1, .5, 4.7, 0x7a4f34, 0, .25, 0).box(1.6, 2.2, .1, 0x5a3f2e, -1.9, 1.2, 2.33).box(2.1, 1.1, .1, 0xffd98a, 1.4, 1.8, 2.33).box(2.3, .12, .16, 0x7a4f34, 1.4, 1.8, 2.36).box(.12, 1.2, .16, 0x7a4f34, 1.4, 1.8, 2.36); b.box(8, .16, 3.1, 0x4a5a86, 0, 3.95, 1.35, .52, 0, 0).box(8, .16, 3.1, 0x4a5a86, 0, 3.95, -1.35, -.52, 0, 0).box(8.1, .22, .4, 0x39405a, 0, 4.7, 0).cyl(.16, .16, 1.4, 0x9aa3ab, 2.6, 5, -.6); return b; },
   crane() { const b = new Builder(); for (const s of [-1, 1]) { b.box(.5, 8.5, .5, 0xffc928, s * 13.2, 4.2, -1.2, 0, 0, s * .02).box(.5, 8.5, .5, 0xffc928, s * 13.2, 4.2, 1.2, 0, 0, s * .02).box(.4, .4, 2.6, 0xffc928, s * 13.2, 2.6, 0); } return b.box(27.6, .7, .6, 0xf0ab2c, 0, 8.6, -1.2).box(27.6, .7, .6, 0xf0ab2c, 0, 8.6, 1.2).box(1.8, 1, 3.2, 0x39405a, 1.6, 9.1, 0).cyl(.04, .04, 3, INK, 1.6, 7, 0).rb(1.6, .3, 1, .1, COL.red, 1.6, 5.5, 0); }
 };
-const PAINT = { tin: [0xb98d7a, 0x8fb0aa, 0xd9c79e, 0x9aa3ab, 0xc97f5a, 0x7f95b8], boxes: [0xb5532f, 0x4f8f8b, 0xd9a13b, 0x4a6391, 0xb63d3a, 0x7c8088] };
+const PAINT = { tin: [0xb98d7a, 0x8fb0aa, 0xd9c79e, 0x9aa3ab, 0xc97f5a, 0x7f95b8], boxes: [0xb5532f, 0x4f8f8b, 0xd9a13b, 0x4a6391, 0xb63d3a, 0x7c8088], dark: [0x4a4a66, 0x3f4a5e, 0x574a60] };
 
 // ---------- the shape of the yard ----------
 const segNear = (x, z, [x1, z1, x2, z2]) => { const dx = x2 - x1, dz = z2 - z1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz))); return [x1 + dx * t, z1 + dz * t]; };
@@ -63,7 +63,7 @@ function buildYard(scene) {
   const chunk = (x, z, r, b, ...more) => { const g = new THREE.Group(); g.add(b.mesh(toonMat(), inkWorld), ...more); root.add(g); chunks.push({ g, x, z, r }); };
   const clear = (x, z, r) => walkGap(x, z) > r && Object.values(YARD.benches).every(([bx, bz]) => Math.hypot(x - bx - 3.1, z - bz + 2.8) > r + 2.4) && Math.hypot(x, z) > 25 + r; // room for something big here?
   const wall = (b, look, x, z, ry) => { // one length of wall, facing in
-    if (look === 'fence') return stamp(b, kit.fence, x, 0, z, ry); stamp(b, kit.tin, x, 0, z, ry, pick(PAINT.tin));
+    if (look === 'fence') return stamp(b, kit.fence, x, 0, z, ry); stamp(b, kit.tin, x, 0, z, ry, pick(PAINT[look] || PAINT.tin));
     if (rnd() < .16) { const q = { x: x + Math.sin(ry) * .75, z: z + Math.cos(ry) * .75, r: .5 }; bumps.push(q); stamp(b, rnd() < .5 ? kit.tyres : kit.barrel, q.x, 0, q.z, rnd() * 6, rnd() < .5 ? pick(JUNK) : undefined); }
   };
   const behind = (b, p, x, z, ry) => { // what towers over the wall
@@ -90,7 +90,7 @@ function buildYard(scene) {
 }
 
 // ---------- things that move or change ----------
-const GATE = { wall: 0xff7f1f, cables: 0x17bfae, fuse: 0xffdf3d, plate: 0xe5323b }; // painted in the colour of the arm that opens them
+const GATE = { shutter: 0xff7f1f, wall: 0xff7f1f, cables: 0x17bfae, fuse: 0xffdf3d, plate: 0xe5323b }; // painted in the colour of the arm that opens them
 function makeThing(o) { // built round its own middle, facing +z
   const g = new THREE.Group(), w = o.width, add = (b, x = 0, y = 0, z = 0) => { const m = b.mesh(toonMat(), ink); m.position.set(x, y, z); g.add(m); return m; }, out = { g, parts: [] };
   if (o.kind === 'crate') out.parts.push(add(new Builder().box(1.05, 1.0, 1.05, 0xb98452, 0, .5, 0).box(1.12, .14, 1.12, 0x8a5a34, 0, .08, 0).box(1.12, .14, 1.12, 0x8a5a34, 0, .93, 0).box(.14, .9, 1.1, 0x9a6a3f, 0, .5, 0).box(1.1, .9, .14, 0x9a6a3f, 0, .5, 0)));
@@ -108,15 +108,23 @@ function makeThing(o) { // built round its own middle, facing +z
     add(new Builder().cyl(.12, .12, 3.2, 0x6d7480, -w / 2 - .1, 1.6, 0).cyl(.12, .12, 3.2, 0x6d7480, w / 2 + .1, 1.6, 0).box(w + .5, .3, .4, 0x6d7480, 0, 3.1, 0).rb(.8, 1.1, .4, .06, GATE.fuse, o.side, 1.3, .55).box(.5, .6, .06, COL.black, o.side, 1.35, .78).cyl(.06, .06, 1.2, COL.black, o.side, .5, .5));
     out.lamp = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5a4b5c })); out.lamp.position.set(o.side, 2.0, .6); g.add(out.lamp);
   }
+  if (o.kind === 'shutter') { // a roller shutter that came off its rails. The dent is where a head would fit
+    const b = new Builder().box(w - .1, 2.1, .1, 0x8d97a3, 0, 1.1, 0, 0, 0, .03); for (let i = 0; i < 9; i++) b.box(w - .06, .05, .15, 0x6d7480, 0, .2 + i * .23, 0, 0, 0, .03); b.box(w - .1, .16, .2, GATE.shutter, 0, .1, 0, 0, 0, .03).rb(1.0, .84, .16, .05, GATE.shutter, 0, 1.25, .05).rb(.62, .5, .18, .05, COL.black, 0, 1.25, .06).cyl(.07, .07, .22, COL.yellow, .14, 1.27, .06, Math.PI / 2).cyl(.07, .07, .22, COL.yellow, -.14, 1.27, .06, Math.PI / 2); out.parts.push(add(b));
+    add(new Builder().box(.24, 2.7, .4, 0x5f6f86, -w / 2 - .1, 1.35, 0).box(.24, 2.7, .4, 0x5f6f86, w / 2 + .1, 1.35, 0).cyl(.24, .24, w + .4, 0x5f6f86, 0, 2.7, 0, 0, 0, Math.PI / 2));
+  }
+  if (o.kind === 'buried') { // a hump of loose earth, and the hole that is left
+    const b = new Builder(); for (let i = 0; i < 7; i++) b.sph(.2 + (i * 7 % 3) * .05, i % 2 ? 0xb98a62 : 0xa87850, Math.cos(i * 2.4) * .34 * (i ? 1 : 0), .02, Math.sin(i * 2.4) * .34, 0, i, 0, 1, .6, 1); out.parts.push(add(b));
+    const h = new Builder().cyl(.5, .5, .02, 0x4a3530, 0, .01, 0); for (let i = 0; i < 9; i++) h.sph(.13 + (i * 5 % 3) * .03, i % 2 ? 0xb98a62 : 0xa87850, Math.cos(i * .7) * .56, .03, Math.sin(i * .7) * .56, 0, i, 0, 1, .6, 1); out.parts.push(add(h)); out.parts[1].visible = false;
+  }
   if (o.kind === 'plate') { const b = new Builder().rb(1.25, 1.25, .12, .04, COL.white, 0, 0, 0).box(1.0, 1.0, .1, COL.red, 0, 0, .03); horseshoe(b, .22, 3.4); const m = add(b, 0, 1.75, .04); m.children[0].visible = true; out.parts.push(m); }
   return out;
 }
-function makeFind(kind) {
+function makeFind(kind, gives) {
   const g = new THREE.Group(), b = new Builder();
   if (kind === 'toy') b.rb(.3, .3, .24, .05, COL.red, 0, .3, 0).rb(.24, .2, .2, .04, COL.cream, 0, .56, 0).cyl(.03, .03, .14, COL.steel, 0, .72, 0).sph(.045, COL.yellow, 0, .8, 0).box(.05, .05, .03, COL.black, .06, .58, .1).box(.05, .05, .03, COL.black, -.06, .58, .1).cyl(.035, .035, .24, COL.steel, .19, .28, 0).cyl(.035, .035, .24, COL.steel, -.19, .28, 0).rb(.1, .16, .14, .03, COL.teal, .08, .08, 0).rb(.1, .16, .14, .03, COL.teal, -.08, .08, 0).cyl(.09, .09, .03, COL.yellow, 0, .3, -.15, Math.PI / 2);
   if (kind === 'battery') b.cyl(.2, .2, .55, COL.volt, 0, .35, 0).cyl(.21, .21, .1, COL.black, 0, .12, 0).cyl(.21, .21, .1, COL.black, 0, .58, 0).cyl(.08, .08, .1, COL.steel, 0, .68, 0).box(.09, .22, .05, COL.black, .03, .36, .19, 0, 0, -.4);
   if (kind === 'can') b.cyl(.1, .1, .3, COL.teal, 0, .2, 0).cyl(.08, .1, .04, COL.steel, 0, .37, 0).cyl(.102, .102, .1, COL.white, 0, .2, 0);
-  const m = b.mesh(toonMat(), inkThin); m.scale.setScalar(kind === 'battery' ? 1.5 : 1.3); g.add(m); const halo = new THREE.Mesh(new THREE.RingGeometry(.42, .52, 24), new THREE.MeshBasicMaterial({ color: kind === 'can' ? 0x8ffff0 : 0xffe14d, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); halo.rotation.x = -Math.PI / 2; halo.position.y = .03; g.add(halo); return { g, m, halo };
+  let m; if (kind === 'part') { m = new THREE.Group(); const q = PARTS[gives].build(toonMat(), {}); q.position.set(0, -.1, -.25); m.add(q); m.scale.setScalar(2.2); } else { m = b.mesh(toonMat(), inkThin); m.scale.setScalar(kind === 'battery' ? 1.5 : 1.3); } g.add(m); const halo = new THREE.Mesh(new THREE.RingGeometry(.42, .52, 24), new THREE.MeshBasicMaterial({ color: kind === 'can' ? 0x8ffff0 : 0xffe14d, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); halo.rotation.x = -Math.PI / 2; halo.position.y = .03; g.add(halo); return { g, m, halo };
 }
 function makeLedge(o, face) { // a container to stand on, with the way out if there is one
   const g = new THREE.Group(), b = stamp(new Builder(), KIT.box(), 0, 0, 0, 0, o.color); for (const s of [-1, 1]) b.box(.1, .02, o.d, COL.yellow, s * (o.w / 2 - .06), o.h + .01, 0); b.box(o.w, .02, .1, COL.yellow, 0, o.h + .01, o.d / 2 - .06);

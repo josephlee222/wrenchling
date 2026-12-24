@@ -12,7 +12,7 @@ What works:
 - Dodge, slow motion on a last-moment dodge, a finisher on both arm buttons, repairs, scrap, saved progress.
 - The run of fights is in `site/data/fights.js`.
 
-Not in yet: head, eyes, ears, survivors, story.
+Not in yet: head, eyes, ears (step 7), survivors, story.
 
 Seen running on a real Android phone (portrait). Frame rate, thumb comfort and difficulty for a person are still unknown.
 
@@ -89,11 +89,28 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - Fixed after a phone test: the roof over a workbench vanished when you stood close to it. It now always stays, and turns to glass only while it is between the camera and him or the robot he is fighting. The tables and posts are solid. `test/shelter.js` looks at them from every side.
 - Not in yet: patrols that walk a route, anything past the exit (the rail hub), survivors, story.
 
+## Step 7: robotic heads, eyes and ears (24 December 2026)
+
+- Three new places on his body. They share the same power limit as arms and legs, wear out and get repaired the same way.
+- Every Loader, Courier and Welder now has a head you can aim at, wear down and tear off. He climbs onto its chest to pull it. A robot without its head can't see: it swings at where it last heard you. In a test, a Loader hit someone strolling round it 2 times a minute instead of 9, a Courier 3 instead of 8. It makes no difference to the Welder, which shocks everything around it.
+- Breaker head (1 power, from the Loader): a headbutt button. He charges in up to 4 metres and knocks a robot off balance, once every 4.5 seconds. It is all one piece, so it leaves no room for robotic eyes or ears.
+- Volt eyes (1 power, from the Welder): robots and hidden things glow through walls within 32 metres, and he can see in the dark.
+- Tracker eyes (1 power, buried in the scrapyard, or on the bench after practice fight 5): a green mark shows a robot's weak spot. Hits there do 50% more. It moves every 6 seconds.
+- Swift ears (1 power, from the Courier): an arrow on the ground points at an attack before it lands, and time slows for a moment. In the scrapyard they hear what is buried, up to 17 metres away.
+- New in the scrapyard: a jammed shutter in the home yard that only a headbutt opens, the dark depot behind it, three buried things that only Swift ears can find, and a tin robot inside a crate. There are now eight tin robots, and two batteries, for a power limit of 5.
+- After you have left the scrapyard once, the goals lead through all of this. A robot whose head you still need turns up again after a rest, so a finished save can get every part.
+- Everything the new senses tell him is on the screen, so none of it needs sound.
+- The workbench has three places a side. Their tags shrink on short screens, and the camera comes closer for the head.
+- Old saves still load. Practice fights with human parts are unchanged: identical over 224 checkpoints.
+- Fixed on the way: the movement stick sat partly below the bottom edge of the screen, and long text could spill out of two workbench buttons.
+- Not in yet: heads for the Foreman, night, and robots that use these parts against you.
+
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
 - `site/data/arms.js`: every arm: power cost, icon, colours, poses, which attacks it uses, which model it builds
 - `site/data/legs.js`: every pair of legs: speed, dodge, extras, model
+- `site/data/heads.js`: every head, pair of eyes and pair of ears, and what each one lets him notice or do
 - `site/data/parts.js`: the places on his body that take a part, the power limit and repairs
 - `site/data/moves.js`: every attack: damage, timing, reach, poses
 - `site/data/robots.js`: every robot: health, limbs, what each limb drops, its attacks
@@ -103,6 +120,8 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - `site/yard.js`: exploring: walking, climbing, gates, crates, robots that notice you, goals, workbenches, its save
 - `site/art-yard.js`: how the yards, gates, containers and finds look, and the shape you can walk in
 - `site/art.js`: models, colours and the scrapyard, all built in code
+- `site/art-head.js`: his heads, eyes and ears
+- `site/senses.js`: glowing through walls, weak spots, attack arrows, hearing and the dark
 - `site/art-foreman.js`: the model of the boss
 - `site/giant.js`: the engine for giant robots: feet that stay planted, legs that break, a crane that reaches anywhere
 - `site/fx.js`: sparks, sound words, sound and music
@@ -113,7 +132,9 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 - New arm: write a model builder in `art.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
 - New legs: a model builder in `art.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
-- New place on the body, such as the head: its own list of parts, then a line in `SLOTS` in `data/parts.js`, which also says where its tag goes on the workbench (up to four a side) and how he poses for it. The workbench, saves, repairs and power limit follow. What the part does still needs code.
+- New head, eyes or ears: a model builder in `art-head.js`, then an entry in `data/heads.js`. `sees`, `dark`, `weak`, `hears` and `warns` work on any part in any place, so a new part can mix them without code. `use` gives a head a button with an attack from `data/moves.js`, and `closes` says which places it leaves no room for.
+- Something hidden: an entry in `finds` with `inside: true`, and `hides` on the crate or buried spot it is in, both in `data/yard.js`.
+- New place on the body: its own list of parts, then a line in `SLOTS` in `data/parts.js`, which also says where its tag goes on the workbench (three a side fit on a small phone) and how he poses for it. The workbench, saves, repairs and power limit follow.
 - New robot: write its model in `art.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
 - New giant: like a robot, with `giant: true` and the extra entries explained at the top of `data/foreman.js`.
 - New fight: add a line in `data/fights.js`.
@@ -124,7 +145,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills).
 
 ## Decisions
 
@@ -132,4 +153,5 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (ar
 - No downloaded art or sound: everything is made in code.
 - Worn robotic parts are human-scaled (24 December 2026).
 - Mechanics are modular and data-driven, so new parts and robots are mostly data (24 December 2026).
-- Power limit is 3, as in the concept doc: Swift costs 1, Breaker costs 2. The battery hidden in the scrapyard adds 1.
+- Power limit is 3, as in the concept doc: Swift costs 1, Breaker costs 2. Each of the two batteries hidden in the scrapyard adds 1.
+- A robotic head is one piece and can't hold robotic eyes or ears, as in the concept doc (24 December 2026).

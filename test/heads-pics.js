@@ -1,0 +1,11 @@
+// Stills of the senses at work, without the floating words. node heads-pics.js
+const run = require('./run.js'), HELP = require('./yard-help.js');
+run({ w: 412, h: 780, dpr: 1 }, async (p, go, shot) => {
+  await p.evaluate(HELP); await p.evaluate(() => { const c = document.createElement('style'); c.textContent = '#banner,#words,#lines,#flash{display:none!important}'; document.head.append(c); $('explore').click(); for (const k of EXTRA) { G.owned[k] = true; G.cond[k] = 100; } for (const k of ['wall', 'cables', 'shutter']) Y.open[k] = 1; for (const k of ['loader']) Y.cleared[k] = 1; G.hints = { move: 1, aim: 1, loose: 1, tear: 1 }; self.wearing2 = o => { for (const s in o) if (s in G.arms) G.arms[s] = o[s]; else G[s] = o[s]; wearAll(); }; self.stand = (x, z, yaw, w) => { wearing2(w); standUp([x, z]); G.hints.move = 1; P.yaw = yaw + Math.PI; G.cam.yaw = yaw; for (let i = 0; i < 40; i++) { P.p.set(x, 0, z); G.cam.yaw = yaw; G.cam.look = 9; step(1 / 60); } updateCamera(0, true); updateSenses(1e-4); updateHud(0); }; });
+  await p.evaluate(() => stand(-33.5, 64.5, 1.62, { head: 'humanHead', eyes: 'voltEyes', ears: 'humanEars', L: 'human', R: 'swift' })); await shot('pic-walls'); // car stacks through the gate
+  await p.evaluate(() => stand(-14.5, 54.5, -.95, { eyes: 'voltEyes' })); await shot('pic-walls2');
+  await p.evaluate(() => stand(-29, 97.5, .9, { eyes: 'humanEyes', ears: 'swiftEars' })); await shot('pic-hum');
+  await p.evaluate(() => { stand(-6, 88.8, -1.6, { ears: 'humanEars', eyes: 'voltEyes' }); }); await shot('pic-dark');
+  await p.evaluate(() => { stand(-24, 63, 0, { eyes: 'trackerEyes', ears: 'swiftEars', R: 'swift' }); wake('courier'); const r = Y.live.courier.robots[0]; for (let i = 0; i < 900 && !(r.st === 'windup' && r.t > .3); i++) { P.inv = 9; step(1 / 60); } updateHud(0); }); await shot('pic-warn');
+  await p.evaluate(() => { stand(-24, 63, 0, { head: 'breakerHead', eyes: 'humanEyes', ears: 'humanEars', L: 'human', R: 'human' }); wake('courier'); const r = Y.live.courier.robots[0]; for (let i = 0; i < 200; i++) { P.inv = 9; if (i > 60 && r.dist() < 5 && r.st !== 'hop') break; step(1 / 60); } P.headCd = 0; P.act = null; press('H'); for (let i = 0; i < 12; i++) step(1 / 60); }); await shot('pic-butt');
+});
