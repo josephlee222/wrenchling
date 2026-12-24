@@ -8,10 +8,15 @@ signal retry_pressed
 signal title_pressed
 
 ## The same action on every kind of control. To change a key, change it here.
-const KEYS := {KEY_J: "L", KEY_K: "R", KEY_L: "H", KEY_SPACE: "dodge", KEY_E: "tear", KEY_T: "aim", KEY_P: "pause", KEY_ESCAPE: "pause"}
+## The mouse and the keys are the same as in the browser version (site/data/controls.js).
+const KEYS := {KEY_J: "L", KEY_K: "R", KEY_F: "H", KEY_L: "H", KEY_SPACE: "dodge", KEY_E: "tear", KEY_R: "both", KEY_T: "aim", KEY_P: "pause", KEY_ESCAPE: "pause"}
+const MOUSE := {MOUSE_BUTTON_LEFT: "L", MOUSE_BUTTON_RIGHT: "R", MOUSE_BUTTON_WHEEL_DOWN: "aim", MOUSE_BUTTON_WHEEL_UP: "aim back"}
 const WALK := {KEY_W: Vector2.UP, KEY_S: Vector2.DOWN, KEY_A: Vector2.LEFT, KEY_D: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN, KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT}
 const GAMEPAD := {JOY_BUTTON_A: "dodge", JOY_BUTTON_X: "L", JOY_BUTTON_Y: "R", JOY_BUTTON_B: "tear", JOY_BUTTON_LEFT_SHOULDER: "H", JOY_BUTTON_RIGHT_SHOULDER: "aim", JOY_BUTTON_START: "pause"}
+const BADGES := {"touch": {}, "keys": {"L": "Left click", "R": "Right click", "dodge": "Space", "H": "F", "tear": " (E)", "both": " (R)"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "H": "LB", "tear": " (B)", "both": " (X+Y)"}}
+const POINT := {"stick": 0.8, "reach": 0.4, "settle": 3.0, "jump": 160.0, "wheel": 0.11} ## how the mouse picks a limb
 
+var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var uses := "touch"              ## touch, keys or pad: whatever was used last, for the hints
 var show_rate := true
 var words := Control.new()
@@ -27,6 +32,12 @@ var _stick_from := Vector2.ZERO
 var _touch_stick := Vector2.ZERO
 var _keys_down := {}
 var _pad_stick := Vector2.ZERO
+var _point := Vector2.ZERO       ## where the mouse is, seen from the limb he aims at
+var _wheel_at := -9.0
+var _held := false               ## the mouse belongs to the fight now, not to the menus
+var _lost_at := -9.0
+var _tries := 5
+var _try_at := 0.0
 var _me := Widgets.Meter.new(156, 20, Widgets.RED)
 var _combo := Widgets.Meter.new(122, 12, Widgets.YELLOW)
 var _meta := Widgets.text("", 14)
@@ -51,7 +62,7 @@ var _paused_mode := ""
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	uses = "touch" if DisplayServer.is_touchscreen_available() else "keys"
+	uses = "touch" if phone else "keys"
 	add_child(_ui)
 	for c in [_ui, words, _fight, _panel_holder, _flash, _ouch, _lines]:
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -91,11 +102,11 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	var win := get_window()
 	var px := Vector2(win.size)
 	var tall := px.y > px.x
-	var dots := DisplayServer.screen_get_scale() if DisplayServer.is_touchscreen_available() else 1.0
-	var scale_by := clampf(px.x / 412.0, 0.5, 6.0) if tall else clampf(px.y / (400.0 if DisplayServer.is_touchscreen_available() else 640.0), 0.5, 6.0)
+	var dots := DisplayServer.screen_get_scale()
+	var scale_by := clampf(minf(px.x / 1000.0, px.y / 700.0), 1.0, 3.0) if not phone else clampf(px.x / 412.0 if tall else px.y / 400.0, 0.5, 6.0)
 	if win.content_scale_size != Vector2i.ZERO: win.content_scale_size = Vector2i.ZERO # else Godot also scales by the window size in the project settings
 	if not is_equal_approx(win.content_scale_factor, scale_by): win.content_scale_factor = scale_by
-	if DisplayServer.is_touchscreen_available(): get_viewport().scaling_3d_scale = minf(1.0, 2.0 / maxf(1.0, dots)) # the browser version draws at most twice as fine as the page
+	if phone: get_viewport().scaling_3d_scale = minf(1.0, 2.0 / maxf(1.0, dots)) # the browser version draws at most twice as fine as the page
 	var room := px / scale_by
 	var safe := Rect2(DisplayServer.get_display_safe_area())
 	var top := 0.0
@@ -124,7 +135,8 @@ func layout() -> void: ## puts everything in its place for this screen. Sizes ar
 	_pads.dodge.position = corner + Vector2(-152, -170)
 	_pads.H.position = corner + Vector2(-68, -190)
 	_tear.position = corner + Vector2(-128, -290) if tall else corner + Vector2(-330, -210)
-	_tear.size = Vector2(124, 58)
+	_tear.size = Vector2(124 if phone else 170, 58)
+	if not phone: _tear.position = Vector2((room.x - 170.0) / 2.0, room.y - 154.0)
 	_tear.pivot_offset = _tear.size / 2.0
 	_both.position = corner + Vector2(-104, -226)
 	_banner.position = Vector2(0, room.y * 0.34)
@@ -201,6 +213,7 @@ func update(dt: float) -> void:
 	var boy: Boy = Game.boy
 	_fight.visible = Game.mode in ["fight", "won", "ko"]
 	Game.stick = _move()
+	_hold_mouse(dt)
 	if not _fight.visible: return
 	var beat := fmod(Game.clock, 0.3) < 0.15
 	_me.value = boy.hp / 100.0; _me.queue_redraw()
@@ -209,7 +222,9 @@ func update(dt: float) -> void:
 	if show_rate: _meta.text += ", %d frames a second" % Engine.get_frames_per_second()
 	_both.visible = boy.combo >= 100.0
 	var names := {"L": "L", "R": "R", "dodge": "legs", "H": "head"}
-	var keys := {"L": "J", "R": "K", "dodge": "Space", "H": "L"} if uses == "keys" else {"L": "X", "R": "Y", "dodge": "A", "H": "LB"} if uses == "pad" else {}
+	var keys: Dictionary = BADGES[uses]
+	_tear.text = "Tear!" + keys.get("tear", "")
+	_both.text = "Press both!" + keys.get("both", "")
 	for k in _pads:
 		var p: Widgets.Pad = _pads[k]
 		var worn: String = Game.worn[names[k]]
@@ -253,13 +268,13 @@ func _lesson() -> String: ## teaches one thing at a time
 		return {"touch": "Drag anywhere on the left to move.", "keys": "Move with W A S D.", "pad": "Move with the left stick."}[uses]
 	if not h.has("aim") and r:
 		if Game.part != "body": h.aim = true
-		return {"touch": "Tap the Loader's arm, leg or head to aim at it.", "keys": "Click the Loader's arm, leg or head to aim at it, or press T.", "pad": "Press RB to aim at an arm, a leg or the head."}[uses]
+		return {"touch": "Tap the Loader's arm, leg or head to aim at it.", "keys": "Move the mouse to an arm, a leg or the head to aim at it, or turn the wheel.", "pad": "Press RB to aim at an arm, a leg or the head."}[uses]
 	if not h.has("loose"): return "Hit one limb until it comes loose. Dodge when the ground turns red."
 	if not h.has("tear") and Game.boy.tearable().size(): return "A limb is loose. Get close and press Tear!"
-	if Game.boy.combo >= 100.0 and not h.has("both"): return "Finisher ready. Press both arm buttons together!"
-	if "breaker" in [worn.L, worn.R] and Game.cond.breaker > 0.0 and not h.has("breaker"): return "Hold the orange button to charge, let go to slam."
+	if Game.boy.combo >= 100.0 and not h.has("both"): return "Finisher ready. Press both arm buttons together!" if uses != "keys" else "Finisher ready. Press R!"
+	if "breaker" in [worn.L, worn.R] and Game.cond.breaker > 0.0 and not h.has("breaker"): return "Hold %s to charge, let go to slam." % ("the orange button" if uses == "touch" else BADGES[uses]["R" if worn.R == "breaker" else "L"].to_lower())
 	if worn.legs == "breakerLegs" and Game.cond.breakerLegs > 0.0 and not h.has("breakerLegs"): return "Dodge towards a robot. Your Breaker legs stomp when you land."
-	if worn.head == "breakerHead" and Game.cond.breakerHead > 0.0 and not h.has("breakerHead"): return "Press the small orange button to charge in head first."
+	if worn.head == "breakerHead" and Game.cond.breakerHead > 0.0 and not h.has("breakerHead"): return "Press %s to charge in head first." % ("the small orange button" if uses == "touch" else BADGES[uses].H)
 	return ""
 
 
@@ -289,7 +304,7 @@ func _move() -> Vector2:
 
 func act(what: String, down: bool) -> void:
 	if what == "pause":
-		if down: pause(Game.mode != "pause")
+		if down and Time.get_ticks_msec() / 1000.0 - _lost_at > 0.3: pause(Game.mode != "pause")
 		return
 	if Game.mode not in ["fight", "won"]:
 		if not down and what in ["L", "R"]: Game.boy.release(what)
@@ -301,15 +316,64 @@ func act(what: String, down: bool) -> void:
 		"H": if down: Game.boy.press("H")
 		"dodge": if down: Game.boy.dodge()
 		"tear": if down: Game.boy.tear()
-		"aim":
-			if down and Game.foe:
-				var o: Array = (["body"] + Game.foe.limbs).filter(func(n: String) -> bool: return not Game.foe.gone.get(n, false))
-				Game.part = o[(o.find(Game.part) + 1) % o.size()]
-				Sound.play("tap")
+		"both": if down and Game.mode == "fight" and Game.boy.combo >= 100.0 and Game.boy.doing() != "tear" and Game.foe: Game.boy.finisher()
+		"aim": if down: _next_limb(1)
+		"aim back": if down: _next_limb(-1)
 	if _pads.has(what): _pads[what].down = down
 
 
+func _next_limb(way: int) -> void:
+	if not Game.foe: return
+	var o: Array = (["body"] + Game.foe.limbs).filter(func(n: String) -> bool: return not Game.foe.gone.get(n, false))
+	_aim_at(Game.foe, o[posmod(o.find(Game.part) + way, o.size())])
+
+
+func _aim_at(r: Robot, part: String) -> void:
+	_point = Vector2.ZERO
+	Game.foe = r
+	Game.part = part
+	Sound.play("tap")
+
+
+func _point_by(d: Vector2) -> void: ## the mouse is an invisible pointer that rests on the limb he aims at. Move it closer to another limb and he aims at that one
+	var r: Robot = Game.foe
+	if not r or not r.ready_to_hit() or Game.boy.doing() == "tear": return
+	_point = (_point + d.limit_length(POINT.jump)).limit_length(_room.y * POINT.reach)
+	var at := Game.view.unproject_position(r.part_at(Game.part)) + _point
+	var least := _point.length() * float(POINT.stick)
+	var found := ""
+	var spot := Vector2.ZERO
+	for n: String in ["body"] + r.limbs:
+		if n == Game.part or r.gone.get(n, false): continue
+		var there := Game.view.unproject_position(r.part_at(n))
+		if there.distance_to(at) < least:
+			least = there.distance_to(at)
+			found = n
+			spot = there
+	if found:
+		_aim_at(r, found)
+		_point = (at - spot) * 0.5
+
+
+func _hold_mouse(dt: float) -> void: ## hides the mouse and keeps it in the window during a fight
+	_point *= exp(-POINT.settle * dt)
+	var want: bool = uses != "touch" and Game.mode in ["fight", "won", "ko"]
+	var has := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if want and _held and not has and OS.has_feature("web"): # Esc in a browser frees the mouse, and the game never sees the key
+		_held = false
+		_lost_at = Time.get_ticks_msec() / 1000.0
+		if Game.mode == "fight": pause(true)
+	elif want and not has and _tries > 0 and Game.mode != "ko" and Time.get_ticks_msec() / 1000.0 > _try_at:
+		_tries -= 1 # a browser can refuse, and wants a moment after Esc
+		_try_at = Time.get_ticks_msec() / 1000.0 + 0.5
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif not want and has: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not want: _tries = 5
+	_held = want and has
+
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouse and e.device == InputEvent.DEVICE_ID_EMULATION: return # Godot also reports a finger as a mouse, for the buttons in the panels
 	if e is InputEventKey and not e.echo:
 		var k: Key = e.physical_keycode
 		if WALK.has(k):
@@ -326,6 +390,19 @@ func _input(e: InputEvent) -> void:
 		if e.axis == JOY_AXIS_LEFT_X: _pad_stick.x = e.axis_value if absf(e.axis_value) > 0.2 else 0.0
 		if e.axis == JOY_AXIS_LEFT_Y: _pad_stick.y = e.axis_value if absf(e.axis_value) > 0.2 else 0.0
 		if _pad_stick.length() > 0.3: uses = "pad"
+	elif e is InputEventMouseButton:
+		if e.pressed: uses = "keys"
+		if not MOUSE.has(e.button_index) or not Game.mode in ["fight", "won", "ko"]:
+			if not e.pressed and MOUSE.has(e.button_index): act(MOUSE[e.button_index], false)
+			return
+		_tries = maxi(_tries, 1)
+		get_viewport().set_input_as_handled()
+		if String(MOUSE[e.button_index]).begins_with("aim"): # one notch, one limb
+			if Game.clock - _wheel_at < POINT.wheel: return
+			_wheel_at = Game.clock
+		act(MOUSE[e.button_index], e.pressed)
+	elif e is InputEventMouseMotion:
+		if uses == "keys" and Game.mode == "fight": _point_by(e.relative)
 	elif e is InputEventScreenTouch: _touch(e.index, e.position, e.pressed)
 	elif e is InputEventScreenDrag: _drag(e.index, e.position)
 
@@ -345,7 +422,7 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 			if not tap.moved and Game.clock - tap.t < 0.32 and Game.mode == "fight": _pick(p)
 		return
 	if not Game.mode in ["fight", "won"]: return
-	if DisplayServer.is_touchscreen_available(): uses = "touch"
+	uses = "touch"
 	if Rect2(_pause.position, _pause.size).grow(6).has_point(p): return pause(true)
 	if _tear.visible and Rect2(_tear.position, _tear.size).grow(10).has_point(p): return Game.boy.tear()
 	for b: Widgets.PartButton in _foe:
@@ -359,7 +436,7 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 			act(k, true)
 			return
 	_taps[finger] = {"at": p, "t": Game.clock, "moved": false}
-	if _stick_finger < 0 and p.x < _room.x * 0.55 and uses == "touch":
+	if _stick_finger < 0 and p.x < _room.x * 0.55:
 		_stick_finger = finger
 		_stick_from = p
 
@@ -396,7 +473,7 @@ func _pick(p: Vector2) -> void: ## a tap aims at the closest limb, with generous
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		_let_go()
-		if Game.mode == "fight" and Game.hud == self and not OS.has_feature("editor"): pause(true)
+		if Game.mode == "fight" and Game.hud == self: pause(true)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if Game.mode == "fight": pause(true)
 		else: get_tree().quit()
@@ -506,7 +583,7 @@ func pause(on: bool) -> void:
 		_paused_mode = Game.mode
 		Game.mode = "pause"
 		var how: Array = {"touch": ["Drag on the left: move. Arm buttons: attack, or hold.", "Blue button: dodge. Tap a limb, or its bar at the top: aim.", "Both arms when the yellow bar is full: finisher."],
-			"keys": ["W A S D: move. J and K: left and right arm, or hold.", "Space: dodge. L: a robotic head. E: tear a loose limb. T or click: aim.", "J and K together when the yellow bar is full: finisher."],
+			"keys": ["W A S D: move. Move the mouse, or turn the wheel: aim.", "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head.", "Both buttons, or R, when the yellow bar is full: finisher."],
 			"pad": ["Left stick: move. X and Y: left and right arm, or hold.", "A: dodge. B: tear. RB: aim. LB: a robotic head.", "X and Y together when the yellow bar is full: finisher."]}[uses]
 		_open(func() -> Control: return _middle("Paused", how, [
 			_press(Widgets.button("Keep fighting", true), func() -> void: pause(false), true),

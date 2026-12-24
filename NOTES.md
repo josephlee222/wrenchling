@@ -202,6 +202,31 @@ Known gaps:
 - No game controllers. Keys can't be changed in the game, only in `data/controls.js`.
 - The phone and the PC each keep their own save.
 
+## Godot trial: the first fight (24 December 2026)
+
+A side project in `godot/`, to help decide whether to move to a game engine. It is not the game: `site/` and https://wrench.cat2.link are untouched by it.
+
+Done:
+- The Loader fight in Godot 4.8: every attack, all four limbs to tear off or smash, finisher, a small workbench (Breaker arm, legs and head), repairs, saves, pause, and tougher repeats.
+- Controls: touch, the same mouse and keys as step 11, and a gamepad.
+- Models, textures, sounds, icons and numbers are not remade. `node godot/tools/export.js` opens the browser game and carries them over, so a change in `site/` can be carried over again.
+- Versions: a browser page, an Android app (35 MB) and a Windows program (108 MB, 46 MB zipped). `godot/tools/build.sh` makes all three.
+
+Checked by script: the same six scripted fights give the same result in both versions at 418 of 418 moments (`godot --headless --path godot --script res://test/parity.gd`). Touch, mouse, keys and gamepad (`test/input.gd`). Pictures of a fight, upright and sideways (`test/look.gd`).
+
+Not checked: a real phone, a real PC, how it feels, how fast it runs, sound by ear.
+
+Left out on purpose: other robots and parts, set-ups, tuning, clean-tear bonuses, the scrapyard, looking around with the mouse, chimney smoke and blinking lamps.
+
+Known gaps and lessons:
+- All three versions use Godot's Compatibility renderer, the only one that could be looked at where this was built. It adds sunlight in screen colours, which `shaders/colour.gdshaderinc` and `toon.gdshaderinc` make up for. The faster Forward+ and Mobile renderers are prepared in the shaders but have never been seen.
+- The browser version downloads about 44 MB. The whole browser game is 1.8 MB.
+- The game's data file is sent as text (`game.txt`), because Claude's page viewer refuses Godot's own file type.
+- The Android app is signed with a test key. An update must use the same key, or the phone asks to remove the old one first.
+- Import the project once (`godot --headless --path godot --import`) after running the exporter.
+
+Next: compare the two on the phone and the PC, then decide.
+
 ## Putting a new version online
 
 - Push to `main` on GitHub. Coolify rebuilds the site from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and `node deploy/pack.js` prints the version of the code you have.

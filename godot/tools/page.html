@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wrenchling Godot trial</title>
+<meta name="claude:search" content="A playable 3D fight from the action game Wrenchling, rebuilt in the Godot engine to compare with the browser version. You are a boy with a wrench fighting a big orange-armed Loader robot on a quay, tearing off its limbs and wearing them. Anime look with flat colours, ink outlines and manga sound words. Works with touch, mouse and keyboard, or a gamepad.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#f3b088;color:#1c1a2b;font:800 17px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;outline:none;touch-action:none}
+#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:linear-gradient(#f7c39a,#f3a27c);text-align:center}
+#wait h1{margin:0;font-size:clamp(40px,12vw,84px);line-height:1;color:#fff;-webkit-text-stroke:12px #1c1a2b;paint-order:stroke fill}
+#bar{width:min(70vw,320px);height:18px;border:4px solid #1c1a2b;border-radius:12px;background:#fff6e6;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#e5323b}
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
+<div id="wait"><h1>Wrenchling</h1><div id="bar"><i></i></div><div id="say" role="status">Loading the Godot version…</div></div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+  const config = $GODOT_CONFIG, wait = document.getElementById('wait'), bar = document.querySelector('#bar i'), say = document.getElementById('say');
+  const stop = why => { say.textContent = why; document.getElementById('bar').hidden = true; };
+  const missing = Engine.getMissingFeatures({ threads: false });
+  addEventListener('contextmenu', e => e.preventDefault());
+  if (missing.length) stop('This browser is missing something the game needs: ' + missing.join(', '));
+  else start().then(() => wait.remove(), e => stop('The game could not start: ' + (e.message || e)));
+
+  // Not every website serves Godot's .pck file, so build.sh turns it into text, and this turns it back.
+  async function start() {
+    const engine = new Engine(config), name = 'index.pck', all = config.fileSizes[name] * 4 / 3 + config.fileSizes['index.wasm'], got = [0, 0];
+    const show = () => {
+      const share = Math.min(1, (got[0] + got[1]) / all);
+      bar.style.width = share * 100 + '%';
+      say.textContent = share < 1 ? `Loading the Godot version, ${Math.round((got[0] + got[1]) / 1e6)} of ${Math.round(all / 1e6)} MB` : 'Starting…';
+    };
+    const text = async () => {
+      const r = await fetch('game.txt'); if (!r.ok) throw new Error('game.txt: ' + r.status);
+      const out = new Uint8Array(config.fileSizes[name]), reader = r.body.getReader(), read = new TextDecoder(); let at = 0, rest = '';
+      for (;;) {
+        const { done, value } = await reader.read(); if (value) { got[0] += value.length; show(); rest += read.decode(value); }
+        const whole = done ? rest.length : rest.length - rest.length % 4, part = atob(rest.slice(0, whole)); rest = rest.slice(whole);
+        for (let i = 0; i < part.length; i++) out[at++] = part.charCodeAt(i);
+        if (done) return out.buffer;
+      }
+    };
+    engine.config.update({ onProgress: now => { got[1] = now; show(); } });
+    const [pack] = await Promise.all([text(), engine.init('index')]);
+    await engine.preloadFile(pack, name);
+    await engine.start({ args: ['--main-pack', name] });
+  }
+}
+</script>
+</body>
+</html>

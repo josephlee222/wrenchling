@@ -58,6 +58,10 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	game = root.get_node("Game")
+	if root.size.y > root.size.x: # a phone held upright
+		game.hud.phone = true
+		game.hud.uses = "touch"
+		game.hud.layout()
 	game.new_game()
 	var fast := OS.get_cmdline_user_args().has("quick")
 	await go(0.3)

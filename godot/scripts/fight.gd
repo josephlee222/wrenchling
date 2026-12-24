@@ -48,8 +48,8 @@ func _ready() -> void:
 	_last = Time.get_ticks_usec()
 
 
-func _tone_down() -> void: ## hook for differences between the renderers
-	pass
+func _tone_down() -> void: ## this renderer can't show anything brighter than white, so a glow round the lamps would only cost time
+	$Air.environment.glow_enabled = false
 
 
 # ---------- screens ----------
