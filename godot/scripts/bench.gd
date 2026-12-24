@@ -1,10 +1,12 @@
 class_name Bench
 extends Control
 ## The workbench screen: what he wears, the parts for one place on his body, their upgrades, repairs and the next fight.
-## Two arrangements share the same pieces. On a phone, a sheet with cards, and a tap on a part he wears opens its upgrades. On a big
+## Two arrangements share the same pieces. On a phone, a sheet with cards or rows, and a tap on a part he wears opens its upgrades. On a big
 ## window ("desk"), a list on the right with everything at once: resting the mouse on a part shows what it does before you put it on.
 
 const SHEET := 420.0             ## the least width of the list on a big window
+const EDGE := 10.0               ## how far the sheet stays away from the edges of an upright phone
+const GAP := 8.0                 ## between the parts on it
 const SPOT := 95.0               ## how close to a place on his body a click has to be
 
 var _told := ""
@@ -59,7 +61,7 @@ func _step_place(way: int) -> void:
 
 func pick(k: String, sure := false) -> void: ## puts a part on. Asks first if that costs him a human one
 	var place := Game.slot
-	if Game.worn[place] == k and not Game.no_room(place) and not Game.idle.has(k):
+	if Game.worn[place] == k and not Game.idle.has(k):
 		if _asking: return keep_own()
 		if Data.tuning.has(k) and not _desk: _open_tuning(k)
 		return
@@ -100,7 +102,7 @@ func _try() -> void: ## a short fight with the part, before he decides
 
 func turn() -> void: ## switches the part he wears here off, or on again
 	var k: String = Game.worn[Game.slot]
-	if Data.is_human(k) or Game.no_room(Game.slot): return
+	if Data.is_human(k): return
 	if Game.idle.has(k): return pick(k)
 	Game.switch_off(Game.slot)
 	_tuning = ""
@@ -143,7 +145,7 @@ func _keep(k: String, fresh: bool) -> void: ## which of two copies stays
 
 func _show_off(k: String) -> void:
 	for s in Game.worn:
-		if Game.worn[s] == k and not Game.no_room(s): Game.boy.fit[s] = 1.0
+		if Game.worn[s] == k: Game.boy.fit[s] = 1.0
 	Game.boy.glad_until = Game.time + 1.6
 
 
@@ -246,7 +248,10 @@ func _how_to_get(k: String) -> String:
 
 func _name_of(k: String, place: String) -> String:
 	var p: Dictionary = Data.parts[k]
-	return Data.sided(p.label, place) if p.has("label") else p.name
+	return Data.rules.built_in.name if _built_in(k, place) else Data.sided(p.label, place) if p.has("label") else p.name
+
+
+func _built_in(k: String, place: String) -> bool: return Data.is_human(k) and Game.built_in(place) ## not his own any more, but what his head came with
 
 
 func _note(k: String, place: String) -> Array: ## what else changes if he puts it on, and the same in few words for a card
@@ -261,11 +266,11 @@ func _part(k: String, place: String) -> Dictionary: ## everything a tag, a card 
 	var p := Game.tuned(k)
 	var starter: bool = p.get("starter", false)
 	var mine: bool = starter or Game.owned[k]
-	var on: bool = Game.worn[place] == k and not Game.no_room(place)
+	var on: bool = Game.worn[place] == k
 	var bonus: Dictionary = Data.traits.get(Game.trait_of.get(k, ""), {}) if mine else {}
 	var note: Array = _note(k, place) if mine and not on else ["", ""]
 	return {
-		"name": _name_of(k, place), "icon": Data.sided(p.icon, place) if mine else "lock", "color": Color(p.get("pick", p.color)), "mine": mine, "on": on, "starter": starter,
+		"name": _name_of(k, place), "icon": Data.sided(p.icon, place) if mine else "lock", "color": Color(Data.parts[Game.worn.head].color if _built_in(k, place) else p.get("pick", p.color)), "mine": mine, "on": on, "starter": starter,
 		"fresh": k in Game.fresh, "power": int(p.power), "cond": -1.0 if starter or not mine else Game.cond[k], "bonus": bonus.get("name", ""),
 		"steps": Game.tune.get(k, []).size() if Data.tuning.has(k) else -1, "broken": mine and not starter and Game.cond[k] <= 0.0, "off": on and Game.idle.has(k),
 		"from": "" if mine else _source(k), "note": note[0], "short": note[1]}
@@ -288,7 +293,7 @@ func rebuild() -> void:
 	_room = Game.hud.room()
 	_wide = _room.x > _room.y
 	_desk = not Game.hud.phone and _room.x >= 960.0 and _room.y >= 600.0
-	_width = clampf(_room.x * 0.38, SHEET, 520.0) if _desk else minf(_room.x * 0.52, 540.0) if _wide else _room.x
+	_width = clampf(_room.x * 0.38, SHEET, 520.0) if _desk else minf(_room.x * 0.52, 540.0) if _wide else _room.x - 2.0 * EDGE
 	_last = null
 	if not was.begins_with("step"): _looking = ""
 	_tags = {}
@@ -296,8 +301,7 @@ func rebuild() -> void:
 	_header()
 	for i in Data.slots.size():
 		var s: String = Data.slots.keys()[i]
-		var none := Game.no_room(s)
-		var look := {"name": "None", "icon": "lock", "color": Color("e6dac4"), "cond": -1.0, "off": false} if none else _part(Game.worn[s], s)
+		var look := _part(Game.worn[s], s)
 		look.fresh = s != Game.slot and Game.fresh.any(func(k: String) -> bool: return Data.lists[s].has(k))
 		var t := Tag.new(Data.slots[s].name, look, s == Game.slot, _desk, str(i + 1) if _desk and Game.hud.uses == "keys" else "")
 		_tags[s] = _button(t, "place " + s, choose.bind(s))
@@ -306,7 +310,7 @@ func rebuild() -> void:
 	_sheet.add_theme_stylebox_override("panel", Widgets.box(Widgets.PAPER, 4, 20, 14))
 	add_child(_sheet)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8 if _desk or not _wide else 6)
+	v.add_theme_constant_override("separation", 8 if _desk else 6 if _wide else 10)
 	_sheet.add_child(v)
 	if _desk: _fill_desk(v)
 	else: _fill_phone(v)
@@ -356,7 +360,7 @@ func _place() -> void: ## where everything goes, once the sheet knows how big it
 	var e: Vector2 = Game.hud.edge
 	_sheet.custom_minimum_size = Vector2(_width, _room.y - 24.0 if _desk else _room.y if _wide else 0.0)
 	_sheet.reset_size()
-	_sheet.position = Vector2(_room.x - _width - 12.0, 12) if _desk else Vector2(_room.x - _width, 0) if _wide else Vector2(0, _room.y - _sheet.size.y + 6.0)
+	_sheet.position = Vector2(_room.x - _width - 12.0, 12) if _desk else Vector2(_room.x - _width, 0) if _wide else Vector2(EDGE, _room.y - _sheet.size.y - EDGE - Game.hud.foot)
 	if _last:
 		_last.size = Vector2(_width - 28.0, 57)
 		_last.position = _sheet.position + Vector2(14, _room.y - 24.0 - 73.0)
@@ -368,7 +372,7 @@ func _place() -> void: ## where everything goes, once the sheet knows how big it
 	_bubble.reset_size()
 	_bubble.position = Vector2(18.0 if _desk else 12.0 + e.x, (66.0 if _desk else 38.0 if _wide else 46.0) + e.y)
 	var stage_ := stage()
-	var size_ := Vector2(156, 66) if _desk else Vector2(94 if _room.x < 380 else 104, 44 if _wide else 56)
+	var size_ := Vector2(156, 66) if _desk else Vector2(104, 44) if _wide else Vector2(108, 56)
 	for side in ["left", "right"]:
 		var all: Array = Data.slots.keys().filter(func(s: String) -> bool: return Data.slots[s].side == side)
 		var gap := stage_.size.y / all.size()
@@ -447,13 +451,12 @@ func _fill_details() -> void: ## about the part under the mouse, or else about t
 		c.queue_free()
 	if _asking: return _add_all(_details, _question())
 	var k: String = _looking if _looking else Game.worn[Game.slot]
-	if Game.no_room(Game.slot) and not _looking: return _details.add_child(_no_room())
 	var about := _pros(k, 15)
 	about.custom_minimum_size.y = 84
 	_details.add_child(about)
 	if Game.rival.has(k): return _add_all(_details, _two_copies(k))
 	if not Data.tuning.has(k): # room to spare, so it says what his parts can do together
-		_details.add_child(_words("Human parts can't be tuned, and once one is replaced it never comes back.", 14, 0, Color("5d5668")))
+		_details.add_child(_words("These can't be tuned. A robotic pair can." if _built_in(k, Game.slot) else "Human parts can't be tuned, and once one is replaced it never comes back.", 14, 0, Color("5d5668")))
 		for u in Setups.ready_with(Game.parts_on()):
 			_details.add_child(Widgets.text(u.name.trim_suffix("!"), 17, Widgets.SHOW, Widgets.INK, 0))
 			_details.add_child(_words(u.tip, 14))
@@ -478,22 +481,44 @@ func _fill_phone(v: VBoxContainer) -> void:
 		else: _add_all(v, _bonus_line(_tuning) + _steps(_tuning))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		var back := _slim(Widgets.button("Back"), 16, 54)
+		var back := _slim(Widgets.button("Back"), 16, 54 if _wide else 58)
 		back.size_flags_stretch_ratio = 0.5
 		row.add_child(_button(back, "back", _open_tuning.bind("")))
-		if _tuning in Game.worn.values(): row.add_child(_switch(_tuning, 14, 54))
-		row.add_child(_next_button(54))
+		if _tuning in Game.worn.values(): row.add_child(_switch(_tuning, 14, 54 if _wide else 58))
+		row.add_child(_next_button(54 if _wide else 58))
 		return v.add_child(row)
 	v.add_child(_title_row(Data.slots[place].name))
-	var cards := HBoxContainer.new()
-	cards.add_theme_constant_override("separation", 7)
-	for k: String in Game.choices(place): cards.add_child(_button(Card.new(_part(k, place), 130.0 if _wide else 127.0), "part " + k, pick.bind(k)))
-	v.add_child(cards)
+	if _wide:
+		var cards := HBoxContainer.new()
+		cards.add_theme_constant_override("separation", 7)
+		for k: String in Game.choices(place): cards.add_child(_button(Card.new(_part(k, place), 130.0), "part " + k, pick.bind(k)))
+		v.add_child(cards)
+	else: v.add_child(_upright(place))
 	if _asking: return _add_all(v, _question())
-	var about: Control = _no_room() if Game.no_room(place) else _pros(Game.worn[place], 14)
+	var about: Control = _pros(Game.worn[place], 14)
 	about.custom_minimum_size.y = 66
 	v.add_child(about)
-	v.add_child(_last_row(16, 54))
+	v.add_child(_last_row(16, 54 if _wide else 58))
+
+
+func _upright(place: String) -> Control: ## the parts for this place, on a phone held upright. Always as tall, so that nothing moves away under a thumb
+	var all := Game.choices(place)
+	var tall := 176.0 if _room.y - Game.hud.edge.y - Game.hud.foot > 790.0 else 164.0
+	var many := all.size() > 3   # up to three get a row each, as wide as the sheet. More stand side by side
+	var grid := GridContainer.new()
+	grid.columns = 1 if not many else 2 if all.size() == 4 else 3
+	var lines := ceilf(all.size() / float(grid.columns))
+	for way in ["h", "v"]: grid.add_theme_constant_override(way + "_separation", int(GAP))
+	for k: String in all:
+		var p := _part(k, place)
+		p.note = p.short
+		if p.off: p.hint = "Off. Tap to switch on"
+		elif p.on and p.steps >= 0 and not p.broken: p.hint = "Tap to tune"
+		var h := minf(92.0, (tall - GAP * (lines - 1.0)) / lines)
+		var b: Button = Tile.new(p, h) if many else Row.new(p, h)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		grid.add_child(_button(b, "part " + k, pick.bind(k)))
+	return grid
 
 
 # ---------- pieces that both share ----------
@@ -501,14 +526,14 @@ func _add_all(to: Control, what: Array) -> void:
 	for c in what: to.add_child(c)
 
 
-func _no_room() -> Control:
-	return _point("The %s head is all one piece. His own %s are gone, and no robotic ones fit." % [Data.parts[Game.worn.head].name, Data.slots[Game.slot].noun], false, 14)
-
-
 func _pros(k: String, size_: int) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	var p := Game.tuned(k)
+	if _built_in(k, Game.slot):
+		p = p.duplicate()
+		p.merge(Data.rules.built_in[Game.slot], true)
+		p.pro = p.pro % Data.parts[Game.worn.head].name
 	var con: String = Data.sided(p.con, Game.slot)
 	if Data.parts[k].power != p.power: con = con.replace("takes %d power" % int(Data.parts[k].power), "takes %d power" % int(p.power))
 	v.add_child(_point(Game.hud.in_words(Data.sided(p.pro, Game.slot), Game.slot), true, size_))
@@ -580,7 +605,7 @@ func _steps(k: String) -> Array: ## two steps of upgrades, and a choice between 
 	var out: Array = []
 	var now: Array = Game.tune.get(k, [])
 	var mine: bool = Game.owned[k]
-	var tall := 78.0 if _desk else 78.0 if _wide else 86.0
+	var tall := 78.0 if _desk or _wide else 92.0
 	for i in Data.tuning[k].size():
 		var row := _pair()
 		for id: String in Data.tuning[k][i]:
@@ -704,8 +729,10 @@ class Tag extends Button: ## a place on his body, and what he wears there
 		var tight := size.y < 50.0
 		var x := 9.0
 		var small := 13 if _big else 12
-		if not tight: Widgets.write(self, Vector2(x, 18 if _big else 16), _place, small, Widgets.INK if _on else Color("5d5668"))
+		if not tight: Widgets.write(self, Vector2(x, (18 if _big else 16) + (0.0 if _look.cond >= 0.0 else 4.0)), _place, small, Widgets.INK if _on else Color("5d5668"))
 		var y := 31.0 if _big else 27.0 if not tight else 17.0
+		var down := 0.0 if _look.cond >= 0.0 else 5.0 # without a bar under it, the name moves to the middle
+		y += down
 		var s := 24.0 if _big else 21.0
 		Widgets.picture(self, _look.icon, Rect2(x - 1, y - s / 2.0 + (2 if not _big else 2), s, s))
 		Widgets.write(self, Vector2(x + s + 4, y + (8 if _big else 7)), _look.name, 17 if _big else 15)
@@ -723,7 +750,7 @@ class Row extends Button: ## a part in the list on a big window
 
 	func _init(p: Dictionary, tall: float) -> void:
 		_p = p
-		custom_minimum_size.y = tall
+		custom_minimum_size.y = floorf(tall)
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		Widgets.paint(self, p.color if p.on else Color.WHITE if p.mine else Color("e6dac4"), 3, 12, 4)
 		if not p.mine: Widgets.flat(self)
@@ -737,7 +764,7 @@ class Row extends Button: ## a part in the list on a big window
 		var paper := Widgets.box(Color.WHITE if _p.on else _p.color if _p.mine else Color("d6c9b0"), 2, 9, 0)
 		draw_style_box(paper, chip)
 		Widgets.picture(self, _p.icon, chip.grow(-5), 1.0 if _p.mine else 0.6)
-		var under: String = _p.from if not _p.mine else "Switched off" if _p.off else "Broken" if _p.broken else _p.note if _p.note else "Bonus: %s" % _p.bonus if _p.bonus else ""
+		var under: String = _p.from if not _p.mine else _p.hint if _p.has("hint") else "Switched off" if _p.off else "Broken" if _p.broken else _p.note if _p.note else "Bonus: %s" % _p.bonus if _p.bonus else ""
 		var close := 2.0 if size.y < 44.0 else 0.0 # five parts leave less room for each
 		var y := middle + 6.0 if under == "" else middle - 4.0 + close
 		var x := 60.0
@@ -759,7 +786,7 @@ class Row extends Button: ## a part in the list on a big window
 			draw_string(Widgets.PLAIN, Vector2(right - 42, middle + 17 - close), "%d%%" % ceili(_p.cond), HORIZONTAL_ALIGNMENT_RIGHT, 42, 14, Widgets.INK)
 
 
-class Card extends Button: ## a part on a phone
+class Card extends Button: ## a part on a phone held sideways
 	var _p: Dictionary
 
 	func _init(p: Dictionary, tall: float) -> void:
@@ -806,6 +833,47 @@ class Card extends Button: ## a part on a phone
 		draw_multiline_string(Widgets.PLAIN, Vector2(5, y), t, HORIZONTAL_ALIGNMENT_CENTER, size.x - 10, size_, 3, color)
 
 
+class Tile extends Button: ## a part on a phone held upright, when there are too many for a row each
+	var _p: Dictionary
+
+	func _init(p: Dictionary, tall: float) -> void:
+		_p = p
+		custom_minimum_size = Vector2(66, floorf(tall))
+		Widgets.paint(self, p.color if p.on else Color.WHITE if p.mine else Color("e6dac4"), 3, 13, 4)
+		if not p.mine: Widgets.flat(self)
+
+	func _draw() -> void:
+		var ink: Color = Widgets.INK if _p.mine else Color("6b6472")
+		if _p.on: draw_style_box(Widgets.outline(Widgets.INK, 3, 10), Rect2(Vector2.ZERO, size).grow(-3))
+		var low := size.y < 82.0
+		var side := 11.0
+		var y := 9.0
+		Widgets.picture(self, _p.icon, Rect2(side - 1.0, y + 2.0, 27, 27), 1.0 if _p.mine else 0.6)
+		var x := side + 32.0
+		_fit(_p.name, x, y + 13.0, 15, ink)
+		if not _p.mine:
+			draw_multiline_string(Widgets.PLAIN, Vector2(x, y + 28.0), _p.from, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 6.0, 12, 3, ink)
+			return
+		if _p.power: Widgets.bolts(self, Vector2(x - 2.0, y + 16.0), _p.power, 0 if _p.off else _p.power, 17)
+		else: Widgets.write(self, Vector2(x, y + 30.0), "Free", 13, ink)
+		if _p.bonus: Widgets.gem(self, Vector2(size.x - side - 6.0, y + 25.0), 6)
+		y += 35.0 if low else 38.0
+		if _p.cond >= 0.0: Widgets.bar(self, Rect2(side, y, size.x - 2.0 * side, 8), _p.cond)
+		y += 21.0 if low else 24.0
+		var red := Color("b3202a")
+		if _p.off: _fit("Switch on", side, y, 12, red)
+		elif _p.broken: _fit("Broken", side, y, 12, red)
+		elif _p.on and _p.steps >= 0:
+			Widgets.write(self, Vector2(side, y), "Tune", 13, ink)
+			for i in 2: Widgets.dot(self, Vector2(size.x - side - 20.0 + i * 14.0, y - 4.5), i < _p.steps, 4.5)
+		elif _p.note: _fit(_p.short, side, y, 12, red)
+		if _p.on or _p.fresh: Widgets.pill(self, Vector2(size.x + 4, -8), ("Off" if _p.off else "On") if _p.on else "New", Widgets.INK if _p.on else Widgets.RED)
+
+	func _fit(t: String, x: float, y: float, size_: int, color: Color) -> void: ## smaller letters if it is too long
+		while size_ > 9 and Widgets.PLAIN.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > size.x - x - 8.0: size_ -= 1
+		Widgets.write(self, Vector2(x, y), t, size_, color)
+
+
 class Choice extends Button: ## one upgrade, or one of two copies of a part
 	var _name := ""
 	var _text := ""
@@ -826,9 +894,10 @@ class Choice extends Button: ## one upgrade, or one of two copies of a part
 	func _draw() -> void:
 		var ink: Color = Color("6b6472") if _off else Widgets.INK
 		if _on: draw_style_box(Widgets.outline(Widgets.INK, 3, 10), Rect2(Vector2.ZERO, size).grow(-3))
-		Widgets.write(self, Vector2(11, 21), _name, 16, ink)
-		draw_multiline_string(Widgets.PLAIN, Vector2(11, 37), _text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 18, 12, 2, ink)
-		Widgets.write(self, Vector2(11, size.y - 8), _foot, 12, Color("b3202a") if _short else ink if _on else Color("5d5668"))
+		var room := 3.0 if size.y > 88.0 else 0.0
+		Widgets.write(self, Vector2(12, 21 + room), _name, 16, ink)
+		draw_multiline_string(Widgets.PLAIN, Vector2(12, 37 + room), _text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 20, 12, 2, ink)
+		Widgets.write(self, Vector2(12, size.y - 9 - room), _foot, 12, Color("b3202a") if _short else ink if _on else Color("5d5668"))
 
 
 class Wires extends Control: ## a line from every tag to its place on his body

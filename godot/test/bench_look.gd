@@ -46,6 +46,7 @@ func _run() -> void:
 	if tag.begins_with("phone"):
 		hud.phone = true
 		hud.uses = "touch"
+		if root.size.y > root.size.x * 2: hud.notch.y = 53 # a tall phone has a hole for its camera at the top
 		hud.layout()
 	if a_part == "fight":
 		game.new_game()

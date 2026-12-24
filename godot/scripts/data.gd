@@ -52,6 +52,7 @@ func _init() -> void:
 			parts[k] = lists[s][k]
 			if not home.has(k): home[k] = s
 	for k in rules.words: parts[k].merge(rules.words[k], true)
+	for k in parts: parts[k].erase("closes") # only the browser game has parts that rule out others
 
 
 func starter(slot: String) -> String: ## what he has there without any robotic part

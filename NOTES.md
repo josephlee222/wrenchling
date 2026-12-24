@@ -289,7 +289,7 @@ Done:
 - **A human part never comes back** (only in this version, the game in `site/` keeps the old rule). Its data is in `godot/data/rules.json`, which the exporter does not touch.
   - `Game.gone` holds the places whose human part he has given up. `Game.choices()` leaves the human part out there. `Game.plan()` says what putting a part on would do, and `wear_all()` does it.
   - The first time a place is replaced, the workbench says what is lost and the red button has to be held for a second. After that, robotic parts swap with one tap.
-  - The Breaker head ends eyes and ears for good.
+  - The Breaker head costs him his own eyes and ears as well. (Until version 0.7 it also left no room for robotic ones.)
   - Not enough power: a part is switched off (`Game.idle`) instead of taken off. It uses no power and works like a plain human part. The player can switch parts off and on too (X on a keyboard and on a gamepad).
   - A broken part keeps its weak punch or its slow run until it is repaired.
   - One robotic arm can't move to the other side if that leaves an empty place. Two robotic arms change sides.
@@ -314,8 +314,8 @@ Done:
 - The whole scrapyard: four yards, three side rooms, the dark depot, every gate, crate, find and container, robots that notice him, the ambush, the boss at the quay, and the way out. "Enter the scrapyard" on the title, with a saved game of its own (`user://yard.json`).
 - `tools/export.js yard` carries over the models (`models/scrapyard.glb` in 18 pieces, `models/things.glb`) and all data (`data/yard.json`). The code is new: `terrain.gd` (where he can walk), `thing.gd` (what he can hit), `yard.gd` (robots, finds, goals, saves), `shelter.gd` (roofs that turn to glass), `life.gd` (gulls, chimney smoke, blinking lamps, washing, wind turbines; also used at the quay).
 - What differs from the browser game is data, under `yard` in `data/rules.json`:
-  - The jammed shutter also gives way to a Breaker arm (a tenth of its damage counts, about three seconds of smashing). In the browser game only the Breaker head opens it. With permanent parts that would have cost him his eyes and ears for good, only to see one room.
-  - The list of goals follows from that: the shutter and the depot first, the Swift ears and the Tracker eyes last. If his head has no place for them, he isn't sent there.
+  - The jammed shutter also gives way to a Breaker arm (a tenth of its damage counts, about three seconds of smashing). In the browser game only the Breaker head opens it. With permanent parts that would have cost him his own head, eyes and ears, only to see one room.
+  - The list of goals follows from that: the shutter and the depot first, the Swift ears and the Tracker eyes last.
 - Volt eyes glow through walls and see in the dark, Swift ears hear buried things. The glow uses the stencil buffer: he and the robots mark where they are drawn (`toon_front.gdshader`), and the glow stays off those spots (`glow.gdshader`).
 - Looking round: mouse, a drag on the right half of the phone, or the right stick. The workbench is a button, E, or B on a gamepad.
 - A shut gate no longer ends up between the camera and him. In the browser game it can.
@@ -358,6 +358,26 @@ The director said yes. Since then `main` holds the Godot version and https://wre
 
 - On a device that has the first game: open it, wait for "New version", tap it. If it doesn't come, switch to another app and back. The saves come along.
 - To go back: copy `deploy/first.Dockerfile` over `Dockerfile` on `main`. Every device gets the first game again as an update, with the saves it had before the switch.
+
+## Version 0.7: more room on a phone, and parts that all fit (25 December 2026)
+
+Asked by the director after playing on his phone: "The UI is a bit cramped on my phone", and can all current and future robotic parts be completely interchangeable.
+
+Done:
+- **Every robotic part goes with every other one.** No part can rule out another in this version: `data.gd` drops the browser game's `closes`. A robotic head has simple eyes and ears of its own instead (`brings` in `data/rules.json`). They are free, show as "Built in", and any robotic pair can take their place and make way for them again. `mount` says where robotic eyes and ears sit on that head.
+  - Old saves: robotic eyes or ears that were hidden under a Breaker head work again. If that is more than his power allows, they are switched off first.
+  - `test/fits.gd` puts on every combination in two orders. It reads the lists, so a new part is tested as soon as it is in the data.
+- The workbench on an upright phone: the panel stays clear of the edges of the screen, up to three parts get a wide row each, more stand side by side in two rows (`Row` and `Tile` in `bench.gd`), and the buttons are taller.
+- Other phone screens: more space round the title, under the buttons of a fight and between the bars at the top. The hint no longer shows behind the pause panel. The screen's own margin at the bottom counts too (`hud.foot`).
+- Fixed: at the workbench the camera was moved down to make room for the panel. On shorter phones it sank into the ground, and the boy was gone. It now stays where it is and only shifts the picture (`view.gd`).
+
+Checked by script: every combination of robotic parts (48, in two orders), 4,913 of 4,913 moments in the scripted fights and 595 of 595 in the walks as in the browser game, the scrapyard from start to finish, saves, and all controls. Pictures of the workbench at five sizes, the other phone screens at three (`test/phone_look.gd`), and robotic eyes and ears on the Breaker head (`test/heads_look.gd`).
+
+Not checked: a real phone. Only a playtest can say whether it is roomy enough.
+
+Known: his own head, eyes, ears, arms and legs still never come back. There is one of each robotic part, so he can't wear two Breaker arms.
+
+Next: the first chapter of the story with the rail hub (a proposal in the concept doc).
 
 ## Putting a new version online
 
@@ -444,9 +464,10 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node offline.j
 - Worn robotic parts are human-scaled (24 December 2026).
 - Mechanics are modular and data-driven, so new parts and robots are mostly data (24 December 2026).
 - Power limit is 3, as in the concept doc: Swift costs 1, Breaker costs 2. Each of the two batteries hidden in the scrapyard adds 1.
-- A robotic head is one piece and can't hold robotic eyes or ears, as in the concept doc (24 December 2026).
+- In the first browser game a robotic head is one piece and can't hold robotic eyes or ears (24 December 2026). No longer so, see the last line.
 - Upgrades can always be undone for the full price, so trying things out never costs anything (24 December 2026).
 - Set-ups need no extra button on the fight screen (24 December 2026).
 - In the Godot version robotic upgrades are permanent: a human part can't come back once it is replaced. One robotic part can still be swapped for another. Both decided by the director (24 December 2026).
 - In the Godot version a Breaker arm also opens the jammed shutter: a proposal, still open to change (24 December 2026).
-- Holding a button to confirm, trying a part first, switching parts off, and the Breaker head ending eyes and ears for good are proposals, still open to change (24 December 2026).
+- Holding a button to confirm, trying a part first, and switching parts off are proposals, still open to change (24 December 2026).
+- All robotic parts, now and later, go with one another. Asked by the director (25 December 2026). Read as: any part for a place goes with any part in the other places. A part still only fits its own kind of place.
