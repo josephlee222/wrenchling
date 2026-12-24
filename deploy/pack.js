@@ -8,7 +8,7 @@ const list = (dir, at = '') => fs.readdirSync(path.join(dir, at), { withFileType
 const read = f => fs.readFileSync(path.join(out, f)), write = (f, data) => fs.writeFileSync(path.join(out, f), data);
 
 fs.rmSync(out, { recursive: true, force: true }); fs.cpSync(site, out, { recursive: true });
-const names = list(site).filter(f => !f.endsWith('.txt')); // the licences are published, but a phone has no need to keep them
+const names = list(site).filter(f => !/(licen[cs]e|ofl)[^/]*\.txt$/i.test(f)); // the licences are published, but a phone has no need to keep them
 
 // Cloudflare tells browsers to keep scripts, styles and pictures for a month. So every link gets the start of the
 // file's fingerprint added: a changed file has a new address, and an old copy is never mixed in with new ones.

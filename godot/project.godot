@@ -1,0 +1,63 @@
+; Wrenchling, the first fight in Godot 4.8. Open this folder in the Godot editor to look around.
+config_version=5
+
+[application]
+
+config/name="Wrenchling Godot trial"
+config/version="0.1"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.953, 0.69, 0.533, 1)
+boot_splash/image="res://icon.png"
+config/icon="res://icon.png"
+
+[autoload]
+
+Data="*res://scripts/data.gd"
+Sound="*res://scripts/sound.gd"
+Game="*res://scripts/game.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/handheld/orientation=6
+window/stretch/aspect="expand"
+
+[editor]
+
+; as binary, the scene comes out a little different every time, see tools/steady.gd
+export/convert_text_resources_to_binary=false
+
+[importer_defaults]
+
+scene={
+"gltf/texture_map_mode": 0,
+"import_script/path": "res://scripts/import_model.gd",
+"meshes/ensure_tangents": false,
+"meshes/light_baking": 0
+}
+texture={
+"compress/mode": 0,
+"mipmaps/generate": true,
+"detect_3d/compress_to": 0
+}
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.mobile=1
+anti_aliasing/quality/msaa_3d.web=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+environment/defaults/default_clear_color=Color(0.953, 0.69, 0.533, 1)

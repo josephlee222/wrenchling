@@ -202,11 +202,168 @@ Known gaps:
 - No game controllers. Keys can't be changed in the game, only in `data/controls.js`.
 - The phone and the PC each keep their own save.
 
+## Godot trial: the first fight (24 December 2026)
+
+A side project in `godot/`, to help decide whether to move to a game engine. It is not the game: `site/` and https://wrench.cat2.link are untouched by it.
+
+Done:
+- The Loader fight in Godot 4.8: every attack, all four limbs to tear off or smash, finisher, a small workbench (Breaker arm, legs and head), repairs, saves, pause, and tougher repeats.
+- Controls: touch, the same mouse and keys as step 11, and a gamepad.
+- Models, textures, sounds, icons and numbers are not remade. `node godot/tools/export.js` opens the browser game and carries them over, so a change in `site/` can be carried over again.
+- Versions: a browser page, an Android app (35 MB) and a Windows program (108 MB, 46 MB zipped). `godot/tools/build.sh` makes all three.
+
+Checked by script: the same six scripted fights give the same result in both versions at 418 of 418 moments (`godot --headless --path godot --script res://test/parity.gd`). Touch, mouse, keys and gamepad (`test/input.gd`). Pictures of a fight, upright and sideways (`test/look.gd`).
+
+Not checked: a real phone, a real PC, how it feels, how fast it runs, sound by ear.
+
+Left out on purpose: other robots and parts, set-ups, tuning, clean-tear bonuses, the scrapyard, looking around with the mouse, chimney smoke and blinking lamps.
+
+Known gaps and lessons:
+- All three versions use Godot's Compatibility renderer, the only one that could be looked at where this was built. It adds sunlight in screen colours, which `shaders/colour.gdshaderinc` and `toon.gdshaderinc` make up for. The faster Forward+ and Mobile renderers are prepared in the shaders but have never been seen.
+- The browser version downloads about 44 MB. The whole browser game is 1.8 MB.
+- The game's data file is sent as text (`game.txt`), because Claude's page viewer refuses Godot's own file type.
+- The Android app is signed with a test key. An update must use the same key, or the phone asks to remove the old one first.
+- Import the project once (`godot --headless --path godot --import`) after running the exporter.
+
+Next: decided, see below.
+
+## Moving to Godot (decided 24 December 2026)
+
+The whole game moves to Godot, in `godot/`. Until the switch, `site/` and https://wrench.cat2.link stayed as they were. The move goes in five steps, each one playable:
+
+1. The practice fights with the Loader, the Courier and the Welder, and all their parts. **Done.**
+2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears. **Done.**
+3. The Foreman and the Magnet arm, and the new rule that a human part never comes back. **Done.**
+4. The scrapyard, with darkness, hearing and glow through walls. **Done.**
+5. What is left: offline play and updates in the browser, old saves. **Done.** Then the switch. **Done.**
+
+### Move, step 1: the practice fights
+
+Done:
+- The Courier and the Welder with every attack, and fights 1 to 7. After fight 7 they start again from an earlier one, tougher each time.
+- Up to three robots at once. Tap another robot to go for it, or press Q, D-pad right or the right stick.
+- Swift, Volt and Breaker parts for arms, legs, head, eyes and ears, and the Tracker eyes after fight 5. Tracker eyes mark weak spots, Swift ears show where an attack comes from.
+- A workbench with six places on his body, the parts that fit there, power, wear, repair, and who is next.
+- "Skip this fight" on the pause screen.
+
+Checked by script: 21 scripted fights give the same result as the browser game at 2,219 of 2,219 moments (`godot --headless --path godot --script res://test/parity.gd`, names after `--` pick single fights). Touch, mouse, keys and gamepad, three robots and the workbench (`test/input.gd`). Pictures of both robots' attacks and of the workbench, upright and sideways (`test/look.gd`). The browser version starts and runs in a test browser.
+
+Playtest, 24 December 2026: smooth on the PC and on the phone.
+
+Known gaps:
+- Volt eyes do little in the practice fights, because glow through walls and darkness come with the scrapyard. Swift ears can't hear buried things yet, for the same reason.
+
+Lessons:
+- After running the exporter, import the project once. The importer defaults in `project.godot` give every new model the right materials.
+- The noise sounds come out slightly different at each export. Put back the ones that didn't really change (`git checkout`).
+- Raise `version/code` in `export_presets.cfg` for every Android app that is handed over.
+
+### Move, step 2: the full workbench
+
+Done:
+- A new workbench (`godot/scripts/bench.gd`). The PC version was asked for after the first playtest: the old one was a small panel with places and parts mixed in one grid.
+  - On a big window: the boy with his six places around him, and a list on the right that uses the full height. Resting the mouse on a part shows what it does and its upgrades before he wears it. Keys 1 to 6 and a click on his body choose a place, R repairs. On a gamepad: LB and RB change the place, the D-pad moves, A picks, Y repairs.
+  - On a phone, and in a small window: the same places around him, and cards below or beside him. A tap on a part he already wears opens its upgrades.
+- Tuning: two steps for each robotic part, one of two in each, 20 and 35 scrap. Swapping is free and undoing gives all the scrap back.
+- Set-ups: Shatter (freeze, then a slam or a headbutt) and Short circuit (four cuts, then a zap). The button that finishes one glows. The pause screen and the workbench list the ones he can do now.
+- Clean tears: the button turns blue, and the part comes with a bonus. With two copies he picks which to keep.
+- A on a gamepad now presses buttons on every screen. Godot leaves that out, so it did not work in step 1.
+
+Checked by script: 29 scripted fights give the same result as the browser game at 3,168 of 3,168 moments (`test/parity.gd`). The workbench with mouse, keys, gamepad and touch (`test/input.gd`). Pictures of the workbench and the set-ups at PC size, phone size and sideways (`test/bench_look.gd`). The browser version starts and runs in a test browser.
+
+Not checked: the new versions on a real phone or as a Windows program, how they feel, how fast they run, sound by ear.
+
+Known gaps:
+- None that step 3 has not closed.
+
+Lessons:
+- Numbers have to be the same on both sides to the last digit. A sum such as .117 comes out a hair different in JavaScript, and an attack then starts one frame later. The exporter now rounds to nine decimals and plays its fights with the rounded numbers. That was the cause of the odd "swift" fight in step 1.
+- `draw_texture_rect` does not keep a picture loaded. `Widgets.picture()` does.
+- After `queue_free()` the children of a panel still exist until the frame ends, and do not say that they are on their way out. `Bench.buttons()` leaves them out.
+
+### Move, step 3: the Foreman, the Magnet arm and permanent parts
+
+Done:
+- Fight 8, the Foreman (`godot/scripts/giant.gd`, built on `robot.gd`): walks in as the sleeping crane from the quay, breakable front legs, three phases, six attacks (the magnet barrage gets longer), the magnet that drags robotic parts, and the magnet to tear off at the end. "Skip to the boss" on the pause screen.
+- The Magnet arm: pulls light robots in, pulls him to heavy ones, tears loose limbs from far away. Set-ups Throw and Shred.
+- **A human part never comes back** (only in this version, the game in `site/` keeps the old rule). Its data is in `godot/data/rules.json`, which the exporter does not touch.
+  - `Game.gone` holds the places whose human part he has given up. `Game.choices()` leaves the human part out there. `Game.plan()` says what putting a part on would do, and `wear_all()` does it.
+  - The first time a place is replaced, the workbench says what is lost and the red button has to be held for a second. After that, robotic parts swap with one tap.
+  - The Breaker head ends eyes and ears for good.
+  - Not enough power: a part is switched off (`Game.idle`) instead of taken off. It uses no power and works like a plain human part. The player can switch parts off and on too (X on a keyboard and on a gamepad).
+  - A broken part keeps its weak punch or its slow run until it is repaired.
+  - One robotic arm can't move to the other side if that leaves an empty place. Two robotic arms change sides.
+  - "Try it first": a short fight against a Loader with the part on. Everything is put back afterwards (`Game.try_on`, `try_done`).
+  - Saves from before the rule: what is human when the save loads still counts as human.
+- A gamepad and the arrow keys now get from the parts list to the upgrades on the PC workbench. Before, the upgrades disappeared as the focus reached them.
+
+Checked by script: 42 scripted fights give the same result as the browser game at 4,913 of 4,913 moments. The permanent rule, trying a part, switching off, older saves, and all controls (`test/input.gd`). Pictures of the workbench at four sizes (`test/bench_look.gd`) and of the Foreman and the Magnet arm at two (`test/boss_look.gd`). The browser version starts and runs in a test browser.
+
+Not checked: the new versions on a real phone or as a Windows program, how they feel, how fast they run, sound by ear.
+
+Known gaps:
+- Volt eyes and Swift ears still wait for the scrapyard to be fully useful.
+- The scrapyard's gates need certain arms. Switching a part off makes sure the power limit can't lock him out. Check that route in step 4.
+
+Lessons:
+- `foreman-stand` and similar fights must not sit on a knife edge (two feet at the same distance), or the two versions pick differently.
+
+### Move, step 4: the scrapyard
+
+Done:
+- The whole scrapyard: four yards, three side rooms, the dark depot, every gate, crate, find and container, robots that notice him, the ambush, the boss at the quay, and the way out. "Enter the scrapyard" on the title, with a saved game of its own (`user://yard.json`).
+- `tools/export.js yard` carries over the models (`models/scrapyard.glb` in 18 pieces, `models/things.glb`) and all data (`data/yard.json`). The code is new: `terrain.gd` (where he can walk), `thing.gd` (what he can hit), `yard.gd` (robots, finds, goals, saves), `shelter.gd` (roofs that turn to glass), `life.gd` (gulls, chimney smoke, blinking lamps, washing, wind turbines; also used at the quay).
+- What differs from the browser game is data, under `yard` in `data/rules.json`:
+  - The jammed shutter also gives way to a Breaker arm (a tenth of its damage counts, about three seconds of smashing). In the browser game only the Breaker head opens it. With permanent parts that would have cost him his eyes and ears for good, only to see one room.
+  - The list of goals follows from that: the shutter and the depot first, the Swift ears and the Tracker eyes last. If his head has no place for them, he isn't sent there.
+- Volt eyes glow through walls and see in the dark, Swift ears hear buried things. The glow uses the stencil buffer: he and the robots mark where they are drawn (`toon_front.gdshader`), and the glow stays off those spots (`glow.gdshader`).
+- Looking round: mouse, a drag on the right half of the phone, or the right stick. The workbench is a button, E, or B on a gamepad.
+- A shut gate no longer ends up between the camera and him. In the browser game it can.
+- "Try it first" works from the workbenches in the yard and comes back to the same one.
+
+Checked by script: 9 scripted walks give the same result as the browser game at 595 of 595 moments (`test/walks.gd`, data from `tools/export.js walks`), and the 42 fights still do at 4,913 of 4,913. A scripted player finishes the whole route with only his arms replaced, goes back for the depot, and the saved game loads the same (`test/yard.gd`: `route`, `rules`, `wander`). All controls (`test/input.gd`). Pictures at phone and PC size (`test/yard_look.gd`). The browser version starts and enters the scrapyard in a test browser.
+
+Not checked: a real phone or PC, how it feels, how fast it runs, sound by ear. At most about 320,000 triangles are in view, about as many as in the browser game, and shadows add up to 143,000.
+
+Known gaps:
+- The first time he enters the scrapyard, everything for it is loaded at once. On a phone that may take a moment. Since step 5 the screen says so.
+
+Lessons:
+- Two test programs at the same time share the saved games. Run the ones that save one after another.
+- An untyped `return f()` stops with an error if f gives nothing back.
+
+### Move, step 5: offline play, updates, old saves
+
+Done:
+- **Old saves.** The first time the Godot version runs at an address where the first browser game was played, it takes over its practice fights, its scrapyard and the mouse speed (`godot/scripts/page.gd`, `bring_saves`). It never writes over a save of its own, and it leaves the old ones alone. What is robotic in the old save has no human part any more; what is human still counts as human. The Android app and the Windows program can't read a browser's saves.
+- **Offline play and new versions in the browser.** The title shows "Ready to play offline", "New version: tap to update" and "Add to home screen". The page's half is `godot/tools/web/offline.js`, the game's half is `page.gd`. `deploy/pack.js` and `deploy/sw.js` are the same as for the first game. New in `sw.js`: a file that did not change is not downloaded again, so an update that leaves the engine alone skips its 9.6 MB. On the first visit the page hands the two big files to the saved copy, so nothing is downloaded twice.
+- **The server recipe**, `Dockerfile`: gets Godot (checked by fingerprint, Intel or ARM), imports and exports the game, packs it, and squeezes the big files once.
+- The same source always gives the same files (`godot/tools/steady.gd`). Without that, every rebuild would have been offered as an 18 MB update.
+- "Opening the scrapyard…" on the screen while it loads the first time.
+- Mouse speed (1 to 9) and full screen on the pause screen, F11 on Windows. Sound, mouse speed, frame rate and full screen are remembered (`godot/scripts/prefs.gd`, `user://settings.json`). The frame rate is hidden until it is switched on.
+- The pause screen fits a phone held sideways. Before, its last buttons were off the screen.
+
+Checked by script: old saves, broken saves and settings (`godot/test/saves.gd`). In a test browser, with a server that can be switched off: offline play, updates, a spoiled download, taking over from the first game with its saves, and going back to it (`node godot_site.js` in `test/`, after `godot/tools/build.sh Browser`). The server recipe, built and played offline from its own nginx. The fights (4,913 of 4,913 moments), the walks (595 of 595), the scrapyard and all controls once more.
+
+Not checked: a real phone or PC, the recipe on the real server, Cloudflare in front of it.
+
+Known gaps:
+- The first download is about 28 MB. The first browser game was under 2 MB. After that it comes from the saved copy.
+- The first browser game only hears of a new version when the browser looks for one. In the test browser it did so after switching away and back. The Godot version asks each time it starts.
+- The project is still called "Wrenchling Godot trial" inside, and that name is part of where Godot keeps the saves. To change it, keep the folder with `application/config/custom_user_dir_name`.
+
+### The switch (24 December 2026)
+
+The director said yes. Since then `main` holds the Godot version and https://wrench.cat2.link serves it.
+
+- On a device that has the first game: open it, wait for "New version", tap it. If it doesn't come, switch to another app and back. The saves come along.
+- To go back: copy `deploy/first.Dockerfile` over `Dockerfile` on `main`. Every device gets the first game again as an update, with the saves it had before the switch.
+
 ## Putting a new version online
 
-- Push to `main` on GitHub. Coolify rebuilds the site from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and `node deploy/pack.js` prints the version of the code you have.
-- Nothing needs a version number by hand. `deploy/pack.js` lists every file in `site/`, so new files are saved for offline play without any extra step.
-- Load nothing from other sites, or offline play breaks. `node offline.js` in `test/` checks this.
+- Push to `main` on GitHub. Coolify builds the Godot version from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and the build log prints the same one. A version built on another computer can get another number.
+- Nothing needs a version number by hand. `deploy/pack.js` lists every file of the build, so new files are saved for offline play without any extra step.
+- Load nothing from other sites, or offline play breaks. `node godot_site.js` in `test/` checks this, after `godot/tools/build.sh Browser`. `node offline.js` does the same for the first game.
 - A kanji the game has not used before needs `deploy/fonts.py` run again. `node offline.js fonts` says so.
 
 ## Files
@@ -247,6 +404,8 @@ Known gaps:
 - `deploy/pack.js`: makes the published folder; `deploy/sw.js`: the part that answers when there is no connection; `deploy/nginx.conf` and `Dockerfile`: the web server
 - `deploy/icons.js` draws the icons from the boy's model, `deploy/fonts.py` cuts the fonts down
 - `test/`: scripts that play the game in a headless browser
+- `Dockerfile`, `deploy/get_godot.py`: the server recipe for the Godot version, and the part that downloads Godot. `deploy/first.Dockerfile`: the recipe for the first game
+- `godot/tools/page.html`, `godot/tools/web/`: the page around the Godot version, its icons, licences and offline play
 
 ## Adding things
 
@@ -288,3 +447,6 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node offline.j
 - A robotic head is one piece and can't hold robotic eyes or ears, as in the concept doc (24 December 2026).
 - Upgrades can always be undone for the full price, so trying things out never costs anything (24 December 2026).
 - Set-ups need no extra button on the fight screen (24 December 2026).
+- In the Godot version robotic upgrades are permanent: a human part can't come back once it is replaced. One robotic part can still be swapped for another. Both decided by the director (24 December 2026).
+- In the Godot version a Breaker arm also opens the jammed shutter: a proposal, still open to change (24 December 2026).
+- Holding a button to confirm, trying a part first, switching parts off, and the Breaker head ending eyes and ears for good are proposals, still open to change (24 December 2026).

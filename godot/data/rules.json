@@ -1,0 +1,32 @@
+{
+ "about": "Rules that only this version has. Everything it shares with the browser game is in game.json, which tools/export.js writes.",
+ "hold": 1.0,
+ "plain": {"L": "fist", "R": "fist", "icon": "fist"},
+ "gone": {
+  "head": "His own head costs no power, and it is the only one that can hold robotic eyes and ears.",
+  "eyes": "His own eyes cost no power.",
+  "ears": "His own ears cost no power.",
+  "R": "His own right arm costs no power, heals him a little in fights, and every third swing of his wrench is heavy.",
+  "L": "His own left arm costs no power and heals him a little in fights.",
+  "legs": "Both of his own legs go at once. They cost no power and heal him a little in fights."
+ },
+ "words": {
+  "breakerHead": {"con": "Ends his eyes and ears for good. Robotic ones don't fit either."}
+ },
+ "tips": [
+  "A human part never comes back once it is replaced. Try a robotic one first at the workbench.",
+  "Not enough power? Switch a robotic part off at the workbench. It then works like a plain human one."
+ ],
+ "try_robot": "loader",
+ "yard": {
+  "about": "What differs in the scrapyard. kinds: merged into the ones in yard.json. For the arm of a kind, a number says how much of the damage counts. goals: the order, by what they wait for. One that differs is written out.",
+  "kinds": {
+   "shutter": {"arm": {"breakerHead": 1, "breaker": 0.1}, "hint": "A jammed shutter. A Breaker arm could beat it down, or a Breaker head in one go.", "say": "It only rattles. This needs a Breaker arm or head."}
+  },
+  "goals": ["breaker", "wall", "swift", "cables", "volt", "gate", "boss", "done",
+   {"until": "shutter", "text": "Fit the Breaker arm, then beat down the jammed shutter in the home yard.", "wear": "breaker", "at": [-14.9, 90.2]},
+   {"until": "battery2", "text": "Look round the dark depot behind the shutter.", "at": [0, 88]},
+   "swiftEars", "voltEyes",
+   {"until": "trackerEyes", "text": "Things are buried in the yards. Swift ears can hear them, but his own ears never come back.", "wear": "swiftEars"}]
+ }
+}

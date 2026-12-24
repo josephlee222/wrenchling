@@ -4,3 +4,5 @@ shots/
 three.js
 a.js
 dist/
+.godot/
+build/
