@@ -6,14 +6,13 @@ const glowMat = c => new THREE.MeshBasicMaterial({ color: c });
 const bitsOf = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
 const shape = (g, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
 
-function breakerHead(mat, B) { // the Loader's cab, cut down to fit a boy. He keeps his goggles
-  const b = new Builder().rb(.48, .38, .42, .085, COL.orange, 0, .27, -.01).rb(.4, .17, .06, .03, COL.black, 0, .25, .195).rb(.34, .13, .3, .045, COL.dark, 0, .075, .055).rb(.56, .15, .5, .045, COL.orangeDark, 0, .42, .015);
-  for (let i = -2; i < 3; i++) b.box(.052, .1, .02, i % 2 ? COL.black : COL.yellow, i * .095, .42, .263, 0, 0, -.35);
-  for (let i = -1; i < 2; i++) b.box(.05, .07, .02, COL.steel, i * .085, .075, .21);
-  for (const s of [-1, 1]) b.cyl(.085, .085, .06, COL.dark, s * .255, .25, -.01, 0, 0, Math.PI / 2).cyl(.05, .05, .08, COL.steel, s * .262, .25, -.01, 0, 0, Math.PI / 2).cyl(.07, .07, .07, COL.steel, s * .09, .515, .13, 1.1, 0, 0).cyl(.05, .05, .08, COL.teal, s * .09, .518, .135, 1.1, 0, 0);
-  b.cyl(.014, .014, .2, COL.steel, .19, .57, -.12).sph(.036, COL.red, .19, .68, -.12);
-  const eyes = B.lamps = bitsOf(...[-1, 1].map(s => shape(new THREE.CylinderGeometry(.047, .047, .03, 16), glowMat(0xffe08a), s * .095, 0, 0, Math.PI / 2))); eyes.position.set(0, .255, .225);
-  return bitsOf(b.mesh(mat, inkThin), eyes);
+function breakerHead(mat, B) { // the Loader's head, cut down to fit a boy. He keeps his goggles
+  const b = new Builder().pl(.47, .33, .42, .06, COL.orange, 0, .27, -.015, { top: [.94, .92], low: [.92, .94] }).pl(.41, .15, .06, .025, COL.black, 0, .25, .2).pl(.35, .13, .31, .035, COL.dark, 0, .075, .055, { low: [.84, .9] }).pl(.56, .12, .27, .03, COL.orangeDark, 0, .405, .13, { rx: .1 }).paint(stripes(.5, .08, 6), COL.yellow, 0, .402, .2715, 0, .1).cyl(.075, .085, .08, COL.black, 0, .0, 0);
+  for (let i = -2; i < 3; i++) b.pl(.044, .075, .03, .009, COL.steel, i * .062, .078, .215);
+  for (const s of [-1, 1]) b.hub(s * .25, .25, -.02, .078, .065, COL.dark, s).cyl(.066, .066, .07, COL.steel, s * .09, .47, .06, 1.1, 0, 0).cyl(.048, .048, .08, COL.lens, s * .09, .473, .065, 1.1, 0, 0).bolt(s * .2, .443, -.1, .018, { rx: 0 }).pl(.04, .13, .1, .012, COL.orangeLite, s * .225, .33, -.13);
+  b.rod([.19, .42, -.13], [.19, .66, -.15], .012, COL.steel, .009, 6).sph(.034, COL.red, .19, .68, -.15).pl(.3, .2, .05, .02, COL.dark, 0, .24, -.225).paint(chips(.4, .22, 6, 78, .022), COL.steel, 0, .3, -.2165, Math.PI); for (let i = 0; i < 3; i++) b.pl(.24, .018, .03, .005, COL.steel, 0, .3 - i * .055, -.25);
+  const eyes = B.lamps = bitsOf(...[-1, 1].map(s => shape(new THREE.CylinderGeometry(.047, .047, .03, 16), glowMat(0xffe08a), s * .095, 0, 0, Math.PI / 2))); eyes.position.set(0, .255, .23);
+  for (const s of [-1, 1]) b.add(ringed(.054, .01, 14, 4), COL.steel, s * .095, .255, .234); return bitsOf(b.mesh(mat, inkThin), eyes);
 }
 
 const ringOf = (n, wide, r, f) => { for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * wide; f(Math.sin(a) * r, Math.cos(a) * r, a); } }; // pieces side by side round the front of his head
@@ -29,6 +28,5 @@ function trackerEyes(mat) { // two dark green lenses. His left one is longer, an
   return bitsOf(b.mesh(mat, inkThin), ...lit);
 }
 function swiftEars(mat) { // the fins from the Courier's helmet
-  const b = new Builder(); for (const s of [-1, 1]) b.cyl(.086, .076, .06, COL.white, s * .282, .225, 0, 0, 0, s * -Math.PI / 2).cyl(.056, .056, .07, COL.teal, s * .287, .225, 0, 0, 0, Math.PI / 2).cone(.045, .42, COL.white, s * .37, .4, -.07, -.42, 0, s * -.46).cone(.03, .27, COL.teal, s * .375, .3, -.12, -.95, 0, s * -.5);
-  return bitsOf(b.mesh(mat, inkThin));
+  const b = new Builder(); for (const s of [-1, 1]) swiftFin(b, s, .282, .225, 0, { out: .42, k: .84 }); return bitsOf(b.mesh(mat, inkThin));
 }

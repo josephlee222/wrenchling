@@ -1,4 +1,4 @@
-// Every arm the boy can wear. To add one: write its look in art.js, its moves in moves.js, then an entry here.
+// Every arm the boy can wear. To add one: write its look in art-parts.js, its moves in moves.js, then an entry here.
 // Nothing else needs to change: the buttons, workbench, repairs, finishers and saves all read this list.
 'use strict';
 const ARMS = {

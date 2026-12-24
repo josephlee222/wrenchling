@@ -114,6 +114,17 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - His joints are exactly where they were, so every robotic part and every move still fits. Practice fights are identical over 224 checkpoints.
 - He is about 20,000 triangles instead of 7,000. The busiest view of the scrapyard went from about 200,000 to 225,000. Not measured on a phone.
 
+## Step 7.2: better models for the robots (24 December 2026)
+
+- All four robots are rebuilt in the same style as the boy, from metal plates with cut edges, pistons, hoses, bolts, warning stripes and paint knocked off the corners.
+- Loader: a front like an old lorry with a grille and two lamps, an orange head with one round lens, bent exhausts and proper steel fists.
+- Courier: a rider's helmet with fins, a chest plate, backpack straps and a parcel box.
+- Welder: a power transformer on real tracks, with coils, insulators, a gauge and gas bottles.
+- Foreman: an open lattice boom, angry brows over two lamps, loudspeakers, a site helmet with a lamp, pistons in every leg.
+- The arms, legs, head and ears the boy tears off are built from the same pieces, at the same human size as before.
+- Every joint is where it was (`joints.js`; only the Welder's wheels moved, by 3 cm). Practice fights with all four robots are identical over 448 checkpoints.
+- Triangles: Loader 13,000 (was 5,000), Courier 12,000 (was 6,000), Welder 17,000 (was 13,000), Foreman 18,000 (was 9,000). The busiest view of the scrapyard went from about 225,000 to 245,000 (280,000 with Volt eyes). Not measured on a phone.
+
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
@@ -128,7 +139,10 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - `site/data/yard.js`: the scrapyard: yards, roads, gates, containers, robots, things to find, goals. The top of the file explains every entry
 - `site/yard.js`: exploring: walking, climbing, gates, crates, robots that notice you, goals, workbenches, its save
 - `site/art-yard.js`: how the yards, gates, containers and finds look, and the shape you can walk in
-- `site/art.js`: colours, the toon look, robots, robotic arms and legs, and the scrapyard, all built in code
+- `site/art.js`: colours, the toon look, his scarf and the scrapyard, all built in code
+- `site/art-shapes.js`: the shapes that the boy and the robots are built from: soft forms, metal plates, pistons, hoses, bolts, stripes and chipped paint
+- `site/art-parts.js`: robotic arms and legs, for the robots and for the boy
+- `site/art-robots.js`: the Loader, the Courier and the Welder
 - `site/art-boy.js`: the boy himself, his clothes, his faces and his wrench
 - `site/art-head.js`: his robotic heads, eyes and ears
 - `site/senses.js`: glowing through walls, weak spots, attack arrows, hearing and the dark
@@ -140,14 +154,14 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 ## Adding things
 
-- New arm: write a model builder in `art.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
-- New legs: a model builder in `art.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
+- New arm: write a model builder in `art-parts.js` that returns `{ arm, fore, tip }` with the elbow at `ELBOW` and the hand near `HAND`, then add an entry in `data/arms.js` and its attacks in `data/moves.js`. The workbench, buttons and power limit pick it up.
+- New legs: a model builder in `art-parts.js` that returns `{ leg, shin }`, then an entry in `data/legs.js`.
 - New head, eyes or ears: a model builder in `art-head.js`, then an entry in `data/heads.js`. `sees`, `dark`, `weak`, `hears` and `warns` work on any part in any place, so a new part can mix them without code. `use` gives a head a button with an attack from `data/moves.js`, and `closes` says which places it leaves no room for.
 - Something hidden: an entry in `finds` with `inside: true`, and `hides` on the crate or buried spot it is in, both in `data/yard.js`.
 - New place on the body: its own list of parts, then a line in `SLOTS` in `data/parts.js`, which also says where its tag goes on the workbench (three a side fit on a small phone) and how he poses for it. The workbench, saves, repairs and power limit follow.
 - New look on his face: an entry in `FACES` in `art-boy.js`, then say when he shows it in `moodNow` in `boy.js`.
 - New hair: change the `LOCKS` and `SPIKES` lists in `art-boy.js`.
-- New robot: write its model in `art.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
+- New robot: write its model in `art-robots.js`, then add an entry in `data/robots.js`. A limb's `drop` names the arm the player gets.
 - New giant: like a robot, with `giant: true` and the extra entries explained at the top of `data/foreman.js`.
 - New fight: add a line in `data/fights.js`.
 - More scrapyard: a new yard is a line in `places` and `roads` in `data/yard.js`, and the walls, ground and junk around it build themselves. Robots, gates, crates, containers, finds and goals are lists in the same file. A new kind of obstacle is an entry in `KINDS` plus a model in `makeThing` in `art-yard.js`.
@@ -157,7 +171,7 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game).
+Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
 
 ## Decisions
 

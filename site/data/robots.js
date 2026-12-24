@@ -1,5 +1,5 @@
 // Every robot. The engine in robot.js runs whatever is described here.
-// To add one: write its model in art.js, then an entry here, then list it in fights.js.
+// To add one: write its model in art-robots.js, then an entry here, then list it in fights.js.
 //
 // limbs:   parts that can be worn down and torn off. drop: the arm in arms.js you get, root: joint that comes off,
 //          head: true for a head. It is up high, so shockwaves miss it and he climbs up to pull it off (tearAt: [side, front, height]).

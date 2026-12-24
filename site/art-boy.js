@@ -1,55 +1,8 @@
-// The boy himself: his head, hair, face, clothes, arms, legs and wrench. His robotic parts are in art.js and art-head.js.
+// The boy himself: his head, hair, face, clothes, arms, legs and wrench. His robotic parts are in art-parts.js and art-head.js.
 // Joints never move, so every part and pose keeps fitting: hip 0, knee -.29 and ground -.59 down the leg, elbow -.29 and grip -.63 down
 // the arm. On the neck joint (0, .25, 0) is the middle of the head, his eyes are at x .095, y .21, z .245 and his ears at x .265, y .22.
 'use strict';
 Object.assign(COL, { hairTip: 0x4a4280, skinDark: 0xe59b6f, coat: 0x2f4a9c, coatDark: 0x1f2f6b, leather: 0x8a5230, leatherDark: 0x5e3521, sock: 0xfff3dc, lens: 0x19c3b2, lensDark: 0x0b8079, shortsDark: 0xa9905f });
-
-// ---------- soft shapes ----------
-const PLAIN = [0, 0, 0, 0, 0, 0, 1, 1, 1, false]; // drawn without an ink line of its own: for stripes, laces and shine
-const sgnPow = (v, p) => Math.sign(v) * Math.abs(v) ** p;
-function indexed(P, ix, C) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (C) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
-// A rounded shape made of outlines stacked along y, with smooth curves between them.
-// Each outline is [y, half width, half depth, x, z, corner]. corner: 2 is an oval, 4 is nearly a box.
-class Form {
-  constructor(rings, sub = 2) {
-    const R = rings.map(r => [r[0], r[1], r[2], r[3] || 0, r[4] || 0, r[5] || 2]); if (R[0][0] > R[R.length - 1][0]) R.reverse();
-    const slope = (i, k) => { if (!i || i === R.length - 1) return 0; const a = R[i][k] - R[i - 1][k], b = R[i + 1][k] - R[i][k]; return a * b <= 0 ? 0 : 2 * a * b / (a + b); };
-    this.rows = []; for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < sub; j++) { const t = j / sub, t2 = t * t, t3 = t2 * t; this.rows.push(R[i].map((v, k) => v * (2 * t3 - 3 * t2 + 1) + slope(i, k) * (t3 - 2 * t2 + t) + R[i + 1][k] * (3 * t2 - 2 * t3) + slope(i + 1, k) * (t3 - t2))); }
-    this.rows.push(R[R.length - 1]);
-  }
-  on(r, a, out) { // the point on outline r in direction a. 0 is the front, and a grows towards his left
-    const s = Math.sin(a), c = Math.cos(a), p = r[5], d = (Math.abs(s / r[1]) ** p + Math.abs(c / r[2]) ** p) ** (-1 / p), x = s * d, z = c * d;
-    if (!out) return [x + r[3], r[0], z + r[4]]; const nx = sgnPow(x / r[1], p - 1) / r[1], nz = sgnPow(z / r[2], p - 1) / r[2], l = Math.hypot(nx, nz) || 1; return [x + r[3] + nx / l * out, r[0], z + r[4] + nz / l * out];
-  }
-  at(a, y, out = 0) { const R = this.rows; let i = 0; while (i < R.length - 2 && R[i + 1][0] < y) i++; const t = clamp01((y - R[i][0]) / (R[i + 1][0] - R[i][0] || 1)); const r = R[i].map((v, k) => lerp1(v, R[i + 1][k], t)); r[0] = y; return this.on(r, a, out); }
-  geo(seg = 20) {
-    const P = [], ix = [], R = this.rows, n = R.length; for (const r of R) for (let j = 0; j < seg; j++) P.push(...this.on(r, j / seg * Math.PI * 2, 0));
-    for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; ix.push(a, b, a + seg, b, b + seg, a + seg); }
-    for (const [i, up] of [[0, 0], [n - 1, 1]]) { const o = P.length / 3; P.push(R[i][3], R[i][0], R[i][4]); for (let j = 0; j < seg; j++) P.push(...P.slice((i * seg + j) * 3, (i * seg + j) * 3 + 3)); for (let j = 0; j < seg; j++) { const a = o + 1 + j, b = o + 1 + (j + 1) % seg; up ? ix.push(o, a, b) : ix.push(o, b, a); } }
-    return indexed(P, ix);
-  }
-  patch(a0, a1, y0, y1, out = .012, o = {}) { // something sewn onto the shape, such as a pocket. bow: how far its lower edge hangs down in the middle
-    const nu = o.nu || Math.max(2, Math.ceil(Math.abs(a1 - a0) / .22)), tall = Math.max(1, Math.ceil((y1 - y0) / .05)), rows = Array.from({ length: tall + 1 }, (_, i) => o.square ? i / tall : lerp1(.13, .87, i / tall)), P = [], ix = [], w = nu + 1, k = o.square ? 0 : Math.min(1, .35 / Math.abs(a1 - a0)) * .14;
-    if (!o.square) rows.unshift(0), rows.push(1);
-    const put = lift => rows.forEach((v, i) => { for (let j = 0; j < w; j++) { let u = j / nu; if (!i || i === rows.length - 1) u = lerp1(k, 1 - k, u); P.push(...this.at(lerp1(a0, a1, u), lerp1(y0, y1, v) - (o.bow || 0) * Math.sin(u * Math.PI) * (1 - v), lift)); } });
-    put(out); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < nu; j++) { const a = i * w + j; ix.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
-    const edge = []; for (let j = 0; j < nu; j++) edge.push([0, j]); for (let i = 0; i < rows.length - 1; i++) edge.push([i, nu]); for (let j = nu; j > 0; j--) edge.push([rows.length - 1, j]); for (let i = rows.length - 1; i > 0; i--) edge.push([i, 0]);
-    const top = P.slice(); put(-.006); const low = P.splice(top.length), o1 = P.length / 3; for (const [i, j] of edge) { const q = (i * w + j) * 3; P.push(top[q], top[q + 1], top[q + 2], low[q], low[q + 1], low[q + 2]); } edge.forEach((_, i) => { const a = o1 + i * 2, b = o1 + (i + 1) % edge.length * 2; ix.push(a, a + 1, b, b, a + 1, b + 1); });
-    return indexed(P, ix);
-  }
-}
-const clamp01 = v => Math.max(0, Math.min(1, v)), lerp1 = (a, b, t) => a + (b - a) * t, smooth1 = t => (t = clamp01(t)) * t * (3 - 2 * t);
-// A band or lock that follows a curve. size(u) gives [half width, half thickness], out(point) says which way its flat side faces.
-function strand(pts, size, out, o = {}) {
-  const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p)), !!o.loop), n = o.n || 6, seg = o.seg || 6, P = [], C = o.from ? [] : null, ix = [], c0 = o.from && new THREE.Color(o.from), c1 = o.to && new THREE.Color(o.to), T = new V3(), S = new V3(), O = new V3(), rows = o.loop ? n : n + 1;
-  for (let i = 0; i < rows; i++) {
-    const u = i / n, p = c.getPoint(u), [w, t] = size(u); c.getTangent(u, T); O.set(...out(p.x, p.y, p.z)); S.crossVectors(T, O).normalize(); O.crossVectors(S, T).normalize(); const col = C && c0.clone().lerp(c1, smooth1((u - .45) / .5));
-    for (let j = 0; j < seg; j++) { const a = j / seg * Math.PI * 2, x = Math.cos(a) * w, y = Math.sin(a) * t; P.push(p.x + S.x * x + O.x * y, p.y + S.y * x + O.y * y, p.z + S.z * x + O.z * y); if (C) C.push(col.r, col.g, col.b); }
-  }
-  for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg, k = (i + 1) % rows * seg - i * seg; ix.push(a, a + k, b, b, a + k, b + k); }
-  return indexed(P, ix, C);
-}
-const _z = new V3(0, 0, 1), faced = (g, p, d, spin = 0) => { if (spin) g.rotateZ(spin); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(_z, d.clone().normalize())); g.translate(p.x, p.y, p.z); return g; }; // turns something that faces +z to face d
 
 // ---------- head and hair ----------
 function skull(x, y, z, grow = 0) { // the point on his head in direction (x, y, z)
