@@ -257,6 +257,7 @@ Lessons:
 - After running the exporter, import the project once. The importer defaults in `project.godot` give every new model the right materials.
 - The noise sounds come out slightly different at each export. Put back the ones that didn't really change (`git checkout`).
 - Raise `version/code` in `export_presets.cfg` for every Android app that is handed over.
+- Building the Android app needs these packages from Google, in one folder that the Godot editor settings point to (`export/android/android_sdk_path`): `platform-tools`, `build-tools/36.1.0`, `platforms/android-36`, `cmdline-tools/latest`. Also the `android_release.apk` template, and the signing key of the earlier versions in `$KEYSTORE`.
 
 ### Move, step 2: the full workbench
 
@@ -392,7 +393,7 @@ Checked by script: `node seams.js` measures every part at every joint, also part
 
 Not checked: a real phone. A full set of parts is a few thousand triangles more than before.
 
-Known: the Android app and the Windows program are still version 0.7. Colours are not matched between kinds: an orange arm next to a white one stays that way.
+Known: the Windows program is still version 0.7. The Android app is at 0.8. Colours are not matched between kinds: an orange arm next to a white one stays that way.
 
 Next: the first chapter of the story with the rail hub (a proposal in the concept doc).
 
