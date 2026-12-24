@@ -16,7 +16,7 @@ const LEGS = {
     pro: 'Faster running, and two dodges in a row.', con: 'Hits still knock you back.',
     wear: .5, spare: 15,
     run: 6.9, lean: 1.4, step: { dust: 1, shake: 0 }, dodge: { speed: 11.4, time: .34, safe: .38, wait: .55, extra: 1 },
-    lesson: 'Tap dodge twice in a row with your Swift legs.'
+    lesson: '[Tap dodge|Press <dodge>] twice in a row with your Swift legs.'
   },
   breakerLegs: {
     name: 'Breaker', power: 1, build: breakerLeg, icon: 'stomper', color: '#ff7f1f',

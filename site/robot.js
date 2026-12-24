@@ -163,7 +163,7 @@ class Robot {
     else {
       const L = this.d.limbs[part]; dmg *= (bonus.limb || 1) * (this.st === 'recover' && this.a.stuck && !L.leg && (L.side > 0) === (this.side === 'L') ? this.a.stuck : 1);
       if (this.loose[part]) { this.loose[part] -= dmg; if (this.loose[part] <= 0) this.smash(part); }
-      else if ((this.hp[part] -= dmg) <= 0) { this.hp[part] = 0; this.loose[part] = this.d.looseHp; Snd.play('loose'); word('ガタガタ', this.J[L.tip], '#ffc928', 1.1); fx.sparks(this.part(part, t1), 16, [0xffc928, 0xffffff], 5); if (G.tgt?.r === this && G.tgt.part === part) G.tgt.part = 'body'; tell('loose', `The ${L.label.toLowerCase()} is loose. Get close and press Tear!`, 6); }
+      else if ((this.hp[part] -= dmg) <= 0) { this.hp[part] = 0; this.loose[part] = this.d.looseHp; Snd.play('loose'); word('ガタガタ', this.J[L.tip], '#ffc928', 1.1); fx.sparks(this.part(part, t1), 16, [0xffc928, 0xffffff], 5); if (G.tgt?.r === this && G.tgt.part === part) G.tgt.part = 'body'; tell('loose', `The ${L.label.toLowerCase()} is loose. Get close and press [Tear|<tear>]!`, 6); }
     }
     if (this.poise > this.d.poise && this.st !== 'held' && !this.air) { this.poise = 0; this.brief = 0; this.cancel(); this.set('stagger'); word('グラッ', this.crown, '#fff', 1.1); }
   }

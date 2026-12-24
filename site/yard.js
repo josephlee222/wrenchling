@@ -88,7 +88,7 @@ function goalSpot(g) { // where the arrow points: to a workbench first if you st
 }
 const yardMeta = () => { const n = toys(); return `Scrap ${G.scrap}${n && !Y.hot && !G.tgt ? `\nTin robots ${n} of ${TOYS}` : ''}`; };
 function yardHint() {
-  if (Y.near?.bench && !Y.hot) return ''; const q = Y.near?.thing; if (q && !['L', 'R'].some(s => q.works(armOf(s))) && !(q.works(G.head) && headUse()) && q.hint) return q.hint; if (q?.kind === 'plate') return touch ? 'Press the Magnet arm button to pull yourself up.' : 'Use the Magnet arm to pull yourself up.'; if (q?.kind === 'drinks' && !G.hints.drinks) return q.hint;
+  if (Y.near?.bench && !Y.hot) return ''; const q = Y.near?.thing; if (q && !['L', 'R'].some(s => q.works(armOf(s))) && !(q.works(G.head) && headUse()) && q.hint) return q.hint; if (q?.kind === 'plate') return words('Press [the Magnet arm button|<arm>] to pull yourself up.', armOf('L') === 'magnet' ? 'L' : 'R'); if (q?.kind === 'drinks' && !G.hints.drinks) return q.hint;
   const g = goal(); return Y.calm < 9 || !g ? '' : g.text;
 }
 
@@ -110,8 +110,9 @@ function push(p, m, y = 0) { // out of anything solid
   for (const q of Y.things) { if (!q.blocks() || q.kind === 'plate' || q.block === 0) continue; const [cx, cz] = q.width ? q.along(p.x, p.z) : [q.x, q.z], r = q.width ? .55 + m : q.block + m - .42, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz) || 1e-3; if (d < r) { if (q.width) { const n = Math.sin(q.ry) * dx + Math.cos(q.ry) * dz < 0 ? -1 : 1; if (Math.hypot(dx, dz) < .05) { p.x += Math.sin(q.ry) * n * r; p.z += Math.cos(q.ry) * n * r; continue; } } p.x = cx + dx / d * r; p.z = cz + dz / d * r; } }
 }
 function inside(p) { let b = null, d = 1e9; for (const s of SHAPES) { const g = shapeGap(s, p.x, p.z); if (g < d) { d = g; b = s; } } if (d <= 0) return; const [cx, cz] = b.seg ? segNear(p.x, p.z, b.seg) : [b.x, b.z], l = Math.hypot(p.x - cx, p.z - cz), k = b.r / l; p.x = cx + (p.x - cx) * k; p.z = cz + (p.z - cz) * k; }
-function yardCam(v, dt, cut) { // pull the camera in when a wall would be in the way
-  let k = 1; const c = P.p; for (let i = 3; i <= 14; i++) { const u = i / 14, x = c.x + (v.x - c.x) * u, z = c.z + (v.z - c.z) * u; if (walkGap(x, z) > 2.1) { k = Math.max(.3, (i - 1) / 14); break; } } Y.k = cut ? k : damp(Y.k ?? k, k, k < (Y.k ?? k) ? 9 : 2.5, dt); v.x = c.x + (v.x - c.x) * Y.k; v.z = c.z + (v.z - c.z) * Y.k; v.y += (1 - Y.k) * 1.7;
+const solidAt = (x, y, z) => y < 1.7 && Y.built.bumps.some(q => Math.hypot(x - q.x, z - q.z) < q.r + .2) || Object.values(Y.ledges).some(l => y < l.h + .2 && inRect(l, x, z, .3).in) || Y.things.some(q => q.alive && q.width && y < 2.6 && (([a, b]) => Math.hypot(x - a, z - b) < .7)(q.along(x, z))); // what a low camera would end up inside of
+function yardCam(v, dt, cut) { // pull the camera in when a wall would be in the way. Looking up brings it down among the walls and containers, so there it stays further from them
+  let k = 1; const c = P.p, low = G.cam.tilt < 0; for (let i = 3; i <= 14; i++) { const u = i / 14, x = c.x + (v.x - c.x) * u, z = c.z + (v.z - c.z) * u, y = low ? lerp(1.25, v.y, u) : 9; if (walkGap(x, z) > (low ? lerp(.1, 2.1, clamp((y - 1.6) / 1.1, 0, 1)) : 2.1) || low && solidAt(x, y + c.y, z)) { k = Math.max(.3, (i - 1) / 14); break; } } Y.k = cut ? k : damp(Y.k ?? k, k, k < (Y.k ?? k) ? 9 : 2.5, dt); v.x = c.x + (v.x - c.x) * Y.k; v.z = c.z + (v.z - c.z) * Y.k; v.y += (1 - Y.k) * 1.7;
 }
 
 function hitsBox(a, b, x, y, z) { // does the line from a to b pass through a box round the origin with these half sizes?

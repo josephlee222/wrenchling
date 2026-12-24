@@ -1,10 +1,10 @@
 // Start-up and the main loop.
 'use strict';
 // ---------- loop ----------
-function resize() { const e = $('game'); W = e.clientWidth || 1; H = e.clientHeight || 1; R3.setPixelRatio(G.pr); R3.setSize(W, H, false); camera.aspect = W / H; G.view = null; camera.updateProjectionMatrix(); if (G.mode === 'bench') measureStage(); if (G.mode === 'title' || G.mode === 'bench') updateCamera(0, true); }
+function resize() { const e = $('game'); ui = screenScale(); e.style.cssText = ui > 1 ? `right:auto;bottom:auto;width:${innerWidth / ui}px;height:${innerHeight / ui}px;transform:scale(${ui});transform-origin:0 0` : ''; W = e.clientWidth || 1; H = e.clientHeight || 1; R3.setPixelRatio(G.pr * ui); R3.setSize(W, H, false); camera.aspect = W / H; G.view = null; camera.updateProjectionMatrix(); if (G.mode === 'bench') measureStage(); if (G.mode === 'title' || G.mode === 'bench') updateCamera(0, true); }
 const neck = out => { boy.J.head.getWorldPosition(out); out.x -= Math.sin(P.yaw) * .17; out.z -= Math.cos(P.yaw) * .17; out.y -= .02; return out; };
 function step(real) {
-  let dt = Math.min(real, .05); if (G.mode === 'pause') return;
+  mouseUpdate(Math.min(real, .05)); let dt = Math.min(real, .05); if (G.mode === 'pause') return;
   if (G.stop > 0) { G.stop -= dt; dt = 0; } else if (G.slowT > 0) { G.slowT -= dt; dt *= G.slow; }
   G.time += dt;
   if (dt > 0) {
@@ -21,7 +21,7 @@ function step(real) {
 let last = 0, slowN = 0, frames = 0;
 function loop(now) {
   if (G.auto) requestAnimationFrame(loop); const ms = now - last; last = now; step(ms / 1000 || 0); R3.render(scene, camera);
-  if (ms > 0 && ms < 200 && G.mode === 'fight') { frames++; slowN += ms; if (frames === 80) { const avg = slowN / frames; frames = slowN = 0; if (avg > 25) { if (G.pr > 1.01) { G.pr = Math.max(1, G.pr * .78); resize(); } else if (R3.shadowMap.enabled && avg > 30) { R3.shadowMap.enabled = false; sun.castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } } } }
+  if (ms > 0 && ms < 200 && G.mode === 'fight') { frames++; slowN += ms; if (frames === 80) { const avg = slowN / frames; frames = slowN = 0; if (avg > 25) { const least = touch ? 1 : .6; if (G.pr > least + .01) { G.pr = Math.max(least, G.pr * .78); resize(); } /* a big monitor can have more dots than a small laptop can fill */ else if (R3.shadowMap.enabled && avg > 30) { R3.shadowMap.enabled = false; sun.castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } } } }
 }
 async function boot(saved) {
   try { await Promise.race([Promise.all([document.fonts.load('40px "Dela Gothic One"', '安全第一廃材置場注意修理工07ドン速達高電圧現場監督解体作業場集積変電所埠頭車庫倉駅→暗所'), document.fonts.load('40px "Dela Gothic One"', 'Wrenchling')]), new Promise(r => setTimeout(r, 2500))]); } catch (_) { }
