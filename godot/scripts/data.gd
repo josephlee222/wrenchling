@@ -29,6 +29,7 @@ var pulled: float          ## for how many seconds a pulled robot stays off bala
 var tuning: Dictionary     ## part -> its two steps of upgrades. See tuning.gd
 var tune_cost: Array
 var traits: Dictionary     ## the bonuses a part can come with after a clean tear
+var rules: Dictionary      ## what only this version has: a human part never comes back. See data/rules.json
 var clean: Dictionary      ## for how many seconds a tear counts as clean, and after what
 
 var fixed_dice := -1.0     ## test/parity.gd sets this, so that nothing is random
@@ -43,17 +44,24 @@ func _init() -> void:
 	fights = d.fights; repeat_from = int(d.repeatFrom)
 	for i in fights.size():
 		if fights[i].robots.size() == 1 and robots[fights[i].robots[0]].get("giant", false): boss = i
+	rules = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	tips.append_array(rules.tips)
 	lists = {"head": d.heads, "eyes": d.eyes, "ears": d.ears, "R": arms, "L": arms, "legs": legs}
 	for s in slots:
 		for k in lists[s]:
 			parts[k] = lists[s][k]
 			if not home.has(k): home[k] = s
+	for k in rules.words: parts[k].merge(rules.words[k], true)
 
 
 func starter(slot: String) -> String: ## what he has there without any robotic part
 	for k in lists[slot]:
 		if lists[slot][k].get("starter", false): return k
 	return ""
+
+
+func is_human(k: String) -> bool: return parts[k].get("starter", false)
+func full_name(k: String) -> String: return "%s %s" % [parts[k].name, slots[home[k]].noun] ## "Breaker arm"
 
 
 func one_of(k: String) -> String: ## "a Breaker arm", "Volt eyes"

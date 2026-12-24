@@ -10,6 +10,7 @@ const SPOT := 95.0               ## how close to a place on his body a click has
 var _told := ""
 var _alert := false
 var _tuning := ""                ## phone: the part whose upgrades are open
+var _asking := ""                ## the part that would cost him a human one, until the player holds the button or keeps what he has
 var _looking := ""               ## desk: the part the mouse or the focus rests on
 var _room := Vector2.ZERO
 var _desk := false
@@ -24,8 +25,9 @@ var _details: VBoxContainer
 var _near := ""                  ## the place on his body under the mouse
 
 
-func _init(message: String) -> void:
+func _init(message: String, ask := "") -> void:
 	_told = message
+	_asking = ask
 	var two: Array = Game.rival.keys()
 	if two.size():
 		Game.slot = _place_of(two[0])
@@ -41,9 +43,11 @@ func _ready() -> void:
 
 # ---------- what the player does ----------
 func choose(place: String) -> void: ## looks at another place on his body
-	if Game.slot == place and _tuning == "": return
+	if Game.slot == place and _tuning == "" and _asking == "": return
 	Game.slot = place
 	_tuning = ""
+	_asking = ""
+	_looking = ""
 	Sound.play("tap")
 	rebuild()
 
@@ -53,14 +57,26 @@ func _step_place(way: int) -> void:
 	choose(all[posmod(all.find(Game.slot) + way, all.size())])
 
 
-func pick(k: String) -> void: ## puts a part on
+func pick(k: String, sure := false) -> void: ## puts a part on. Asks first if that costs him a human one
 	var place := Game.slot
-	if Game.worn[place] == k and not Game.no_room(place):
+	if Game.worn[place] == k and not Game.no_room(place) and not Game.idle.has(k):
+		if _asking: return keep_own()
 		if Data.tuning.has(k) and not _desk: _open_tuning(k)
 		return
-	if not Data.parts[k].get("starter", false) and not Game.owned[k]:
+	if not Data.is_human(k) and not Game.owned[k]:
+		_asking = ""
 		Sound.play("tap")
 		return _say(_how_to_get(k), true)
+	var p := Game.plan(place, k)
+	if p.no:
+		_asking = ""
+		Sound.play("tap")
+		return _say(p.no, true)
+	if p.lost.size() and not sure:
+		_asking = k
+		Sound.play("tap")
+		return _say("This is for good. Hold the button if you are sure.", true)
+	_asking = ""
 	var before := Setups.ready_with(Game.parts_on())
 	var note := Game.put_on(place, k)
 	Sound.play("swing")
@@ -68,6 +84,28 @@ func pick(k: String) -> void: ## puts a part on
 	else:
 		var together := Setups.ready_with(Game.parts_on()).filter(func(u: Dictionary) -> bool: return u not in before)
 		_tell(together[0].tip if together.size() else "Ready when you are.")
+	_done()
+
+
+func keep_own() -> void: ## he would rather keep his human part
+	_asking = ""
+	Sound.play("tap")
+	_say("Ready when you are.")
+
+
+func _try() -> void: ## a short fight with the part, before he decides
+	Game.try_on(Game.slot, _asking)
+	Game.hud.next_pressed.emit()
+
+
+func turn() -> void: ## switches the part he wears here off, or on again
+	var k: String = Game.worn[Game.slot]
+	if Data.is_human(k) or Game.no_room(Game.slot): return
+	if Game.idle.has(k): return pick(k)
+	Game.switch_off(Game.slot)
+	_tuning = ""
+	Sound.play("snap")
+	_tell("The %s %s off. It uses no power, and works like a plain human %s." % [Data.full_name(k), "are" if Data.it_or_them(k) == "them" else "is", "one" if Data.it_or_them(k) == "it" else "pair"])
 	_done()
 
 
@@ -111,7 +149,7 @@ func _show_off(k: String) -> void:
 
 func _settle(k: String) -> String: ## an upgrade or a bonus changed how much power he uses: takes something off if it is too much now
 	if Game.power_used() <= Data.power or k not in Game.worn.values(): return ""
-	return "Not enough power any more, so the %s came off." % " and ".join(Game.wear_all(Game.plan(Game.worn.find_key(k), k)))
+	return Game.put_on(Game.worn.find_key(k), k)
 
 
 func _repair() -> void:
@@ -144,6 +182,8 @@ func key(e: InputEvent) -> bool: ## shortcuts for a keyboard and a gamepad. The 
 		var n: int = e.physical_keycode - KEY_1
 		if n >= 0 and n < Data.slots.size(): choose(Data.slots.keys()[n])
 		elif e.physical_keycode == KEY_R: _repair()
+		elif e.physical_keycode == KEY_X: turn()
+		elif e.physical_keycode == KEY_ESCAPE and _asking: keep_own()
 		elif e.physical_keycode == KEY_ESCAPE and _tuning and not _desk: _open_tuning("")
 		else: return false
 		return true
@@ -152,7 +192,11 @@ func key(e: InputEvent) -> bool: ## shortcuts for a keyboard and a gamepad. The 
 			JOY_BUTTON_LEFT_SHOULDER: _step_place(-1)
 			JOY_BUTTON_RIGHT_SHOULDER: _step_place(1)
 			JOY_BUTTON_Y: _repair()
+			JOY_BUTTON_X: turn()
 			JOY_BUTTON_B:
+				if _asking:
+					keep_own()
+					return true
 				if not _tuning or _desk: return false
 				_open_tuning("")
 			_: return false
@@ -203,10 +247,12 @@ func _name_of(k: String, place: String) -> String:
 	return Data.sided(p.label, place) if p.has("label") else p.name
 
 
-func _note(k: String, place: String) -> String: ## what else changes if he puts it on
+func _note(k: String, place: String) -> Array: ## what else changes if he puts it on, and the same in few words for a card
 	var p := Game.plan(place, k)
-	if p.moved: return "Moves from %s" % Data.slots[p.moved].name.to_lower()
-	return "Takes off %s" % " and ".join(p.off) if p.off.size() else ""
+	if p.no: return ["In use: %s" % Data.slots[Game.worn.find_key(k)].name.to_lower(), "In use"] if Game.worn.find_key(k) else ["", ""]
+	if p.swap: return ["Swaps with %s" % Data.slots[p.swap].name.to_lower(), "Swaps sides"]
+	if p.off.is_empty(): return ["", ""]
+	return ["Switches off %s" % " and ".join(p.off), "Turns off %s" % (p.off[0].split(" ")[0] if p.off.size() == 1 else "%d parts" % p.off.size())]
 
 
 func _part(k: String, place: String) -> Dictionary: ## everything a tag, a card or a row shows about a part
@@ -215,11 +261,12 @@ func _part(k: String, place: String) -> Dictionary: ## everything a tag, a card 
 	var mine: bool = starter or Game.owned[k]
 	var on: bool = Game.worn[place] == k and not Game.no_room(place)
 	var bonus: Dictionary = Data.traits.get(Game.trait_of.get(k, ""), {}) if mine else {}
+	var note: Array = _note(k, place) if mine and not on else ["", ""]
 	return {
 		"name": _name_of(k, place), "icon": Data.sided(p.icon, place) if mine else "lock", "color": Color(p.get("pick", p.color)), "mine": mine, "on": on, "starter": starter,
 		"fresh": k in Game.fresh, "power": int(p.power), "cond": -1.0 if starter or not mine else Game.cond[k], "bonus": bonus.get("name", ""),
-		"steps": Game.tune.get(k, []).size() if Data.tuning.has(k) else -1, "broken": mine and not starter and Game.cond[k] <= 0.0,
-		"from": "" if mine else _source(k), "note": _note(k, place) if mine and not on else ""}
+		"steps": Game.tune.get(k, []).size() if Data.tuning.has(k) else -1, "broken": mine and not starter and Game.cond[k] <= 0.0, "off": on and Game.idle.has(k),
+		"from": "" if mine else _source(k), "note": note[0], "short": note[1]}
 
 
 func _source(k: String) -> String:
@@ -233,21 +280,21 @@ func _source(k: String) -> String:
 # ---------- putting the screen together ----------
 func rebuild() -> void:
 	var focus := get_viewport().gui_get_focus_owner()
-	var was: String = focus.get_meta("id", "") if focus and is_ancestor_of(focus) else "start"
+	var was: String = "hold" if _asking else focus.get_meta("id", "") if focus and is_ancestor_of(focus) else "start"
 	for c in get_children(): c.queue_free()
 	_room = Game.hud.room()
 	_wide = _room.x > _room.y
 	_desk = not Game.hud.phone and _room.x >= 960.0 and _room.y >= 600.0
 	_width = clampf(_room.x * 0.38, SHEET, 520.0) if _desk else minf(_room.x * 0.52, 540.0) if _wide else _room.x
 	_last = null
-	_looking = ""
+	if not was.begins_with("step"): _looking = ""
 	_tags = {}
 	add_child(Wires.new(self))
 	_header()
 	for i in Data.slots.size():
 		var s: String = Data.slots.keys()[i]
 		var none := Game.no_room(s)
-		var look := {"name": "None", "icon": "lock", "color": Color("e6dac4"), "cond": -1.0} if none else _part(Game.worn[s], s)
+		var look := {"name": "None", "icon": "lock", "color": Color("e6dac4"), "cond": -1.0, "off": false} if none else _part(Game.worn[s], s)
 		look.fresh = s != Game.slot and Game.fresh.any(func(k: String) -> bool: return Data.lists[s].has(k))
 		var t := Tag.new(Data.slots[s].name, look, s == Game.slot, _desk, str(i + 1) if _desk and Game.hud.uses == "keys" else "")
 		_tags[s] = _button(t, "place " + s, choose.bind(s))
@@ -359,12 +406,13 @@ func _title_row(t: String) -> Control:
 func _fill_desk(v: VBoxContainer) -> void:
 	var place := Game.slot
 	v.add_child(_title_row(Data.slots[place].name))
-	var tall: float = {2: 66.0, 3: 60.0, 4: 52.0}.get(Data.lists[place].size(), 46.0)
-	for k: String in Data.lists[place]:
+	var tall: float = {2: 66.0, 3: 60.0, 4: 52.0}.get(Game.choices(place).size(), 41.0)
+	for k: String in Game.choices(place):
 		var row := Row.new(_part(k, place), tall)
 		v.add_child(_button(row, "part " + k, pick.bind(k)))
 		for s in ["mouse_entered", "focus_entered"]: row.connect(s, _look_at.bind(k))
-		for s in ["mouse_exited", "focus_exited"]: row.connect(s, _look_away.bind(k))
+		row.mouse_exited.connect(_look_away.bind(k))
+		row.focus_exited.connect(_leave.bind(k), CONNECT_DEFERRED) # by then it is known where the focus went
 	_details = VBoxContainer.new()
 	_details.add_theme_constant_override("separation", 6)
 	v.add_child(_details)
@@ -374,9 +422,14 @@ func _fill_desk(v: VBoxContainer) -> void:
 
 
 func _look_at(k: String) -> void:
-	if _looking == k: return
+	if _looking == k or _asking: return
 	_looking = k
 	_fill_details()
+
+
+func _leave(k: String) -> void: ## a keyboard or a gamepad can go on from a part to its upgrades
+	var now := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if not now or not _details.is_ancestor_of(now): _look_away(k)
 
 
 func _look_away(k: String) -> void:
@@ -389,6 +442,7 @@ func _fill_details() -> void: ## about the part under the mouse, or else about t
 	for c in _details.get_children():
 		_details.remove_child(c)
 		c.queue_free()
+	if _asking: return _add_all(_details, _question())
 	var k: String = _looking if _looking else Game.worn[Game.slot]
 	if Game.no_room(Game.slot) and not _looking: return _details.add_child(_no_room())
 	var about := _pros(k, 15)
@@ -396,7 +450,7 @@ func _fill_details() -> void: ## about the part under the mouse, or else about t
 	_details.add_child(about)
 	if Game.rival.has(k): return _add_all(_details, _two_copies(k))
 	if not Data.tuning.has(k): # room to spare, so it says what his parts can do together
-		_details.add_child(_words("Human parts can't be tuned. Put on a robotic part to give it upgrades.", 14, 0, Color("5d5668")))
+		_details.add_child(_words("Human parts can't be tuned, and once one is replaced it never comes back.", 14, 0, Color("5d5668")))
 		for u in Setups.ready_with(Game.parts_on()):
 			_details.add_child(Widgets.text(u.name.trim_suffix("!"), 17, Widgets.SHOW, Widgets.INK, 0))
 			_details.add_child(_words(u.tip, 14))
@@ -405,7 +459,8 @@ func _fill_details() -> void: ## about the part under the mouse, or else about t
 	var t := Widgets.text("Upgrades", 17, Widgets.SHOW, Widgets.INK, 0)
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(t)
-	head.add_child(Widgets.text("Pick one of each two" if Game.owned[k] else _how_to_get(k), 13, Widgets.PLAIN, Color("5d5668"), 0))
+	if k == Game.worn[Game.slot]: head.add_child(_switch(k, 13, 28))
+	else: head.add_child(Widgets.text("Pick one of each two" if Game.owned[k] else _how_to_get(k), 13, Widgets.PLAIN, Color("5d5668"), 0))
 	_details.add_child(head)
 	_add_all(_details, _steps(k))
 
@@ -423,13 +478,15 @@ func _fill_phone(v: VBoxContainer) -> void:
 		var back := _slim(Widgets.button("Back"), 16, 54)
 		back.size_flags_stretch_ratio = 0.5
 		row.add_child(_button(back, "back", _open_tuning.bind("")))
+		if _tuning in Game.worn.values(): row.add_child(_switch(_tuning, 14, 54))
 		row.add_child(_next_button(54))
 		return v.add_child(row)
 	v.add_child(_title_row(Data.slots[place].name))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 7)
-	for k: String in Data.lists[place]: cards.add_child(_button(Card.new(_part(k, place), 124.0 if _wide else 127.0), "part " + k, pick.bind(k)))
+	for k: String in Game.choices(place): cards.add_child(_button(Card.new(_part(k, place), 130.0 if _wide else 127.0), "part " + k, pick.bind(k)))
 	v.add_child(cards)
+	if _asking: return _add_all(v, _question())
 	var about: Control = _no_room() if Game.no_room(place) else _pros(Game.worn[place], 14)
 	about.custom_minimum_size.y = 66
 	v.add_child(about)
@@ -442,7 +499,7 @@ func _add_all(to: Control, what: Array) -> void:
 
 
 func _no_room() -> Control:
-	return _point("The %s head is all one piece, so there is no room for %s. Picking any here puts his own head back." % [Data.parts[Game.worn.head].name, Data.slots[Game.slot].noun], false, 14)
+	return _point("The %s head is all one piece. His own %s are gone, and no robotic ones fit." % [Data.parts[Game.worn.head].name, Data.slots[Game.slot].noun], false, 14)
 
 
 func _pros(k: String, size_: int) -> VBoxContainer:
@@ -467,6 +524,37 @@ func _point(t: String, good: bool, size_: int) -> Control: ## a plus or a minus,
 
 func _words(t: String, size_: int, less := 0.0, color := Widgets.INK) -> Label: ## text as wide as the sheet, less what stands beside it
 	return Widgets.text(Widgets.wrap(t, Widgets.PLAIN, size_, _width - 32.0 - less), size_, Widgets.PLAIN, color, 0)
+
+
+func _question() -> Array: ## what he gives up for good. A tap is not enough to say yes: the button has to be held
+	var p := Game.plan(Game.slot, _asking)
+	var lost: Array = p.lost.map(func(s: String) -> String: return Data.slots[s].name.to_lower())
+	var own := "his own %s" % (lost[0] if lost.size() == 1 else "%s and %s" % [", ".join(lost.slice(0, -1)), lost[-1]])
+	var text: String = Data.rules.gone[Game.slot]
+	if p.off.size(): text += " This also switches off: %s." % " and ".join(p.off)
+	var title := "Gone for good: %s" % own
+	var size_ := 17
+	while size_ > 12 and Widgets.SHOW.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > _width - 32.0: size_ -= 1
+	var out: Array = [Widgets.text(title, size_, Widgets.SHOW, Color("b3202a"), 0), _words(text, 14)]
+	var row := _pair()
+	var no := _button(_slim(Widgets.button("Keep %s" % ("them" if lost.size() > 1 or Data.slots[Game.slot].get("many", false) or Data.slots[Game.slot].get("pair", false) else "it")), 15, 54), "keep", keep_own)
+	var tries := _button(_slim(Widgets.button("Try it first"), 15, 54), "try", _try)
+	var yes := Hold.new("Hold to replace", Data.rules.hold)
+	yes.set_meta("id", "hold")
+	yes.held.connect(pick.bind(_asking, true))
+	no.size_flags_stretch_ratio = 0.62
+	tries.size_flags_stretch_ratio = 0.8
+	for b: Button in [no, tries, _slim(yes, 15, 54)]: row.add_child(b)
+	return out + [row]
+
+
+func _switch(k: String, size_: int, tall: float) -> Button: ## a part that is off uses no power
+	var key_ := "" if not _desk else " (X)" if Game.hud.uses != "touch" else ""
+	var b := _slim(Widgets.button(("Switch on" if Game.idle.has(k) else "Switch off") + key_), size_, tall)
+	b.size_flags_stretch_ratio = 0.7
+	for s in ["normal", "hover", "pressed"]: if tall < 40.0: b.get_theme_stylebox(s).set_content_margin_all(4)
+	if tall < 40.0: b.size_flags_horizontal = SIZE_SHRINK_END
+	return _button(b, "switch", turn)
 
 
 func _bonus_line(k: String) -> Array:
@@ -540,13 +628,47 @@ func _last_row(size_: int, tall: float) -> Control: ## repairs, and on to the ne
 func _next_button(tall: float, size_ := 16) -> Button:
 	var foes: Array = Game.next_fight().robots.map(func(t: String) -> String: return Data.robots[t].name)
 	var who: String = foes[0] if foes.size() == 1 else "%s and %s" % [", ".join(foes.slice(0, -1)), foes[-1]]
-	var t := "Start fight %d\n%s" % [Game.round_no, who]
+	var boss: bool = foes.size() == 1 and Data.robots[Game.next_fight().robots[0]].get("giant", false)
+	var t := "%s\n%s" % ["Fight the boss" if boss else "Start fight %d" % Game.round_no, who]
 	var free := (_width - 38.0) * (0.55 if _tuning and not _desk else 1.0 / 1.62) - 22.0
 	while size_ > 11 and Widgets.PLAIN.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > free: size_ -= 1
 	return _button(_slim(Widgets.button(t, true), size_, tall), "start", func() -> void: Game.hud.next_pressed.emit())
 
 
 # ---------- drawn pieces ----------
+class Hold extends Button: ## a button for something that can't be undone: it has to be held until it is full
+	signal held
+	var _need := 1.0
+	var _so_far := 0.0
+	var _down := false
+
+	func _init(t: String, seconds: float) -> void:
+		_need = seconds
+		text = t
+		Widgets.paint(self, Widgets.RED, 4, 14)
+		add_theme_font_override("font", Widgets.PLAIN)
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: add_theme_color_override(k, Color.WHITE)
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		button_down.connect(func() -> void:
+			_down = true
+			Sound.play("charge"))
+		button_up.connect(func() -> void: _down = false)
+
+	func _process(dt: float) -> void:
+		var was := _so_far
+		_so_far = clampf(_so_far + (dt if _down else -dt * 3.0), 0.0, _need)
+		if was != _so_far: queue_redraw()
+		if _so_far < _need or not _down: return
+		_down = false
+		held.emit()
+
+	func _draw() -> void:
+		if _so_far <= 0.0: return
+		var bar := Rect2(7, size.y - 14, size.x - 14, 8)
+		draw_style_box(Widgets.box(Widgets.INK, 0, 4, 0), bar)
+		draw_style_box(Widgets.box(Widgets.YELLOW, 0, 4, 0), Rect2(bar.position, Vector2(maxf(8.0, bar.size.x * _so_far / _need), 8)))
+
+
 class Tag extends Button: ## a place on his body, and what he wears there
 	var _place := ""
 	var _look: Dictionary
@@ -578,8 +700,9 @@ class Tag extends Button: ## a place on his body, and what he wears there
 		Widgets.picture(self, _look.icon, Rect2(x - 1, y - s / 2.0 + (2 if not _big else 2), s, s))
 		Widgets.write(self, Vector2(x + s + 4, y + (8 if _big else 7)), _look.name, 17 if _big else 15)
 		if _look.cond >= 0.0: Widgets.bar(self, Rect2(x, size.y - 14 if _big else size.y - 12, size.x - 18, 8 if _big else 7), _look.cond)
-		if _look.get("fresh", false): Widgets.pill(self, Vector2(size.x + 5, -8), "New", Widgets.RED)
-		if _key and not _look.get("fresh", false):
+		if _look.off: Widgets.pill(self, Vector2(size.x + 5, -8), "Off", Color("5d5668"))
+		elif _look.get("fresh", false): Widgets.pill(self, Vector2(size.x + 5, -8), "New", Widgets.RED)
+		if _key and not _look.off and not _look.get("fresh", false):
 			var c := Vector2(size.x - 16, 15)
 			draw_style_box(Widgets.outline(Color("5d5668"), 2, 5), Rect2(c - Vector2(9, 9), Vector2(18, 18)))
 			draw_string(Widgets.PLAIN, c + Vector2(-9, 5), _key, HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Color("5d5668"))
@@ -599,29 +722,31 @@ class Row extends Button: ## a part in the list on a big window
 		var ink: Color = Widgets.INK if _p.mine else Color("6b6472")
 		if _p.on: draw_style_box(Widgets.outline(Widgets.INK, 3, 9), Rect2(Vector2.ZERO, size).grow(-3))
 		var middle := size.y / 2.0
-		var chip := Rect2(11, middle - 19, 38, 38)
+		var half := minf(19.0, middle - 4.0)
+		var chip := Rect2(30.0 - half, middle - half, half * 2.0, half * 2.0)
 		var paper := Widgets.box(Color.WHITE if _p.on else _p.color if _p.mine else Color("d6c9b0"), 2, 9, 0)
 		draw_style_box(paper, chip)
 		Widgets.picture(self, _p.icon, chip.grow(-5), 1.0 if _p.mine else 0.6)
-		var under: String = _p.from if not _p.mine else "Broken" if _p.broken else _p.note if _p.note else "Bonus: %s" % _p.bonus if _p.bonus else ""
-		var y := middle + 6.0 if under == "" else middle - 4.0
+		var under: String = _p.from if not _p.mine else "Switched off" if _p.off else "Broken" if _p.broken else _p.note if _p.note else "Bonus: %s" % _p.bonus if _p.bonus else ""
+		var close := 2.0 if size.y < 44.0 else 0.0 # five parts leave less room for each
+		var y := middle + 6.0 if under == "" else middle - 4.0 + close
 		var x := 60.0
-		Widgets.write(self, Vector2(x, y), _p.name, 18, ink)
-		x += Widgets.PLAIN.get_string_size(_p.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 9.0
+		Widgets.write(self, Vector2(x, y), _p.name, 18 - int(close), ink)
+		x += Widgets.PLAIN.get_string_size(_p.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18 - int(close)).x + 9.0
 		if _p.bonus:
 			Widgets.gem(self, Vector2(x + 5, y - 6), 6)
 			x += 19.0
-		if _p.on or _p.fresh: Widgets.pill(self, Vector2(x + (32 if _p.on else 38), y - 17), "On" if _p.on else "New", Widgets.INK if _p.on else Widgets.RED)
-		if under: Widgets.write(self, Vector2(60, middle + 15), under, 13, Color("b3202a") if _p.note or _p.broken else ink if _p.on or not _p.mine else Color("5d5668"))
+		if _p.on or _p.fresh: Widgets.pill(self, Vector2(x + (32 if _p.on else 38), y - 17), ("Off" if _p.off else "On") if _p.on else "New", Widgets.INK if _p.on else Widgets.RED)
+		if under: Widgets.write(self, Vector2(60, middle + 15 - close), under, 13, Color("b3202a") if _p.note or _p.broken or _p.off else ink if _p.on or not _p.mine else Color("5d5668"))
 		if not _p.mine: return
 		var right := size.x - 14.0
 		if _p.steps >= 0:
 			for i in 2: Widgets.dot(self, Vector2(right - 124.0 + i * 15.0, middle - 9), i < _p.steps)
-		if _p.power: Widgets.bolts(self, Vector2(right - _p.power * 19.0, middle - 20), _p.power, _p.power, 20)
+		if _p.power: Widgets.bolts(self, Vector2(right - _p.power * 19.0, middle - 20 + close), _p.power, 0 if _p.off else _p.power, 20)
 		else: draw_string(Widgets.PLAIN, Vector2(right - 90, middle + (6 if _p.cond < 0.0 else -4)), "Free", HORIZONTAL_ALIGNMENT_RIGHT, 90, 14, Widgets.INK)
 		if _p.cond >= 0.0:
-			Widgets.bar(self, Rect2(right - 128, middle + 7, 84, 9), _p.cond)
-			draw_string(Widgets.PLAIN, Vector2(right - 42, middle + 17), "%d%%" % ceili(_p.cond), HORIZONTAL_ALIGNMENT_RIGHT, 42, 14, Widgets.INK)
+			Widgets.bar(self, Rect2(right - 128, middle + 7 - close, 84, 9), _p.cond)
+			draw_string(Widgets.PLAIN, Vector2(right - 42, middle + 17 - close), "%d%%" % ceili(_p.cond), HORIZONTAL_ALIGNMENT_RIGHT, 42, 14, Widgets.INK)
 
 
 class Card extends Button: ## a part on a phone
@@ -648,17 +773,18 @@ class Card extends Button: ## a part on a phone
 		Widgets.write(self, Vector2(c - wide / 2.0 + (7 if _p.bonus else 0), y), _p.name, letters, ink)
 		if _p.bonus: Widgets.gem(self, Vector2(c - wide / 2.0 - 4, y - 5), 5)
 		y += 5.0
-		if not _p.mine: return _lines(_p.from, y + 13, 13, ink)
-		if _p.power: Widgets.bolts(self, Vector2(c - _p.power * 9.0, y), _p.power, _p.power, 18)
+		if not _p.mine: return _lines(_p.from, y + 13, 13 if size.x > 80.0 else 11, ink)
+		if _p.power: Widgets.bolts(self, Vector2(c - _p.power * 9.0, y), _p.power, 0 if _p.off else _p.power, 18)
 		else: draw_string(Widgets.PLAIN, Vector2(0, y + 14), "Free", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, ink)
 		y += 21.0
 		if _p.cond >= 0.0:
 			Widgets.bar(self, Rect2(size.x * 0.1, y, size.x * 0.8, 8), _p.cond)
 			y += 11.0
-		if _p.broken: _lines("Broken", y + 12, 12, Color("b3202a"))
+		if _p.off: _lines("Switch on", y + 12, 12, Color("b3202a"))
+		elif _p.broken: _lines("Broken", y + 12, 12, Color("b3202a"))
 		elif _p.on and _p.steps >= 0: _tune(y)
-		elif _p.note: _lines(_p.note, y + 12, 12, Color("b3202a"))
-		if _p.on or _p.fresh: Widgets.pill(self, Vector2(size.x + 5, -9), "On" if _p.on else "New", Widgets.INK if _p.on else Widgets.RED)
+		elif _p.note: _lines(_p.short, y + 12, 12, Color("b3202a"))
+		if _p.on or _p.fresh: Widgets.pill(self, Vector2(size.x + 5, -9), ("Off" if _p.off else "On") if _p.on else "New", Widgets.INK if _p.on else Widgets.RED)
 
 	func _tune(y: float) -> void: ## a tap on it opens its upgrades
 		var w := 66.0

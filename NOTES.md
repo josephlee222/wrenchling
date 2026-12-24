@@ -233,7 +233,7 @@ The whole game moves to Godot, in `godot/`. Until the move is finished, `site/` 
 
 1. The practice fights with the Loader, the Courier and the Welder, and all their parts. **Done.**
 2. The full workbench: parts that set each other up, tuning with scrap, bonuses on clean tears. **Done.**
-3. The Foreman and the Magnet arm.
+3. The Foreman and the Magnet arm, and the new rule that a human part never comes back. **Done.**
 4. The scrapyard, with darkness, hearing and glow through walls.
 5. What is left (offline play and updates in the browser, chimney smoke, blinking lamps, old saves), then the switch.
 
@@ -245,7 +245,6 @@ Done:
 - Swift, Volt and Breaker parts for arms, legs, head, eyes and ears, and the Tracker eyes after fight 5. Tracker eyes mark weak spots, Swift ears show where an attack comes from.
 - A workbench with six places on his body, the parts that fit there, power, wear, repair, and who is next.
 - "Skip this fight" on the pause screen.
-- Everything after `LATER` in `godot/tools/export.js` (the Foreman and the Magnet arm) is not carried over yet.
 
 Checked by script: 21 scripted fights give the same result as the browser game at 2,219 of 2,219 moments (`godot --headless --path godot --script res://test/parity.gd`, names after `--` pick single fights). Touch, mouse, keys and gamepad, three robots and the workbench (`test/input.gd`). Pictures of both robots' attacks and of the workbench, upright and sideways (`test/look.gd`). The browser version starts and runs in a test browser.
 
@@ -253,7 +252,6 @@ Playtest, 24 December 2026: smooth on the PC and on the phone.
 
 Known gaps:
 - Volt eyes do little in the practice fights, because glow through walls and darkness come with the scrapyard. Swift ears can't hear buried things yet, for the same reason.
-- There is no fight 8 (the Foreman) until step 3.
 
 Lessons:
 - After running the exporter, import the project once. The importer defaults in `project.godot` give every new model the right materials.
@@ -276,13 +274,39 @@ Checked by script: 29 scripted fights give the same result as the browser game a
 Not checked: the new versions on a real phone or as a Windows program, how they feel, how fast they run, sound by ear.
 
 Known gaps:
-- The two set-ups that need the Magnet arm (throwing and shredding) come with it in step 3. `is_on()` in `setups.gd` is where their states go.
-- With a fifth arm in the list, the PC workbench gets tight at the smallest size. Check that in step 3 with `test/bench_look.gd`, which reports when the list covers the buttons.
+- None that step 3 has not closed.
 
 Lessons:
 - Numbers have to be the same on both sides to the last digit. A sum such as .117 comes out a hair different in JavaScript, and an attack then starts one frame later. The exporter now rounds to nine decimals and plays its fights with the rounded numbers. That was the cause of the odd "swift" fight in step 1.
 - `draw_texture_rect` does not keep a picture loaded. `Widgets.picture()` does.
 - After `queue_free()` the children of a panel still exist until the frame ends, and do not say that they are on their way out. `Bench.buttons()` leaves them out.
+
+### Move, step 3: the Foreman, the Magnet arm and permanent parts
+
+Done:
+- Fight 8, the Foreman (`godot/scripts/giant.gd`, built on `robot.gd`): walks in as the sleeping crane from the quay, breakable front legs, three phases, six attacks (the magnet barrage gets longer), the magnet that drags robotic parts, and the magnet to tear off at the end. "Skip to the boss" on the pause screen.
+- The Magnet arm: pulls light robots in, pulls him to heavy ones, tears loose limbs from far away. Set-ups Throw and Shred.
+- **A human part never comes back** (only in this version, the game in `site/` keeps the old rule). Its data is in `godot/data/rules.json`, which the exporter does not touch.
+  - `Game.gone` holds the places whose human part he has given up. `Game.choices()` leaves the human part out there. `Game.plan()` says what putting a part on would do, and `wear_all()` does it.
+  - The first time a place is replaced, the workbench says what is lost and the red button has to be held for a second. After that, robotic parts swap with one tap.
+  - The Breaker head ends eyes and ears for good.
+  - Not enough power: a part is switched off (`Game.idle`) instead of taken off. It uses no power and works like a plain human part. The player can switch parts off and on too (X on a keyboard and on a gamepad).
+  - A broken part keeps its weak punch or its slow run until it is repaired.
+  - One robotic arm can't move to the other side if that leaves an empty place. Two robotic arms change sides.
+  - "Try it first": a short fight against a Loader with the part on. Everything is put back afterwards (`Game.try_on`, `try_done`).
+  - Saves from before the rule: what is human when the save loads still counts as human.
+- A gamepad and the arrow keys now get from the parts list to the upgrades on the PC workbench. Before, the upgrades disappeared as the focus reached them.
+
+Checked by script: 42 scripted fights give the same result as the browser game at 4,913 of 4,913 moments. The permanent rule, trying a part, switching off, older saves, and all controls (`test/input.gd`). Pictures of the workbench at four sizes (`test/bench_look.gd`) and of the Foreman and the Magnet arm at two (`test/boss_look.gd`). The browser version starts and runs in a test browser.
+
+Not checked: the new versions on a real phone or as a Windows program, how they feel, how fast they run, sound by ear.
+
+Known gaps:
+- Volt eyes and Swift ears still wait for the scrapyard to be fully useful.
+- The scrapyard's gates need certain arms. Switching a part off makes sure the power limit can't lock him out. Check that route in step 4.
+
+Lessons:
+- `foreman-stand` and similar fights must not sit on a knife edge (two feet at the same distance), or the two versions pick differently.
 
 ## Putting a new version online
 
@@ -370,3 +394,5 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node offline.j
 - A robotic head is one piece and can't hold robotic eyes or ears, as in the concept doc (24 December 2026).
 - Upgrades can always be undone for the full price, so trying things out never costs anything (24 December 2026).
 - Set-ups need no extra button on the fight screen (24 December 2026).
+- In the Godot version robotic upgrades are permanent: a human part can't come back once it is replaced. One robotic part can still be swapped for another. Both decided by the director (24 December 2026).
+- Holding a button to confirm, trying a part first, switching parts off, and the Breaker head ending eyes and ears for good are proposals, still open to change (24 December 2026).

@@ -1,0 +1,21 @@
+{
+ "about": "Rules that only this version has. Everything it shares with the browser game is in game.json, which tools/export.js writes.",
+ "hold": 1.0,
+ "plain": {"L": "fist", "R": "fist", "icon": "fist"},
+ "gone": {
+  "head": "His own head costs no power, and it is the only one that can hold robotic eyes and ears.",
+  "eyes": "His own eyes cost no power.",
+  "ears": "His own ears cost no power.",
+  "R": "His own right arm costs no power, heals him a little in fights, and every third swing of his wrench is heavy.",
+  "L": "His own left arm costs no power and heals him a little in fights.",
+  "legs": "Both of his own legs go at once. They cost no power and heal him a little in fights."
+ },
+ "words": {
+  "breakerHead": {"con": "Ends his eyes and ears for good. Robotic ones don't fit either."}
+ },
+ "tips": [
+  "A human part never comes back once it is replaced. Try a robotic one first at the workbench.",
+  "Not enough power? Switch a robotic part off at the workbench. It then works like a plain human one."
+ ],
+ "try_robot": "loader"
+}

@@ -114,12 +114,12 @@ func wear(slot: String, part: String) -> void: ## shows one part in a place on h
 
 # ---------- his parts ----------
 func doing() -> String: return act.kind if act else ""
-func arm(side: String) -> Dictionary: return Game.tuned(Game.worn[side])
-func is_broken(side: String) -> bool: return not Game.works(side)
-func legs() -> Dictionary: return Game.tuned(Game.worn.legs) if Game.works("legs") else Data.broken_legs
+func arm(side: String) -> Dictionary: return Game.tuned(used_by(side))
+func is_broken(side: String) -> bool: return not Game.works(side) and not Game.is_off(side) ## one that is switched off still punches like a human arm
+func legs() -> Dictionary: return Data.parts[Data.starter("legs")] if Game.is_off("legs") else Game.tuned(Game.worn.legs) if Game.works("legs") else Data.broken_legs
 func head_use() -> Variant: return Game.tuned(Game.worn.head).get("use") if Game.works("head") else null
-func used_by(side: String) -> String: return Game.worn.head if side == "H" else Game.worn[side]
-func moves_of(side: String) -> String: return "broken" if is_broken(side) else Data.sided(arm(side).moves, side)
+func used_by(side: String) -> String: return Game.worn.head if side == "H" else Data.starter(side) if Game.is_off(side) else Game.worn[side]
+func moves_of(side: String) -> String: return "broken" if is_broken(side) else Data.rules.plain[side] if Game.is_off(side) else Data.sided(arm(side).moves, side)
 
 
 func gap_to(r: Robot, part: String) -> float: ## how far he is from the surface of a part
@@ -172,14 +172,14 @@ func finisher() -> void:
 	Game.hints.both = true
 	var worn := {}
 	for s in ["L", "R"]:
-		if not arm(s).get("starter", false): worn[Game.worn[s]] = true
+		if not arm(s).get("starter", false): worn[used_by(s)] = true
 	var names := worn.keys()
 	names.sort()
 	Game.hud.banner(Data.finishers.get(",".join(names), Data.finishers[""]))
 	var order := ["R", "L"] if arm("L").get("last", false) and not arm("R").get("last", false) else ["L", "R"]
 	for s in order:
 		if is_broken(s): continue
-		for f in Data.sided(arm(s).finisher, s): queue.append([moves_of(s), s, int(f[0]), f[1]])
+		for f in Data.sided(arm(s).finisher, "L" if Game.is_off(s) else s): queue.append([moves_of(s), s, int(f[0]), f[1]])
 	if queue.is_empty(): queue = [["broken", "L", 0, 1.0], ["broken", "R", 0, 1.0]]
 
 
@@ -413,7 +413,7 @@ func hurt(dmg: float, from: Vector2, push: float, numb := 0.0) -> void: ## from:
 	for s in Game.worn:
 		var k: String = Game.worn[s]
 		var p := Game.tuned(k)
-		if p.get("starter", false) or Game.cond[k] <= 0.0: continue
+		if p.get("starter", false) or Game.cond[k] <= 0.0 or Game.idle.has(k) or Game.no_room(s) or Game.trying: continue
 		Game.cond[k] = maxf(0.0, Game.cond[k] - dmg * p.wear)
 		if Game.cond[k] <= 0.0:
 			Game.fx.word("バキン", joints[Data.slots[s].at], "#ff7f1f", 1.3)

@@ -203,7 +203,7 @@ func steam(p: Vector3) -> void:
 
 
 func scrap(p: Vector3, n: int) -> void:
-	for i in n: _bits.add(p, Vector3(randf() - 0.5, 0.7 + randf() * 0.6, randf() - 0.5) * 8.0, Color(["#ffc928", "#ff7f1f", "#a9b4c0"][i % 3]), 0.16, 5.0, 16.0, true)
+	for i in n: _bits.add(p, Vector3(randf() - 0.5, 0.7 + randf() * 0.6, randf() - 0.5) * 8.0, Color(["#ffc928", "#ff7f1f", "#a9b4c0"][i % 3]), 0.16, 5.0, 16.0, Game.trying.is_empty())
 
 
 func kick(strength: float) -> void:

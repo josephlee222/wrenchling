@@ -8,6 +8,7 @@ signal retry_pressed
 signal title_pressed
 signal skip_pressed
 signal boss_pressed
+signal back_pressed              ## from trying a part
 
 ## The same action on every kind of control. To change a key, change it here.
 ## The mouse and the keys are the same as in the browser version (site/data/controls.js).
@@ -16,7 +17,7 @@ const MOUSE := {MOUSE_BUTTON_LEFT: "L", MOUSE_BUTTON_RIGHT: "R", MOUSE_BUTTON_WH
 const WALK := {KEY_W: Vector2.UP, KEY_S: Vector2.DOWN, KEY_A: Vector2.LEFT, KEY_D: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN, KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT}
 const GAMEPAD := {JOY_BUTTON_A: "dodge", JOY_BUTTON_X: "L", JOY_BUTTON_Y: "R", JOY_BUTTON_B: "tear", JOY_BUTTON_LEFT_SHOULDER: "H", JOY_BUTTON_RIGHT_SHOULDER: "aim", JOY_BUTTON_RIGHT_STICK: "robot", JOY_BUTTON_DPAD_RIGHT: "robot", JOY_BUTTON_START: "pause"}
 const BADGES := {"touch": {}, "keys": {"L": "Left click", "R": "Right click", "dodge": "Space", "H": "F", "tear": " (E)", "both": " (R)"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "H": "LB", "tear": " (B)", "both": " (X+Y)"}}
-const SAY := {"keys": {"L": "the left mouse button", "R": "the right mouse button", "dodge": "Space", "head": "F", "tear": "E"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "head": "LB", "tear": "B"}} ## how a hint names them
+const SAY := {"keys": {"L": "the left mouse button", "R": "the right mouse button", "dodge": "Space", "head": "F", "tear": "E", "pause": "Esc"}, "pad": {"L": "X", "R": "Y", "dodge": "A", "head": "LB", "tear": "B", "pause": "Start"}} ## how a hint names them
 const POINT := {"stick": 0.8, "reach": 0.4, "settle": 3.0, "jump": 160.0, "wheel": 0.11} ## how the mouse picks a limb
 
 var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -92,6 +93,8 @@ func _ready() -> void:
 	_ouch.texture = t
 	_ouch.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_ui.add_child(_setup)
+	_ui.move_child(_setup, _panel_holder.get_index()) # under the menus
+	_hint.visible = false
 	for c in [_flash, _ouch, _lines, _banner, _setup]: c.modulate.a = 0.0
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_stylebox_override("panel", Widgets.box(Widgets.PAPER, 3, 12, 8))
@@ -248,11 +251,11 @@ func charge(side: String, u: float) -> void:
 func pads() -> void: ## the buttons take the colour and the picture of what he wears
 	for s in ["L", "R"]:
 		var a := Game.boy.arm(s)
-		_pads[s].icon = load("res://icons/%s.svg" % Data.sided(a.icon, s))
+		_pads[s].icon = load("res://icons/%s.svg" % (Data.rules.plain.icon if Game.is_off(s) else Data.sided(a.icon, s)))
 		_pads[s].fill = Color(a.color)
 		_pads[s].broken = Game.boy.is_broken(s)
-	_pads.dodge.fill = Color(Data.legs[Game.worn.legs].color)
-	_pads.dodge.broken = not Game.works("legs")
+	_pads.dodge.fill = Color(Data.legs[Data.starter("legs") if Game.is_off("legs") else Game.worn.legs].color)
+	_pads.dodge.broken = not Game.works("legs") and not Game.is_off("legs")
 	_pads.H.visible = Data.parts[Game.worn.head].has("use")
 	_pads.H.fill = Color(Data.parts[Game.worn.head].color)
 	_pads.H.broken = not Game.works("head")
@@ -274,7 +277,7 @@ func update(dt: float) -> void:
 	var beat := fmod(Game.clock, 0.3) < 0.15
 	_me.value = boy.hp / 100.0; _me.queue_redraw()
 	_combo.value = boy.combo / 100.0; _combo.blink = boy.combo >= 100.0 and beat; _combo.queue_redraw()
-	_meta.text = "Fight %d, scrap %d" % [Game.round_no, Game.scrap]
+	_meta.text = "Trying a part" if Game.trying else "Fight %d, scrap %d" % [Game.round_no, Game.scrap]
 	if show_rate: _meta.text += ", %d frames a second" % Engine.get_frames_per_second()
 	_both.visible = boy.combo >= 100.0
 	var names := {"L": "L", "R": "R", "dodge": "legs", "H": "head"}
@@ -283,7 +286,7 @@ func update(dt: float) -> void:
 	for k in _pads:
 		var p: Widgets.Pad = _pads[k]
 		var worn: String = Game.worn[names[k]]
-		p.note = "" if Data.parts[worn].get("starter", false) else "%d%%" % ceili(Game.cond[worn])
+		p.note = "" if Data.is_human(worn) else "Off" if Game.idle.has(worn) else "%d%%" % ceili(Game.cond[worn])
 		p.key = keys.get(k, "")
 		p.glow = k in ["L", "R"] and boy.combo >= 100.0 and beat
 		if k == "H" and Game.tuned(worn).has("use"): p.charge = clampf(boy.head_wait / Game.tuned(worn).use.wait, 0.0, 1.0)
@@ -697,17 +700,16 @@ func pause(on: bool) -> void:
 			_press(Widgets.button("Hide the frame rate" if show_rate else "Show the frame rate"), func() -> void:
 				show_rate = not show_rate
 				layout()),
-			_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit()),
-			] + ([] if Data.boss < 0 or Game.robots[0].d.get("giant", false) else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
+			] + ([_press(Widgets.button("Back to the workbench"), func() -> void: back_pressed.emit())] if Game.trying else [_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit())]) + ([] if Game.trying or Data.boss < 0 or Game.robots[0].d.get("giant", false) else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
 			_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
 	elif not on and Game.mode == "pause":
 		Game.mode = _paused_mode
 		close()
 
 
-func bench(message: String) -> void:
+func bench(message: String, ask := "") -> void:
 	close()
-	_panel = Bench.new(message)
+	_panel = Bench.new(message, ask)
 	_panel_holder.add_child(_panel)
 
 

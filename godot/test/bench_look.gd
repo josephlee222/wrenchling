@@ -65,6 +65,7 @@ func _run() -> void:
 	game.tune = {"breaker": ["wide"], "volt": ["third", "deep"]}
 	game.trait_of = {"breaker": "sturdy", "volt": "light", "swift": "sharp"}
 	game.fresh = ["swift", "voltEyes"]
+	game.count_gone()
 	for s in game.worn: game.boy.wear(s, game.worn[s])
 	for s in ["head", "eyes", "ears", "R", "L", "legs"]:
 		game.slot = s
@@ -73,7 +74,13 @@ func _run() -> void:
 	game.slot = "L"
 	fight.open_bench("Ready when you are.")
 	await process_frame
+	if hud._panel._desk:
+		hud._panel._look_at("volt")
+		await shot("hover-five")
+		hud._panel._look_away("volt")
 	hud._panel.pick("volt")
+	await shot("ask")
+	hud._panel.pick("volt", true)
 	await shot("volt")
 	if hud._panel._desk:
 		hud._panel._look_at("swift")
@@ -81,6 +88,22 @@ func _run() -> void:
 		hud._panel._look_away("swift")
 	hud._panel.pick("volt")
 	await shot("tune")
+	hud._panel.turn()
+	await shot("off")
+	game.slot = "head"
+	game.owned.breakerHead = true
+	fight.open_bench("Ready when you are.")
+	await process_frame
+	hud._panel.pick("breakerHead")
+	await shot("ask-head")
+	hud._panel._try()
+	for i in 200: fight.step(1.0 / 60.0)
+	await still("try")
+	hud.pause(true)
+	await still("try-pause")
+	hud.back_pressed.emit()
+	await shot("tried")
+	hud._panel.keep_own()
 	game.slot = "eyes"
 	fight.open_bench("Ready when you are.")
 	await shot("together")

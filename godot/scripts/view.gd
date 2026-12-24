@@ -3,6 +3,7 @@ extends Camera3D
 ## The camera: keeps the boy and the robot in sight, and shakes when something heavy lands. A port of site/view.js.
 
 const BENCH := Vector3(8.4, 0, -8.2)
+const BACK := 9.0 ## the furthest it goes back at the workbench
 
 var yaw := 0.0
 var _d := 7.0
@@ -37,12 +38,15 @@ func update(dt: float, cut := false) -> void:
 		var tall_as := minf(free.size.y, Game.hud.stage_width() * 1.45) # he needs room for his arms between the tags
 		var s: Dictionary = Data.slots[Game.slot]
 		var d: float = size.y * 2.05 / (2.0 * tan(deg_to_rad(20.0)) * tall_as) * s.get("zoom", 1.0)
+		if d > BACK: # from further away something would stand between them, so it widens its view instead
+			angle = rad_to_deg(2.0 * atan(tan(deg_to_rad(20.0)) * d / BACK))
+			d = BACK
 		var high: float = s.get("high", 0.92)
 		var a := -0.28 + sin(Game.time * 0.5) * 0.03
 		at = BENCH + Vector3(sin(a) * d, high + 0.23, cos(a) * d)
 		to = BENCH + Vector3(0, high, 0)
 		k = 5.0
-		var tall := 2.0 * d * tan(deg_to_rad(20.0))
+		var tall := 2.0 * d * tan(deg_to_rad(angle / 2.0))
 		h_offset = tall * (size.x / 2.0 - free.get_center().x) / size.y
 		v_offset = tall * (free.get_center().y - size.y / 2.0) / size.y
 	else:

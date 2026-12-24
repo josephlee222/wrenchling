@@ -103,6 +103,18 @@ func press(id: String, touch := false) -> void: ## clicks or taps it where it is
 	await settle()
 
 
+func hold(id: String, seconds: float, touch := false) -> void: ## presses it and stays on it
+	var b := button(id)
+	if not b: return check("there is a button: %s" % id, false)
+	var p: Vector2 = b.get_global_transform_with_canvas() * (b.size / 2.0)
+	if touch: finger(0, p, true)
+	click(MOUSE_BUTTON_LEFT, true, p)
+	await create_timer(seconds).timeout
+	click(MOUSE_BUTTON_LEFT, false, p)
+	if touch: finger(0, p, false)
+	await settle()
+
+
 func settle() -> void: for i in 3: await process_frame
 
 
@@ -208,12 +220,87 @@ func _run() -> void:
 	fight.open_bench("")
 	await settle()
 	check("a big window has the list beside him", hud._panel._desk)
-	for s in game.worn:
+	for e in [["R", "breaker"], ["legs", "swiftLegs"], ["eyes", "voltEyes"], ["ears", "swiftEars"], ["head", "breakerHead"]]:
+		var s: String = e[0]
+		var own: String = game.worn[s]
 		await press("place " + s)
 		check("a click opens the place: %s" % s, game.slot == s)
-		var other: String = data.lists[s].keys().filter(func(k: String) -> bool: return k != game.worn[s])[0]
-		await press("part " + other)
-		check("and a click puts on: %s" % other, game.worn[s] == other)
+		await press("part " + e[1])
+		check("a click on %s only asks" % e[1], game.worn[s] == own and button("hold") != null)
+		await hold("hold", 0.4)
+		check("letting go early changes nothing", game.worn[s] == own and not game.gone.has(s))
+		await hold("hold", 1.3)
+		check("holding it puts it on", game.worn[s] == e[1] and game.gone.has(s))
+		check("his own is no longer in the list", button("part " + own) == null)
+		check("he never uses more power than he has (%d)" % game.power_used(), game.power_used() <= data.power)
+	await press("place eyes")
+	await press("part trackerEyes")
+	check("the Breaker head ends his eyes for good (%s)" % says(), game.worn.eyes == "voltEyes" and game.no_room("eyes"))
+
+	print("A human part never comes back")
+	game.new_game()
+	for k in game.owned: game.owned[k] = true
+	game.slot = "R"
+	fight.open_bench("")
+	await settle()
+	await press("part breaker")
+	key(KEY_ESCAPE, true); key(KEY_ESCAPE, false)
+	await settle()
+	check("Esc keeps his own arm", button("hold") == null and game.worn.R == "human" and game.gone.is_empty())
+	await press("part breaker"); await press("keep")
+	check("so does the button", button("hold") == null and game.worn.R == "human")
+	await press("part breaker"); await hold("hold", 1.3)
+	await press("part swift")
+	check("one robotic arm swaps for another with a click", game.worn.R == "swift")
+	await press("place L"); await press("part swift")
+	check("the arm he wears can't leave a hole (%s)" % says(), game.worn.R == "swift" and game.worn.L == "human" and button("hold") == null)
+	await press("part breaker"); await hold("hold", 1.3); await press("part swift")
+	check("two robotic arms change sides", game.worn.L == "swift" and game.worn.R == "breaker")
+	await press("place legs"); await press("part breakerLegs"); await hold("hold", 1.3)
+	check("too much power switches a part off (%s)" % says(), game.worn.legs == "breakerLegs" and game.idle.size() == 1 and game.power_used() <= data.power)
+	game.slot = "R"; fight.open_bench(""); await settle()
+	var before: int = game.power_used()
+	key(KEY_X, true); key(KEY_X, false); await settle()
+	var after: int = game.power_used()
+	check("X switches the Breaker arm off (%d, %d)" % [before, after], game.is_off("R") and after == before - 2)
+	check("it punches like a human arm", boy.moves_of("R") == "fist" and boy.used_by("R") == "human" and not boy.arm("R").has("charge"))
+	await press("switch")
+	check("the button switches it on again", not game.is_off("R") and boy.moves_of("R") == "breaker")
+	game.cond.breaker = 0.0
+	check("a broken arm still has its weak punch", boy.moves_of("R") == "broken")
+	game.cond.breaker = 100.0
+	game.switch_off("R")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(game.pack()))
+	game.new_game(); game.unpack(saved)
+	check("a saved game keeps the rule", game.gone.has("R") and game.gone.has("L") and not game.gone.has("eyes") and game.is_off("R") and game.worn.L == "swift")
+	saved.erase("gone"); saved.erase("idle")
+	game.new_game(); game.unpack(saved)
+	check("in an older save, what is human still counts as human", game.gone.has("R") and game.gone.has("legs") and not game.gone.has("head"))
+
+	print("Trying a part first")
+	game.slot = "eyes"; game.scrap = 12
+	fight.open_bench(""); await settle()
+	var old: String = JSON.stringify(game.pack())
+	await press("part trackerEyes"); await press("try"); await settle()
+	check("a short fight with the part on", game.mode == "fight" and game.worn.eyes == "trackerEyes" and game.robots.size() == 1)
+	go(4.0)
+	boy.safe = 0.0
+	boy.hurt(20.0, Vector2(boy.px, boy.pz - 1.0), 1.0, 0.0)
+	check("his parts don't wear down in it", game.cond.trackerEyes == 100.0 and game.cond.swift == 100.0)
+	hud.pause(true); await settle()
+	check("the pause menu leads back", hud._panel.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "Back to the workbench"))
+	hud.pause(false)
+	r = game.robots[0]
+	r.hit("body", 9999.0, "breaker", 0.0)
+	go(6.0); await settle()
+	check("winning it leads back too, and nothing has changed", game.mode == "bench" and JSON.stringify(game.pack()) == old)
+	check("and the question is still open", button("hold") != null)
+	await press("try"); await settle()
+	go(4.0); boy.safe = 0.0
+	boy.hurt(500.0, Vector2(boy.px, boy.pz - 1.0), 1.0, 0.0)
+	go(6.0); await settle()
+	check("and so does losing it", game.mode == "bench" and JSON.stringify(game.pack()) == old and game.trying.is_empty())
+	await press("keep")
 	for i in 6:
 		key(KEY_1 + i, true); key(KEY_1 + i, false)
 		check("key %d opens %s" % [i + 1, data.slots.keys()[i]], game.slot == data.slots.keys()[i])
@@ -223,6 +310,7 @@ func _run() -> void:
 	click(MOUSE_BUTTON_LEFT, true, body); click(MOUSE_BUTTON_LEFT, false, body)
 	check("a click on his ear opens the ears", game.slot == "ears")
 	game.worn = {"head": "humanHead", "eyes": "humanEyes", "ears": "humanEars", "R": "swift", "L": "human", "legs": "humanLegs"}
+	game.idle = {}; game.gone = {}; game.count_gone()
 	game.slot = "R"
 	game.tune = {}
 	game.scrap = 60
@@ -265,10 +353,35 @@ func _run() -> void:
 	await settle()
 	var focus: String = root.gui_get_focus_owner().get_meta("id", "?")
 	check("down goes to the next part (%s)" % focus, focus == "part swift")
+	pad(JOY_BUTTON_DPAD_DOWN, true); pad(JOY_BUTTON_DPAD_DOWN, false)
+	await settle()
+	pad(JOY_BUTTON_A, true); pad(JOY_BUTTON_A, false)
+	await settle()
+	focus = root.gui_get_focus_owner().get_meta("id", "?") if root.gui_get_focus_owner() else "none"
+	check("A on a part asks, and the button to hold is in focus (%s)" % focus, focus == "hold" and game.worn.L == "human")
+	pad(JOY_BUTTON_B, true); pad(JOY_BUTTON_B, false)
+	await settle()
+	check("B keeps his own", button("hold") == null and game.worn.L == "human")
+	button("part breaker").grab_focus()
+	pad(JOY_BUTTON_A, true); pad(JOY_BUTTON_A, false)
+	await settle()
+	pad(JOY_BUTTON_A, true)
+	await create_timer(1.3).timeout
+	pad(JOY_BUTTON_A, false)
+	await settle()
+	check("holding A puts it on", game.worn.L == "breaker")
+	button("part swift").grab_focus()
 	pad(JOY_BUTTON_A, true); pad(JOY_BUTTON_A, false)
 	await settle()
 	focus = root.gui_get_focus_owner().get_meta("id", "?") if root.gui_get_focus_owner() else "none"
 	check("A puts it on (%s), and it stays in focus (%s)" % [game.worn.L, focus], game.worn.L == "swift" and focus == "part swift")
+
+	button("part magnet").grab_focus()
+	for i in 2:
+		pad(JOY_BUTTON_DPAD_DOWN, true); pad(JOY_BUTTON_DPAD_DOWN, false)
+		await settle()
+	focus = root.gui_get_focus_owner().get_meta("id", "?") if root.gui_get_focus_owner() else "none"
+	check("below the last part are the upgrades (%s)" % focus, focus.begins_with("step") or focus == "switch")
 
 	print("The workbench on a phone")
 	hud.phone = true
@@ -281,6 +394,7 @@ func _run() -> void:
 	await settle()
 	check("a phone has cards", not hud._panel._desk and button("back") == null)
 	await press("place legs", true); await press("part swiftLegs", true)
+	await hold("hold", 1.3, true)
 	check("a tap puts legs on", game.worn.legs == "swiftLegs")
 	await press("part swiftLegs", true)
 	check("a second tap opens the upgrades", button("back") != null)

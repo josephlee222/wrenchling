@@ -40,7 +40,10 @@ func _ready() -> void:
 		else: start_fight())
 	Game.hud.next_pressed.connect(start_fight)
 	Game.hud.retry_pressed.connect(start_fight)
-	Game.hud.title_pressed.connect(show_title)
+	Game.hud.back_pressed.connect(stop_trying)
+	Game.hud.title_pressed.connect(func() -> void:
+		if Game.trying: Game.try_done()
+		show_title())
 	Game.hud.boss_pressed.connect(func() -> void:
 		Game.round_no = Data.boss + 1
 		Game.meet = []
@@ -122,22 +125,23 @@ func start_fight() -> void:
 	Game.view.yaw = -0.3
 	Game.slow = 1.0; Game.slow_time = 0.0; Game.stop = 0.0
 	_cheered = false
-	Game.fight = Game.next_fight()
+	Game.fight = {"robots": [Data.rules.try_robot]} if Game.trying else Game.next_fight()
 	_bring(Game.fight.robots)
 	var n := Game.robots.size()
-	for i in n: Game.robots[i].reset(Game.round_no, (i - (n - 1) / 2.0) * 5.0, -2.5 - (i % 2) * 2.0, 0.35 + i * 0.5)
+	for i in n: Game.robots[i].reset(1 if Game.trying else Game.round_no, (i - (n - 1) / 2.0) * 5.0, -2.5 - (i % 2) * 2.0, 0.35 + i * 0.5)
 	Game.foe = Game.robots[0]
 	Game.part = "body"
 	Game.aimed = -9.0
 	Game.hud.pads()
 	_sleeper()
-	Game.hud.banner("Boss" if n == 1 and Game.robots[0].d.get("giant", false) else "Fight %d" % Game.round_no)
+	if Game.trying: Game.hud.say("You are trying the %s. Nothing you do here is kept. Press [the pause button|<pause>] to go back." % Data.full_name(Game.trying.part), 7)
+	Game.hud.banner("Try it out" if Game.trying else "Boss" if n == 1 and Game.robots[0].d.get("giant", false) else "Fight %d" % Game.round_no)
 	boy.place()
 	for s in _scarves: s.reset(_neck())
 	Game.view.update(0, true)
 
 
-func open_bench(message: String) -> void:
+func open_bench(message: String, ask := "") -> void: ## ask: a part that he may want to put on for good
 	Game.mode = "bench"
 	Game.foe = null
 	Game.clear_flying()
@@ -154,12 +158,19 @@ func open_bench(message: String) -> void:
 	boy.place()
 	for s in _scarves: s.reset(_neck())
 	_sleeper()
-	Game.hud.bench(message)
+	Game.hud.bench(message, ask)
 	Game.view.update(0, true)
 	Game.save()
 
 
+func stop_trying() -> void: ## back to the workbench, with the question whether he wants the part still open
+	if not Game.trying: return
+	var k := Game.try_done()
+	open_bench("You tried the %s. Everything is as it was before." % Data.full_name(k), k)
+
+
 func win() -> void:
+	if Game.trying: return stop_trying()
 	var missed := {}             # the first limb he doesn't own yet, and the robot that had it
 	for r in Game.robots:
 		for n in r.limbs:
@@ -239,7 +250,8 @@ func step(real: float) -> void: ## real: seconds since the last frame
 		if Game.end_time > 2.7: win()
 	elif Game.mode == "ko":
 		Game.end_time += real
-		if Game.end_time > 1.5:
+		if Game.end_time > 1.5 and Game.trying: stop_trying()
+		elif Game.end_time > 1.5:
 			Game.mode = "down"
 			_tip += 1
 			Game.hud.down(Data.tips[_tip % Data.tips.size()])
