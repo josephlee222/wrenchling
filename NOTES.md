@@ -125,6 +125,28 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - Every joint is where it was (`joints.js`; only the Welder's wheels moved, by 3 cm). Practice fights with all four robots are identical over 448 checkpoints.
 - Triangles: Loader 13,000 (was 5,000), Courier 12,000 (was 6,000), Welder 17,000 (was 13,000), Foreman 18,000 (was 9,000). The busiest view of the scrapyard went from about 225,000 to 245,000 (280,000 with Volt eyes). Not measured on a phone.
 
+## Step 8: its own address, and offline play (24 December 2026)
+
+- The game has a home at https://wrench.cat2.link, on the cat2.link Coolify server.
+- three.js and the fonts are now part of the game. Nothing is loaded from other sites. The fonts are cut down to the characters the game uses: 127 KB for all three.
+- The first visit saves the whole game on the phone (about 1.5 MB). From then on it always starts from that copy, with or without a connection. The title screen says "Ready to play offline" once it is saved.
+- A new version is fetched in the background while the old one is played. The title screen then shows "New version: tap to update". Closing the game completely and opening it again also switches over. Saves are kept.
+- Cloudflare sits in front of the server and adds its own scripts to web pages. The saved copy is made from `index.raw`, a copy of the page that Cloudflare leaves alone.
+- Cloudflare also tells browsers to keep scripts for a month. `deploy/pack.js` adds each file's fingerprint to its address, so a changed file is always fetched again.
+- Every file is checked against its fingerprint before it is kept, so a Wi-Fi login page or a half-finished update can't end up in the saved copy.
+- Browsers built into other apps may refuse to save it. The title screen then says to open the page in Chrome.
+- Seen live: every published file arrives unchanged through Cloudflare. Offline play was tested in a desktop test browser, not yet on a phone.
+- It can be added to the home screen, with its own icon, and then opens without the browser's bars.
+- Saves belong to the address they were made at. Progress from the old Claude link does not appear here.
+- Fights and joints are unchanged: identical over 224 checkpoints, all 195 joints in place.
+
+## Putting a new version online
+
+- Push to `main` on GitHub. Coolify rebuilds the site from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and `node deploy/pack.js` prints the version of the code you have.
+- Nothing needs a version number by hand. `deploy/pack.js` lists every file in `site/`, so new files are saved for offline play without any extra step.
+- Load nothing from other sites, or offline play breaks. `node offline.js` in `test/` checks this.
+- A kanji the game has not used before needs `deploy/fonts.py` run again. `node offline.js fonts` says so.
+
 ## Files
 
 - `site/index.html`: page, on-screen buttons and panels
@@ -150,6 +172,11 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 - `site/giant.js`: the engine for giant robots: feet that stay planted, legs that break, a crane that reaches anywhere
 - `site/fx.js`: sparks, sound words, sound and music
 - `site/core.js`, `robot.js`, `boy.js`, `view.js`, `screens.js`, `game.js`: shared state, robot engine, player, camera, panels, main loop
+- `site/offline.js`: saving for offline play, the update button and the home screen button
+- `site/manifest.webmanifest`, `site/icons/`: name and icon on the home screen
+- `site/vendor/`, `site/fonts/`: three.js and the fonts, with their licences
+- `deploy/pack.js`: makes the published folder; `deploy/sw.js`: the part that answers when there is no connection; `deploy/nginx.conf` and `Dockerfile`: the web server
+- `deploy/icons.js` draws the icons from the boy's model, `deploy/fonts.py` cuts the fonts down
 - `test/`: scripts that play the game in a headless browser
 
 ## Adding things
@@ -169,13 +196,13 @@ Seen running on a real Android phone (portrait). Frame rate, thumb comfort and d
 
 ## Run it
 
-Playable link: https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn
+Playable link: https://wrench.cat2.link (the older https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn stays at step 7.2)
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
-Tests: `cd test && npm install && node b.js` (full first fight), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
+Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
 
 ## Decisions
 
-- Runs in the browser, so there is nothing to install. three.js 0.160.0 comes from a CDN.
+- Runs in the browser, so there is nothing to install. three.js 0.160.0 is included in `site/vendor`.
 - No downloaded art or sound: everything is made in code.
 - Worn robotic parts are human-scaled (24 December 2026).
 - Mechanics are modular and data-driven, so new parts and robots are mostly data (24 December 2026).

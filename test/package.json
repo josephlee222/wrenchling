@@ -9,8 +9,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "playwright-core": "^1.66.1",
-    "three": "^0.160.0"
+    "playwright-core": "^1.66.1"
   },
   "private": true
 }

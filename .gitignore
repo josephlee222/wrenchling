@@ -3,3 +3,4 @@ shots/
 *.log
 three.js
 a.js
+dist/
