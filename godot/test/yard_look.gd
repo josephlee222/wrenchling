@@ -25,6 +25,7 @@ func run(args: PackedStringArray) -> void:
 		game.hud.phone = true
 		game.hud.uses = "touch"
 		game.hud.layout()
+	game.hud.show_rate = false
 	await shot("title")
 	var t := Time.get_ticks_msec()
 	enter()
@@ -33,6 +34,7 @@ func run(args: PackedStringArray) -> void:
 	for n in PLACES:
 		if names.size() and n not in names: continue
 		_stand(PLACES[n])
+		await create_timer(2.5).timeout # the name of the yard has faded
 		await shot(n)
 	await _panels()
 	await _fights()
