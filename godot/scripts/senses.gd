@@ -20,7 +20,7 @@ func _weak_spots(w: Variant, dt: float) -> void:
 		if not w or not r.ready_to_hit() or r.dist() > w.far:
 			r.weak = ""
 			continue
-		var ok := func(n: String) -> bool: return not r.gone.get(n, false) and not r.is_loose(n)
+		var ok := func(n: String) -> bool: return not r.gone.get(n, false) and not r.shut(n) and not r.is_loose(n)
 		r.weak_time -= dt
 		if r.weak and ok.call(r.weak) and r.weak_time > 0.0: continue
 		var spots: Array = (["body"] + r.limbs).filter(func(n: String) -> bool: return ok.call(n) and n != r.weak)
@@ -51,7 +51,7 @@ func _warnings(w: Variant) -> void:
 
 
 func _reach(a: Dictionary) -> float: ## how far away an attack can hit
-	return a.length if a.has("length") else a.get("radius", a.get("reach", 4.0)) + (a.aim[1] if a.get("aim") is Array else 0.0)
+	return a.length if a.has("length") else a.get("radius", a.get("reach", 4.0)) + (a.aim[1] if a.get("aim") is Array else a.get("far", 0.0))
 
 
 func _point(i: int, r: Robot, color: Color, size: float, far: float) -> void: ## an arrow on the ground round him

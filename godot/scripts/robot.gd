@@ -1,7 +1,7 @@
 class_name Robot
 extends Node3D
 ## Runs any robot described in data/game.json and knows nothing about a particular one.
-## A port of site/robot.js: same states, same timing, same numbers.
+## A port of site/robot.js: same states, same timing, same numbers. Giants change parts of it in giant.gd.
 
 const HOME_RADIUS := 12.0
 const RED := Color(0.898, 0.196, 0.231, 0.34)
@@ -59,6 +59,13 @@ var weak_time := 0.0
 var clean := 0.0                 ## until when tearing a limb off it counts as a clean tear
 var open := {}                   ## part -> until when its wires are bare. See setups.gd
 var cuts := {}                   ## part -> the blade hits it took so far
+var brief := 0.0                 ## seconds of a shorter stagger, after a pull by the Magnet arm
+var tugged := 0.0                ## seconds until it can be pulled off balance again
+var pulled := 0.0                ## until when it is off balance from a pull, and until when it can't be thrown again. See setups.gd
+var flung := 0.0
+var air := {}                    ## where it flies to while it is thrown
+var phase := 1                   ## giants go through several. See giant.gd
+var hips_at := 0.0               ## how high its hips are when it stands
 var shown := {}                  ## which set-ups were already named, and until when
 var warned := false              ## his ears have already heard this attack
 var fast := 1.0
@@ -73,9 +80,11 @@ func setup(robot_type: String, model: Node3D) -> void:
 	limbs = d.limbs.keys()
 	arm_names = limbs.filter(func(n: String) -> bool: return not d.limbs[n].get("leg", false) and not d.limbs[n].get("head", false))
 	for n in limbs: limb_of[d.limbs[n].root] = n
-	for n in d.joints + d.debris + d.gait.get("wheels", []) + ["hips", "core", "tipL", "tipR"]:
-		if joints.has(n): continue
-		joints[n] = model.find_child(n, true, false)
+	hips_at = d.stand
+	for n in d.joints + d.debris + limb_of.keys() + d.gait.get("wheels", []) + ["hips", "core", "tipL", "tipR"]:
+		var o: Node3D = null if joints.has(n) else model.find_child(n, true, false)
+		if not o: continue
+		joints[n] = o
 		_rest.append([joints[n], joints[n].get_parent(), joints[n].transform])
 	for m in model.find_children("paint_*", "MeshInstance3D", true, false):
 		if m.name.ends_with("ink"): continue
@@ -87,7 +96,7 @@ func setup(robot_type: String, model: Node3D) -> void:
 	lens.set_surface_override_material(0, eye)
 	for n in d.attacks:
 		var atk: Dictionary = d.attacks[n]
-		var mesh := Shapes.strip(atk.width) if atk.has("length") else Shapes.sector(1.0, atk.angle if atk.shape == "fan" else PI)
+		var mesh := Shapes.strip(atk.width) if atk.has("length") else Shapes.sector(1.0, atk.angle if atk.shape == "fan" else PI, atk.get("inner", 0.0) / atk.radius)
 		var base := Shapes.mark(mesh, RED)
 		var fill := Shapes.mark(mesh, HOT)
 		fill.position.y = 0.01
@@ -124,6 +133,7 @@ func reset(round_no: int, x: float, z: float, delay: float) -> void:
 	attack = ""; a = {}; hit_at = null; alive = true
 	frozen = 0.0; proof = 0.0; weak = ""; weak_time = 0.0; warned = false
 	clean = 0.0; open = {}; cuts = {}; shown = {}
+	brief = 0.0; tugged = 0.0; pulled = 0.0; flung = 0.0; air = {}; phase = 1
 	orbit_way = -1.0 if d.has("orbit") and Data.dice() < 0.5 else 1.0
 	orbit_time = 0.0
 	enter("drop")
@@ -158,6 +168,21 @@ func part_at(part: String) -> Vector3: ## where to aim to hit a part
 	return joints[l.tip].global_position + Vector3(0, l.get("lift", 0.0), 0)
 
 
+# Where to stand to hit a part, what blocks his way, and what can be hit. The same for the whole robot here, but not for a giant
+func at(_part: String) -> Vector3: return Vector3(px, pz, d.radius) ## x, z, and how far its surface is from there
+func solids() -> Array: return [Vector3(px, pz, d.block)] ## the same, for each thing he can't walk through
+func shut(_part: String) -> bool: return false ## can't be hit right now
+func aim_part(part: String) -> String: return "body" if part != "body" and gone.get(part, false) else part ## what he hits when he goes for a part
+func reach_to(_limb: String) -> float: return dist() ## how far he is from a loose limb
+func low() -> bool: return false
+func guide() -> String: return "" ## what the player should do now
+
+
+func label_of(part: String) -> String: ## what the screen calls it
+	if part != "body": return d.limbs[part].label
+	return d.shutLabel if shut(part) else d.get("bodyLabel", "Body")
+
+
 func is_loose(n: String) -> bool: return loose.get(n, 0.0) > 0.0 and not gone.get(n, false)
 func ready_to_hit() -> bool: return alive and state != "drop"
 
@@ -183,7 +208,7 @@ func choose() -> void: ## picks an attack that suits the distance, then the arm 
 		var q: Dictionary = d.attacks[n]
 		if q.has("needs") and gone.get(q.needs, false): return false
 		return q.when.any(func(w: Dictionary) -> bool:
-			return (not w.has("limbs") or w.limbs == armed) and far >= w.get("min", 0.0) and far < w.get("max", 99.0)))
+			return (not w.has("limbs") or w.limbs == armed) and (not w.has("phase") or w.phase.any(func(p: float) -> bool: return int(p) == phase)) and far >= w.get("min", 0.0) and far < w.get("max", 99.0)))
 	if ok.is_empty(): return
 	var pick: String = ok[-1]
 	if ok.size() > 1:
@@ -223,7 +248,11 @@ func aim(u: float, near: float) -> void: ## places and fills the warning on the 
 	var w: Dictionary = warnings[attack]
 	var node: Node3D = w.node
 	if a.shape == "circle":
-		if a.aim is String: hit_at = Vector2(px, pz)
+		if a.aim is String and a.aim == "self": hit_at = Vector2(px, pz)
+		elif a.aim is String: # it follows you, but no further than it can reach
+			if u <= 0.62 or hit_at == null:
+				var to := Vector2(Game.boy.px - px, Game.boy.pz - pz)
+				hit_at = Vector2(px, pz) + to * minf(1.0, a.far / (to.length() if to.length() > 0.0 else 1.0))
 		elif u <= 0.62 or hit_at == null:
 			var r := clampf(near, a.aim[0], a.aim[1])
 			hit_at = Vector2(px + sin(yaw) * r, pz + cos(yaw) * r)
@@ -263,7 +292,7 @@ func strike(near: float, want: float) -> void:
 			fx.ring(here, a.radius * 1.25, Color("fff0d0"))
 			fx.word(a.word, joints.core, ZAP if zap else "#ff7f1f", 1.4)
 			hit_him = Vector2(boy.px - hit_at.x, boy.pz - hit_at.y).length() < a.radius + 0.25
-	if hit_him: boy.hurt(a.dmg * strength, self, a.push, a.get("numb", 0.0))
+	if hit_him: boy.hurt(a.dmg * strength, Vector2(px, pz), a.push, a.get("numb", 0.0))
 	finish(a.rest)
 
 
@@ -281,7 +310,7 @@ func lightning() -> void: ## what an electric attack looks like when it goes off
 
 
 func shock(seconds: float) -> void: ## a stun from electricity. Afterwards it can't be frozen again for a few seconds
-	if not alive or state in ["held", "drop"] or stun: return
+	if not alive or state in ["held", "drop"] or stun or air: return
 	if d.get("grounded", false): return Game.hud.tell("grounded-" + type, "Electricity can't freeze the %s." % d.name, 3)
 	if proof > 0.0: return
 	cancel()
@@ -292,6 +321,15 @@ func shock(seconds: float) -> void: ## a stun from electricity. Afterwards it ca
 	enter("frozen")
 	Game.fx.word("ビリビリ", crown(), ZAP, 1.3)
 	Sound.play("shock")
+
+
+func tug(hold: float) -> void: ## pulled off balance by the Magnet arm: a short stagger, but not again for a few seconds
+	if not alive or stun or air or tugged > 0.0 or state in ["held", "drop", "stagger", "frozen"]: return
+	cancel()
+	tugged = 3.5
+	brief = 0.55 + hold
+	enter("stagger")
+	Game.fx.word("グイッ", crown(), "#ff8a7a", 1.2)
 
 
 func slash() -> void:
@@ -322,7 +360,7 @@ func listen(dt: float) -> float: ## without a head it only knows roughly where y
 func finish(rest: float) -> void: ## rests, or goes straight into the follow-up attack
 	hide_warnings()
 	hit_at = null
-	if a.has("then") and Game.mode == "fight" and dist() < a.thenWithin:
+	if a.get("then") and Game.mode == "fight" and dist() < a.thenWithin:
 		var o := "R" if side == "L" else "L"
 		return start(a.then, o if o in sides() else side)
 	rest_time = rest
@@ -357,9 +395,10 @@ func update(dt: float) -> void:
 	poise = maxf(0.0, poise - dt * 14.0)
 	cool -= dt
 	proof -= dt
+	tugged -= dt
 	push_x = Data.damp(push_x, 0, 6, dt); push_z = Data.damp(push_z, 0, 6, dt)
 	px += push_x * dt; pz += push_z * dt
-	if py != 0.0 and state not in ["drop", "hop"]: py = Data.damp(py, 0, 18, dt)
+	if py != 0.0 and state not in ["drop", "hop"] and not air: py = Data.damp(py, 0, 18, dt)
 
 	match state:
 		"drop":
@@ -421,7 +460,7 @@ func update(dt: float) -> void:
 				if not struck and near < a.reach:
 					struck = true
 					slash()
-					Game.boy.hurt(a.dmg * strength, self, a.push)
+					Game.boy.hurt(a.dmg * strength, Vector2(px, pz), a.push)
 				if randf() < dt * 30.0: fx.puff(Vector3(px, 0, pz), 1, 0.5, 1)
 				if a.has("trail"): fx.sparks(Vector3(px, 1.1, pz), 1, a.trail, 1.5)
 				var wall := out() > HOME_RADIUS - 0.1
@@ -458,8 +497,9 @@ func update(dt: float) -> void:
 				fx.puff(Vector3(px, 0, pz), 5, 0.4, 2)
 		"stagger":
 			pose = (d.poses.fall if stun else d.poses.stagger).duplicate()
-			if t > (stun if stun else d.stagger):
+			if t > (stun if stun else brief if brief else float(d.stagger)):
 				stun = 0.0
+				brief = 0.0
 				if d.has("hop") and not lame: hop()
 				else:
 					enter("idle")
@@ -473,6 +513,23 @@ func update(dt: float) -> void:
 			if t > frozen:
 				enter("idle")
 				cool = 0.5
+		"thrown": # by the Magnet arm. It lands against the other one, not inside it
+			var u: float = minf(1.0, t / air.f.time)
+			if air.to and air.to.alive:
+				var to: Vector2 = Vector2(air.to.px, air.to.pz) - air.from
+				var far: float = to.length() if to.length() > 0.0 else 1.0
+				air.goal = air.from + to * maxf(0.0, far - air.to.d.radius) / far
+			push_x = 0.0; push_z = 0.0
+			px = lerpf(air.from.x, air.goal.x, u)
+			pz = lerpf(air.from.y, air.goal.y, u)
+			py = sin(u * PI) * air.high
+			pose = d.poses.stagger.duplicate()
+			pose.body = [-0.9 * sin(u * PI), 0.0, 0.5]
+			k = 20.0
+			if randf() < dt * 30.0: fx.sparks(joints.core.global_position, 1, ["#ff8a7a", "#ffffff"], 2)
+			if u >= 1.0:
+				Setups.crash(self)
+				if not alive: return
 		"held":
 			pose.body = [-0.1, 0.0, sin(Game.time * 45.0) * 0.05]
 			k = 20.0
@@ -506,7 +563,7 @@ func update(dt: float) -> void:
 		px *= HOME_RADIUS / o
 		pz *= HOME_RADIUS / o
 	for r: Robot in Game.robots:
-		if r == self or not r.alive: continue
+		if r == self or not r.alive or air or r.air: continue
 		var gap := Vector2(px - r.px, pz - r.pz)
 		var len_ := gap.length() if gap.length() > 0.0 else 1.0
 		var room: float = (d.spacing + r.d.spacing) / 2.0
@@ -522,7 +579,7 @@ func update(dt: float) -> void:
 		if gone.get(limb, false): continue # it is flying through the air on its own
 		rot[n] = Vector3(Data.damp(r.x, Data.at(g, 0), q, dt), Data.damp(r.y, Data.at(g, 1), q, dt), Data.damp(r.z, Data.at(g, 2) + jitter, q, dt))
 		joints[n].rotation = rot[n]
-	joints.hips.position.y = Data.damp(joints.hips.position.y, d.stand + pose.get("hipY", 0.0), k * 1.3, dt)
+	joints.hips.position.y = Data.damp(joints.hips.position.y, hips_at + pose.get("hipY", 0.0), k * 1.3, dt)
 	eye.set_shader_parameter("tint", Color("ff2a1f") if state in ["windup", "strike"] else Color("9fb8c8") if state in ["recover", "stagger", "frozen"] else Data.colour(d.eye))
 	eye.set_shader_parameter("glow", 1.0 if state in ["recover", "stagger", "frozen"] else 3.0)
 	for n in limbs:
@@ -569,8 +626,9 @@ func hit(part: String, dmg: float, by: String, shove: float) -> void: ## by: whi
 				Game.fx.sparks(part_at(part), 16, ["#ffc928", "#ffffff"], 5)
 				if Game.foe == self and Game.part == part: Game.part = "body"
 				Game.hud.tell("loose", "The %s is loose. Get close and press [Tear|<tear>]!" % l.label.to_lower(), 6)
-	if poise > d.poise and state != "held":
+	if poise > d.poise and state != "held" and not air:
 		poise = 0.0
+		brief = 0.0
 		cancel()
 		enter("stagger")
 		Game.fx.word("グラッ", crown(), "#ffffff", 1.1)
@@ -628,7 +686,7 @@ func die() -> void:
 	Game.hud.lines(); Game.hud.flash()
 	fx.word("ドカーン", joints.core, "#ff7f1f", 1.8)
 	for n in d.debris:
-		if not gone.get(limb_of.get(n, ""), false): Game.scatter(joints[n])
+		if joints[n].visible and not gone.get(limb_of.get(n, ""), false): Game.scatter(joints[n])
 	Game.slow_time = 0.55
 	Game.slow = 0.22
 	if Game.foe == self: Game.foe = null

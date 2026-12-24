@@ -14,6 +14,7 @@ var _pool: Array[Robot] = []     ## robots that were built before, used again in
 var _turn := 0.0                 ## how far he has turned at the workbench, to show off a part
 var _senses := Senses.new()
 
+@onready var _crane: Node3D = find_child("crane", true, false)
 @onready var _sun: DirectionalLight3D = $Sun
 
 
@@ -40,6 +41,10 @@ func _ready() -> void:
 	Game.hud.next_pressed.connect(start_fight)
 	Game.hud.retry_pressed.connect(start_fight)
 	Game.hud.title_pressed.connect(show_title)
+	Game.hud.boss_pressed.connect(func() -> void:
+		Game.round_no = Data.boss + 1
+		Game.meet = []
+		open_bench("Skipped to the boss, for testing."))
 	Game.hud.skip_pressed.connect(func() -> void:
 		Game.passed(Game.fight)
 		open_bench("Skipped ahead, for testing."))
@@ -64,11 +69,17 @@ func _bring(types: Array) -> void: ## the robots for this scene. The others wait
 		for q in _pool:
 			if q.type == type and q not in Game.robots: r = q
 		if not r:
-			r = Robot.new()
+			r = Giant.new() if Data.robots[type].get("giant", false) else Robot.new()
 			add_child(r)
 			r.setup(type, load("res://models/%s.glb" % type).instantiate())
 			_pool.append(r)
 		Game.robots.append(r)
+
+
+func _sleeper() -> void: ## the sleeping crane by the sea is the boss itself, so it is gone once he has met it
+	if Data.boss < 0: return
+	var type: String = Data.fights[Data.boss].robots[0]
+	_crane.visible = Game.mode == "title" or ((Game.mode == "bench" or type not in Game.fight.get("robots", [])) and (type not in Game.loners() or type in Game.meet))
 
 
 # ---------- screens ----------
@@ -93,6 +104,7 @@ func show_title(again: bool = Game.round_no > 1) -> void:
 	boy.joints.hips.rotation = Vector3.ZERO
 	boy.place()
 	for s in _scarves: s.reset(_neck())
+	_sleeper()
 	Game.hud.title(again)
 	Game.view.update(0, true)
 
@@ -116,8 +128,10 @@ func start_fight() -> void:
 	for i in n: Game.robots[i].reset(Game.round_no, (i - (n - 1) / 2.0) * 5.0, -2.5 - (i % 2) * 2.0, 0.35 + i * 0.5)
 	Game.foe = Game.robots[0]
 	Game.part = "body"
+	Game.aimed = -9.0
 	Game.hud.pads()
-	Game.hud.banner("Fight %d" % Game.round_no)
+	_sleeper()
+	Game.hud.banner("Boss" if n == 1 and Game.robots[0].d.get("giant", false) else "Fight %d" % Game.round_no)
 	boy.place()
 	for s in _scarves: s.reset(_neck())
 	Game.view.update(0, true)
@@ -139,6 +153,7 @@ func open_bench(message: String) -> void:
 	boy.joints.hips.rotation = Vector3.ZERO
 	boy.place()
 	for s in _scarves: s.reset(_neck())
+	_sleeper()
 	Game.hud.bench(message)
 	Game.view.update(0, true)
 	Game.save()
@@ -148,7 +163,7 @@ func win() -> void:
 	var missed := {}             # the first limb he doesn't own yet, and the robot that had it
 	for r in Game.robots:
 		for n in r.limbs:
-			if missed.is_empty() and not Game.owned[r.d.limbs[n].drop]: missed = {"name": r.d.name, "limb": r.d.limbs[n]}
+			if missed.is_empty() and r.d.limbs[n].has("drop") and not Game.owned[r.d.limbs[n].drop]: missed = {"name": r.d.name, "limb": r.d.limbs[n]}
 	Game.passed(Game.fight)
 	var t := ""
 	if Game.got.size():
@@ -164,6 +179,7 @@ func win() -> void:
 		Game.owned[find] = true
 		Game.fresh.append(find)
 		t += " There %s %s on the bench too." % ["were" if Data.slots[Data.home[find]].get("many", false) else "was", Data.one_of(find)]
+	t += Game.robots[0].d.get("outro", "")
 	Sound.play("win")
 	open_bench(t)
 
@@ -231,7 +247,7 @@ func step(real: float) -> void: ## real: seconds since the last frame
 	if dt > 0.0 and Game.mode in ["fight", "won", "ko"]: _senses.update(dt)
 	if dt > 0.0 and Game.mode in ["fight", "won"]: Setups.update(dt)
 	Game.hud.update(short)
-	Sound.music("fight" if Game.mode == "fight" else "calm")
+	Sound.music("calm" if Game.mode != "fight" else "boss" if Game.robots[0].d.get("giant", false) else "fight")
 
 
 func _keep_up(real: float) -> void: ## draws a little less finely when the phone can't keep up, as the browser version does

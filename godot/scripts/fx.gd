@@ -62,9 +62,11 @@ var _ring := Shapes.sector(1.0, PI, 0.8)
 var _arc := Shapes.sector(1.0, 1.25, 0.45, 24)
 var _pool: Array[Label] = []
 var _next := 0
+var _hook: Mesh                  ## the hand of the Magnet arm
 
 
 func _ready() -> void:
+	_hook = load("res://models/horseshoe.glb").instantiate().find_child("hook", true, false).mesh
 	var spark := StandardMaterial3D.new()
 	spark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	spark.vertex_color_use_as_albedo = true
@@ -173,6 +175,27 @@ func shockwave(at: Vector3, r: float, from: Array) -> void: ## lightning running
 		_arcs.add(at + way * 0.3 + Vector3.UP * 0.12, at + way * r * randf_range(0.82, 1.02) + Vector3.UP * 0.1, 0.13, randf_range(0.3, 0.46), 0.3)
 	for f: Vector3 in from: _arcs.add(f, Vector3(f.x, 0.06, f.z), 0.12, 0.3)
 	ring(at, r * 1.12, Color("fff38a"))
+
+
+func hookshot(from: Node3D, to: Vector3) -> void: ## the hand of the Magnet arm on its cable, out and back
+	var o := Node3D.new()
+	var line := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.022; c.bottom_radius = 0.022; c.height = 1.0; c.radial_segments = 5; c.rings = 0
+	line.mesh = c
+	line.material_override = Look.material("flat color=1c1a2b")
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hand := MeshInstance3D.new()
+	hand.mesh = _hook
+	o.add_child(line)
+	o.add_child(hand)
+	_play(o, 0.3, func(u: float) -> void:
+		var a := from.global_position
+		var b := a.lerp(to, u / 0.3 if u < 0.3 else 1.0 - (u - 0.3) / 0.7)
+		var far := maxf(0.01, a.distance_to(b))
+		var way := (to - a).normalized() if a.distance_to(to) > 0.01 else Vector3.DOWN
+		line.transform = Transform3D(Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3(1, far, 1)), (a + b) / 2.0)
+		hand.transform = Transform3D(Basis(Quaternion(Vector3.DOWN, way)), b))
 
 
 func steam(p: Vector3) -> void:

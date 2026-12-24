@@ -1,7 +1,6 @@
 // Carries the browser game over to Godot: node godot/tools/export.js (needs test/node_modules)
-// What is not in Godot yet is in LATER below.
 // It opens the browser game, and writes what it finds there:
-//   models/*.glb     the boy with every part he can wear, the robots, and the quay. Joints keep their names and places
+//   models/*.glb     the boy with every part he can wear, the robots, what a robot throws, and the quay. Joints keep their names and places
 //   textures/*.png   everything painted: signs, faces, the ground, the sky
 //   data/game.json   robots, arms, legs, heads, moves and poses, straight from site/data. Both versions share these numbers
 //   sounds/*.wav     every sound and both pieces of music
@@ -9,7 +8,6 @@
 //   data/check/*.json what the browser game does in a set of scripted fights, for test/parity.gd to compare with
 'use strict';
 const fs = require('fs'), path = require('path'), run = require('../../test/run.js');
-const LATER = ['foreman', 'magnet']; // names of robots, parts and attacks that wait for a later step
 const OUT = path.join(__dirname, '..'), put = (f, d) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, d); };
 
 // ---------- in the page: one model as plain lists ----------
@@ -38,29 +36,29 @@ function collect() {
   };
   self.EXPORT = { tree, textures, texture, mesh };
 }
-function models(LATER) {
+function models() {
   const { tree, textures, texture } = EXPORT, out = {}, joints = J => Object.entries(J).map(([k, o]) => [o, k]);
   for (const type in ROBOTS) { // every robot, straight from its builder
-    if (LATER.includes(type)) continue;
     const m = ROBOTS[type].build(0), names = new Map([[m.root, type], ...joints(m.J), [m.eye, 'eye']]), keys = new Map(Object.entries(m.mats).map(([k, v]) => [v, k])), n = {};
-    m.root.traverse(o => { if (o.isMesh && keys.has(o.material)) { const k = keys.get(o.material); names.set(o, `paint_${k}_${n[k] = (n[k] || 0) + 1}`); } }); out[type] = tree(m.root, names);
+    m.root.traverse(o => { if (o.isMesh && keys.has(o.material)) { const k = keys.get(o.material); names.set(o, `paint_${k}_${n[k] = (n[k] || 0) + 1}`); } }); out[type] = tree(m.root, names); if (m.wreck) out[type + '_wreck'] = tree(m.wreck, new Map([[m.wreck, 'wreck']]));
   }
   { // the boy, with every part he can wear
-    const b = makeBoy(), names = new Map([[b.root, 'boy']]), drop = new Set(); for (const n of ['hips', 'torso', 'head', 'legL', 'shinL', 'legR', 'shinR']) names.set(b.J[n], n);
-    for (const s of ['L', 'R']) { names.set(b.parts[s].socket, 'socket' + s); for (const k in ARMS) { const a = b.parts[s][k]; if (LATER.includes(k)) drop.add(a.arm); else { names.set(a.arm, `${k}_arm${s}`); names.set(a.fore, `${k}_fore${s}`); names.set(a.tip, `${k}_tip${s}`); } }
-      const kids = Object.keys(LEGS); for (const [j, part] of [['leg' + s, 'leg'], ['shin' + s, 'shin']]) { const own = b.J[j].children.filter(o => ![...names.keys()].includes(o)); kids.forEach((k, i) => LATER.includes(k) ? drop.add(own[i]) : names.set(own[i], `${k}_${part}${s}`)); } }
-    for (const s in b.bits) { names.set(b.bits[s], 'bits_' + s); for (const k in b.bits[s].list) LATER.includes(k) ? drop.add(b.bits[s].list[k]) : names.set(b.bits[s].list[k], k); }
+    const b = makeBoy(), names = new Map([[b.root, 'boy']]); for (const n of ['hips', 'torso', 'head', 'legL', 'shinL', 'legR', 'shinR']) names.set(b.J[n], n);
+    for (const s of ['L', 'R']) { names.set(b.parts[s].socket, 'socket' + s); for (const k in ARMS) { const a = b.parts[s][k]; names.set(a.arm, `${k}_arm${s}`); names.set(a.fore, `${k}_fore${s}`); names.set(a.tip, `${k}_tip${s}`); }
+      const kids = Object.keys(LEGS); for (const [j, part] of [['leg' + s, 'leg'], ['shin' + s, 'shin']]) { const own = b.J[j].children.filter(o => ![...names.keys()].includes(o)); kids.forEach((k, i) => names.set(own[i], `${k}_${part}${s}`)); } }
+    for (const s in b.bits) { names.set(b.bits[s], 'bits_' + s); for (const k in b.bits[s].list) names.set(b.bits[s].list[k], k); }
     const hand = b.parts.R.human.tip.children.at(-1), back = b.J.torso.children.at(-1); names.set(hand, 'wrench_hand'); names.set(back, 'wrench_back'); names.set(b.face, 'face'); names.set(b.lamps, 'lamps'); names.set(b.J.torso.children.find(o => o.isMesh && o.material.map), 'badge');
-    for (const k in FACES) { b.mood = null; b.look(k); texture(b.face.material.map, 'face_' + k); } b.look('calm'); out.boy = tree(b.root, names, o => drop.has(o));
+    for (const k in FACES) { b.mood = null; b.look(k); texture(b.face.material.map, 'face_' + k); } b.look('calm'); out.boy = tree(b.root, names);
   }
   { // the quay and everything you can see from it
-    const root = new THREE.Group(), names = new Map([[root, 'quay']]); const life = new Set([world.life.g]);
+    const root = new THREE.Group(), names = new Map([[root, 'quay'], [world.crane, 'crane']]); const life = new Set([world.life.g]);
     const far = scene.children.filter(o => o.isMesh && o.castShadow === false && o.geometry.attributes.smoothN && o !== world.town || o.isMesh && o.material.color?.getHex() === 0xa7a86a);
     const list = [world.sky, scene.children.find(o => o.isMesh && o.material.map === world.sea), ...far, world.quay, world.plug, world.town]; ['sky', 'sea', ...far.map((_, i) => 'far' + (i || '')), 'yard', 'plug', 'town'].forEach((n, i) => names.set(list[i], n));
     out.quay = { name: 'quay', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: list.map((o, i) => tree(o, names, x => life.has(x), names.get(o))) };
     out.wires = [...scene.children.find(o => o.isLineSegments).geometry.attributes.position.array].map(v => +v.toFixed(3));
   }
   { const b = new Builder(), g = new THREE.Mesh(new THREE.IcosahedronGeometry(.5, 1), new THREE.MeshBasicMaterial()); out.puff = { name: 'puff', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: [tree(g, new Map([[g, 'ball']]))] }; }
+  { const h = new THREE.Mesh(horseshoe(new Builder(), .1, 1.7).geo(), new THREE.MeshBasicMaterial({ vertexColors: true })); out.horseshoe = { name: 'horseshoe', t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1], kids: [tree(h, new Map([[h, 'hook']]))] }; } // the hand of the Magnet arm in flight
   for (const k in fx.tex) texture(fx.tex[k], 'star_' + k);
   return { out, textures };
 }
@@ -79,26 +77,25 @@ function glb(root) {
 }
 
 // ---------- numbers ----------
-function numbers(LATER) {
-  const plain = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'function' ? undefined : typeof v === 'number' ? +v.toFixed(9) : v)), now = o => Object.fromEntries(Object.entries(plain(o)).filter(([k]) => !LATER.includes(k)));
-  const moves = now(MOVES); for (const k in moves) for (const m of moves[k]) delete m.keys;
-  const fights = FIGHTS.filter(f => !f.robots.some(r => LATER.includes(r))), tips = TIPS.filter(t => !LATER.some(k => t.toLowerCase().includes(k)));
-  const setups = Object.fromEntries(Object.entries(plain(SETUPS)).map(([k, u]) => [k, { ...u, from: u.from.filter(a => !LATER.includes(a)), by: u.by.filter(a => !LATER.includes(a)) }]).filter(([, u]) => u.from.length && u.by.length)); // only the ones he can do with the parts that are here
-  return { robots: now(ROBOTS), arms: now(ARMS), legs: now(LEGS), brokenLegs: plain(BROKEN_LEGS), heads: now(HEADS), eyes: now(EYES), ears: now(EARS), slots: Object.fromEntries(Object.entries(SLOTS).map(([s, { list, ...o }]) => [s, plain(o)])), power: POWER, repair: REPAIR, finishers: plain(FINISHERS), moves, charge: plain(CHARGE), style: now(STYLE), poses: plain(POSE), fights: plain(fights), repeatFrom: REPEAT_FROM, tips, setups, cut: plain(CUT), tuning: now(TUNING), tuneCost: TUNE_COST, traits: plain(TRAITS), clean: plain(CLEAN) };
+function numbers() {
+  const plain = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'function' ? undefined : typeof v === 'number' ? isFinite(v) ? +v.toFixed(9) : 1e9 : v)); // a file can't hold Infinity
+  const moves = plain(MOVES); for (const k in moves) for (const m of moves[k]) delete m.keys;
+  return { robots: plain(ROBOTS), arms: plain(ARMS), legs: plain(LEGS), brokenLegs: plain(BROKEN_LEGS), heads: plain(HEADS), eyes: plain(EYES), ears: plain(EARS), slots: Object.fromEntries(Object.entries(SLOTS).map(([s, { list, ...o }]) => [s, plain(o)])), power: POWER, repair: REPAIR, finishers: plain(FINISHERS), moves, charge: plain(CHARGE), style: plain(STYLE), poses: plain(POSE), fights: plain(FIGHTS), repeatFrom: REPEAT_FROM, tips: TIPS, setups: plain(SETUPS), cut: plain(CUT), pulled: PULLED, tuning: plain(TUNING), tuneCost: TUNE_COST, traits: plain(TRAITS), clean: plain(CLEAN) };
 }
 
 // ---------- sound ----------
 async function sounds() {
   const wav = (d, rate) => { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, rate, true); b.setUint32(28, rate * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true)); let t = ''; const u = new Uint8Array(b.buffer); for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
   const RATE = 44100, on = (len, rate = RATE) => { const o = new OfflineAudioContext(1, Math.ceil(len * rate), rate), b = o.createBuffer(1, rate, rate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const fake = { currentTime: 0, state: 'running' }; for (const f of ['createBufferSource', 'createBiquadFilter', 'createGain', 'createOscillator']) fake[f] = () => o[f](); const g = o.createGain(); g.gain.value = .55; g.connect(o.destination); Object.assign(Snd, { ctx: fake, out: g, noiseBuf: b, on: true }); return [o, fake]; };
-  const out = {}; for (const [n, len] of Object.entries({ swing: .2, punch: .15, clang: .3, boom: .55, charge: .85, full: .3, warn: .35, dodge: .25, hurt: .28, loose: .4, creak: .55, snap: .8, fit: .25, pick: .1, win: .8, lose: .95, tap: .08, cutair: .13, cut: .12, buzz: .1, zap: .13, shock: .45, hum: .33, ping: .4 })) { const [o] = on(len); Snd.play(n); out[n] = wav((await o.startRendering()).getChannelData(0), RATE); }
-  for (const [n, live] of [['music_fight', true], ['music_calm', false]]) { const beat = .148, bar = 64 * beat, rate = 32000, [o, fake] = on(bar * 2, rate); Snd.step = 0; Snd.next = 0; for (let t = 0; t < bar * 2 - .2; t += .1) { fake.currentTime = t; Snd.music(live, false); } const d = (await o.startRendering()).getChannelData(0), k = Math.round(bar * rate); out[n] = wav(d.slice(k, k * 2), rate); } // the second time round, so that the end of one loop rings into the next
+  const out = {}; for (const [n, len] of Object.entries({ swing: .2, punch: .15, clang: .3, boom: .55, charge: .85, full: .3, warn: .35, dodge: .25, hurt: .28, loose: .4, creak: .55, snap: .8, fit: .25, pick: .1, win: .8, lose: .95, tap: .08, cutair: .13, cut: .12, buzz: .1, zap: .13, shock: .45, hum: .33, ping: .4, horn: 1.35, step: .24 })) { const [o] = on(len); Snd.play(n); out[n] = wav((await o.startRendering()).getChannelData(0), RATE); }
+  for (const [n, live, boss] of [['music_fight', true, false], ['music_calm', false, false], ['music_boss', true, true]]) { const beat = boss ? .132 : .148, bar = 64 * beat, rate = 32000, [o, fake] = on(bar * 2, rate); Snd.step = 0; Snd.next = 0; for (let t = 0; t < bar * 2 - .2; t += .1) { fake.currentTime = t; Snd.music(live, boss); } const d = (await o.startRendering()).getChannelData(0), k = Math.round(bar * rate); out[n] = wav(d.slice(k, k * 2), rate); } // the second time round, so that the end of one loop rings into the next
   Snd.ctx = null; return out;
 }
 
 // ---------- scripted fights ----------
 // Both versions get the same list of buttons at the same moments, and every random number is the same constant, so they have to agree.
 // plan: the parts he goes for, one after another. stand: he never attacks. far: he keeps this far away, once everything in the plan is gone
+// time: how many seconds it lasts at most, if not 40. hints: what he has already been told
 const PLAIN = { L: 'human', R: 'human', legs: 'humanLegs', head: 'humanHead', eyes: 'humanEyes', ears: 'humanEars' };
 const CASES = [
   { name: 'arms', dice: .5, round: 1, robots: ['loader'], plan: ['armR'] }, { name: 'sweeps', dice: .2, round: 1, robots: ['loader'], plan: ['body'] },
@@ -117,43 +114,51 @@ const CASES = [
   { name: 'tuned-breaker', dice: .3, round: 4, robots: ['loader', 'welder'], plan: ['armR', 'head'], worn: { R: 'breaker', legs: 'breakerLegs' }, tune: { breaker: ['wide', 'topple'], breakerLegs: ['wide', 'plate'] }, trait: { breaker: 'light', breakerLegs: 'springy' } },
   { name: 'tuned-legs', dice: .7, round: 5, robots: ['courier'], plan: ['armR', 'leg'], worn: { R: 'swift', legs: 'breakerLegs', head: 'breakerHead' }, tune: { breakerLegs: ['hard', 'spring'], breakerHead: ['far', 'brave'], swift: ['bare'] }, trait: { swift: 'sharp', breakerHead: 'eager' } },
   { name: 'tuned-eyes', dice: .45, round: 6, robots: ['loader', 'courier'], plan: ['armL', 'leg'], worn: { L: 'swift', eyes: 'trackerEyes', ears: 'swiftEars' }, tune: { trackerEyes: ['sharp', 'far'], swiftEars: ['long', 'deep'] }, trait: { trackerEyes: 'keen', swiftEars: 'warm', swift: 'heavy' } },
-  { name: 'tuned-calm', dice: .8, round: 6, robots: ['welder', 'courier'], stand: true, worn: { R: 'volt', eyes: 'trackerEyes', ears: 'swiftEars', legs: 'swiftLegs' }, tune: { trackerEyes: ['calm', 'tough'], swiftEars: ['far', 'tough'], swiftLegs: ['run', 'breath'] }, trait: { volt: 'sturdy', trackerEyes: 'warm', swiftLegs: 'warm' } }
+  { name: 'tuned-calm', dice: .8, round: 6, robots: ['welder', 'courier'], stand: true, worn: { R: 'volt', eyes: 'trackerEyes', ears: 'swiftEars', legs: 'swiftLegs' }, tune: { trackerEyes: ['calm', 'tough'], swiftEars: ['far', 'tough'], swiftLegs: ['run', 'breath'] }, trait: { volt: 'sturdy', trackerEyes: 'warm', swiftLegs: 'warm' } },
+  // the Magnet arm: pulling light and heavy robots, throwing them, and cutting what it pulled
+  { name: 'magnet', dice: .5, round: 5, robots: ['courier', 'loader'], plan: ['armR', 'body'], worn: { R: 'magnet' } }, { name: 'magnet-heavy', dice: .3, round: 4, robots: ['loader'], plan: ['armL', 'leg'], far: 5, worn: { L: 'magnet', R: 'magnet' } }, { name: 'magnet-welder', dice: .65, round: 5, robots: ['welder', 'courier'], plan: ['head', 'armR'], worn: { L: 'magnet', legs: 'swiftLegs' }, tune: { magnet: ['yank', 'fists'] } },
+  { name: 'throw', dice: .4, round: 6, robots: ['courier', 'loader', 'welder'], plan: ['armL', 'body'], worn: { L: 'magnet', R: 'breaker' }, tune: { breaker: ['wide', 'topple'] } }, { name: 'throw-alone', dice: .7, round: 6, robots: ['loader'], plan: ['body'], worn: { R: 'magnet', head: 'breakerHead', legs: 'breakerLegs' }, tune: { magnet: ['cable', 'claw'] } },
+  { name: 'shred', dice: .55, round: 6, robots: ['courier', 'welder'], plan: ['armL', 'head', 'body'], worn: { L: 'swift', R: 'magnet' }, tune: { magnet: ['yank'] } },
+  // the Foreman
+  { name: 'foreman', dice: .5, round: 8, robots: ['foreman'], plan: ['legL', 'legR', 'body'], time: 100, worn: { R: 'breaker', L: 'breaker' }, tune: { breaker: ['quick', 'crush'] } }, { name: 'foreman-swift', dice: .3, round: 8, robots: ['foreman'], plan: ['legR', 'legL', 'body'], time: 100, worn: { R: 'swift', L: 'magnet', legs: 'swiftLegs' }, tune: { magnet: ['yank', 'claw'], swift: ['bare', 'saw'] } },
+  { name: 'foreman-volt', dice: .75, round: 13, robots: ['foreman'], plan: ['body'], time: 100, worn: { R: 'volt', L: 'breaker', legs: 'breakerLegs', head: 'breakerHead' }, hints: ['met-foreman'] }, { name: 'foreman-hurt', dice: .15, round: 8, robots: ['foreman'], stand: true, worn: { R: 'volt', legs: 'swiftLegs' }, hints: ['met-foreman'] }, { name: 'foreman-stand', dice: .9, round: 8, robots: ['foreman'], plan: ['legL'], stand: true, far: 6, hints: ['met-foreman'] },
+  { name: 'foreman-eyes', dice: .62, round: 8, robots: ['foreman'], plan: ['legL', 'body'], time: 100, worn: { R: 'magnet', L: 'swift', eyes: 'trackerEyes', ears: 'swiftEars' }, hints: ['met-foreman'] }, { name: 'foreman-dodge', dice: .05, round: 8, robots: ['foreman'], plan: ['legL', 'body'], time: 100, worn: { L: 'breaker', legs: 'swiftLegs' }, hints: ['met-foreman'], tune: { breaker: ['wide', 'crush'] } }
 ];
 function scripted([c, PLAIN]) {
-  const tidy = o => { for (const k in o) if (typeof o[k] === 'number') o[k] = +o[k].toFixed(9); else if (o[k] && typeof o[k] === 'object') tidy(o[k]); }; tidy(MOVES); // the same round numbers as in data/game.json. Else a sum such as .117 is a hair off, and an attack can start one frame later
-  let clock = 1000; performance.now = () => clock; Object.assign(P, { buf: null, chain: { L: null, R: null }, dodgeCd: 0, headCd: 0, extra: 0, calm: 0, step: 0, blink: 2, pressT: { L: -9, R: -9 }, sharp: 0 }); G.yard = false; G.time = 0; G.scrap = 0; G.hints = { move: 1 }; G.tune = { ...c.tune }; G.trait = { ...c.trait }; G.rival = {}; G.setups = 0;
+  const tidy = o => { for (const k in o) if (typeof o[k] === 'number') o[k] = +o[k].toFixed(9); else if (o[k] && typeof o[k] === 'object') tidy(o[k]); }; tidy(MOVES); tidy(ROBOTS); // the same round numbers as in data/game.json. Else a sum such as .117 is a hair off, and an attack can start one frame later
+  let clock = 1000; performance.now = () => clock; Object.assign(P, { buf: null, chain: { L: null, R: null }, dodgeCd: 0, headCd: 0, extra: 0, calm: 0, step: 0, blink: 2, pressT: { L: -9, R: -9 }, sharp: 0 }); G.yard = false; G.time = 0; G.scrap = 0; G.hints = Object.fromEntries(['move', ...c.hints || []].map(k => [k, 1])); G.tune = { ...c.tune }; G.trait = { ...c.trait }; G.rival = {}; G.setups = 0;
   const w = { ...PLAIN, ...c.worn }; for (const k of EXTRA) { G.owned[k] = true; G.cond[k] = 100; } G.arms = { L: w.L, R: w.R }; for (const s of SINGLE) G[s] = w[s]; G.round = c.round; FIGHTS.forEach(f => f.robots = c.robots); G.intro = []; const dice = Math.random; Math.random = () => c.dice; win = () => { G.mode = 'over'; }; startFight(); for (const n of JOINTS) boy.J[n].rotation.set(0, 0, 0);
   const log = []; G.stop = 0;
-  for (let i = 0; i < 60 * 40; i++) {
+  for (let i = 0; i < 60 * (c.time || 40); i++) {
     clock += 1000 / 60; const r = G.robots.find(q => q.alive);
     if (G.mode === 'fight' && r && r.st !== 'drop') { // the player: test/parity.gd plays by the same rules
-      const d = r.dist(), dx = (r.x - P.p.x) / d, dz = (r.z - P.p.z) / d, cy = Math.cos(G.cam.yaw), sy = Math.sin(G.cam.yaw), go = (x, z) => { input.x = x * cy - z * sy; input.y = x * sy + z * cy; };
-      const danger = G.robots.find(q => q.alive && q.st === 'windup' && q.t > .72 * q.a.windup * q.fast && q.dist() < 6), idle = c.stand || c.far && c.plan.every(n => r.gone[n]), stay = idle && c.far || 3, walk = () => { if (d > stay) go(dx, dz); else if (idle && c.far && d < c.far - 1) go(-dx, -dz); else input.x = input.y = 0; };
+      const part = c.plan?.find(n => !r.gone[n]) || 'body', big = r.d.giant, at = big ? r.at(r.aimPart(part)) : r, d = Math.hypot(at.x - P.p.x, at.z - P.p.z), dx = (at.x - P.p.x) / d, dz = (at.z - P.p.z) / d, cy = Math.cos(G.cam.yaw), sy = Math.sin(G.cam.yaw), go = (x, z) => { input.x = x * cy - z * sy; input.y = x * sy + z * cy; };
+      const danger = G.robots.find(q => q.alive && q.st === 'windup' && q.t > .72 * q.a.windup * q.fast && q.dist() < (q.d.giant ? 12 : 6)), idle = c.stand || c.far && c.plan.every(n => r.gone[n]), stay = idle && c.far || (big ? at.r + 1.1 : 3), walk = () => { if (d > stay) go(dx, dz); else if (idle && c.far && d < c.far - 1) go(-dx, -dz); else input.x = input.y = 0; };
       if (idle) { release('L'); release('R'); walk(); }
       else {
-        const part = c.plan.find(n => !r.gone[n]) || 'body', hand = Math.floor(i / 90) % 2 ? 'L' : 'R', off = hand === 'L' ? 'R' : 'L', reach = w[hand] === 'volt' ? 5 : 3.8; if (!(r.loose[part] > 0)) G.tgt = { r, part };
+        const hand = Math.floor(i / 90) % 2 ? 'L' : 'R', off = hand === 'L' ? 'R' : 'L', reach = w[hand] === 'magnet' ? 5.5 : w[hand] === 'volt' ? 5 : big ? at.r + 2.4 : 3.8; if (!(r.loose[part] > 0)) G.tgt = { r, part };
         if (danger && (P.dodgeCd <= 0 && P.act?.kind !== 'dodge' || P.extra > 0 && P.act?.t > .2)) { release('L'); release('R'); const e = danger.dist(); go((danger.z - P.p.z) / e, -(danger.x - P.p.x) / e); dodge(); }
         else { walk(); if (tearable()) tear(); else if (P.combo >= 100 && d < 4) { release('L'); release('R'); press('L'); press('R'); release('L'); release('R'); } else if (d < reach) { if (i % 240 === 0 || r.st === 'frozen') press('H'); release(off); if (w[hand] === 'breaker') { if (P.act?.kind === 'charge') { if (P.act.t > .62) release(hand); } else if (!P.act) press(hand); } else if (!P.held[hand]) press(hand); } }
       }
     }
     step(1 / 60); if (G.mode === 'over') break;
-    if (i % 15 === 14) log.push({ n: [P.p.x, P.p.z, P.yaw, P.hp, P.combo, G.cam.yaw, ...Object.values(w).filter(k => k in G.cond).map(k => G.cond[k]), ...G.robots.flatMap(q => [q.x, q.z, q.y, q.yaw, ...Object.values(q.hp)])].map(v => +v.toFixed(5)), s: [G.mode, P.act?.kind || '-', G.tgt?.part || '-', `set-ups ${G.setups}`, ...['trait', 'rival'].map(o => Object.keys(G[o]).sort().map(k => `${k} ${G[o][k]}`).join('+')), ...G.robots.flatMap(q => [q.st, q.atk || '-', Object.keys(q.gone).filter(k => q.gone[k]).sort().join('+')])] }); if (!['fight', 'won', 'ko'].includes(G.mode)) break;
+    if (i % 15 === 14) log.push({ n: [P.p.x, P.p.z, P.yaw, P.hp, P.combo, G.cam.yaw, ...Object.values(w).filter(k => k in G.cond).map(k => G.cond[k]), ...G.robots.flatMap(q => [q.x, q.z, q.y, q.yaw, ...Object.values(q.hp)])].map(v => +v.toFixed(5)), s: [G.mode, P.act?.kind || '-', G.tgt?.part || '-', `set-ups ${G.setups}`, ...['trait', 'rival'].map(o => Object.keys(G[o]).sort().map(k => `${k} ${G[o][k]}`).join('+')), ...G.robots.flatMap(q => [q.st, q.atk || '-', `phase ${q.phase}`, Object.keys(q.gone).filter(k => q.gone[k]).sort().join('+')])] }); if (!['fight', 'won', 'ko'].includes(G.mode)) break;
   }
   Math.random = dice; return log;
 }
 
 (async () => {
-  const what = process.argv[2]; // nothing for everything, 'models' or 'fights' for only that half
+  const [what, ...names] = process.argv.slice(2); // nothing for everything, 'models' or 'fights' for only that half. After 'fights': the names of the only ones to do again
   if (what !== 'fights') {
     await run({ w: 412, h: 780 }, async p => {
-      await p.evaluate(collect); const { out, textures } = await p.evaluate(models, LATER); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); put('data/wires.json', JSON.stringify(out.wires)); delete out.wires; for (const k in out) put(`models/${k}.glb`, glb(out[k]));
-      put('data/game.json', JSON.stringify(await p.evaluate(numbers, LATER), null, 1)); const snd = await p.evaluate(sounds); for (const k in snd) put(`sounds/${k}.wav`, Buffer.from(snd[k], 'base64'));
-      const icons = await p.evaluate(LATER => Object.fromEntries(Object.entries(ICON).filter(([k]) => !LATER.includes(k))), LATER); for (const k in icons) put(`icons/${k}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 24 24" fill="none" stroke="#1c1a2b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>\n`);
+      await p.evaluate(collect); const { out, textures } = await p.evaluate(models); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); put('data/wires.json', JSON.stringify(out.wires)); delete out.wires; for (const k in out) put(`models/${k}.glb`, glb(out[k]));
+      put('data/game.json', JSON.stringify(await p.evaluate(numbers), null, 1)); const snd = await p.evaluate(sounds); for (const k in snd) put(`sounds/${k}.wav`, Buffer.from(snd[k], 'base64'));
+      const icons = await p.evaluate(() => ICON); for (const k in icons) put(`icons/${k}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 24 24" fill="none" stroke="#1c1a2b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>\n`);
     });
     for (const f of ['DelaGothicOne-Regular.woff2', 'DelaGothicOne-OFL.txt', 'MPLUSRounded1c-ExtraBold.woff2', 'MPLUSRounded1c-OFL.txt']) put('fonts/' + f, fs.readFileSync(path.join(OUT, '../site/fonts', f))); put('icon.png', fs.readFileSync(path.join(OUT, '../site/icons/icon-512.png')));
   }
   if (what !== 'models') { // four at a time
-    fs.rmSync(path.join(OUT, 'data/check'), { recursive: true, force: true }); const left = [...CASES], seen = {};
+    if (!names.length) fs.rmSync(path.join(OUT, 'data/check'), { recursive: true, force: true }); const left = CASES.filter(c => !names.length || names.includes(c.name)), seen = {};
     await Promise.all([1, 2, 3, 4].map(async () => { for (let c; (c = left.shift());) await run({ w: 412, h: 780 }, async p => {
       const log = await p.evaluate(scripted, [c, PLAIN]); put(`data/check/${c.name}.json`, JSON.stringify({ ...c, worn: { ...PLAIN, ...c.worn }, log })); for (const e of log) for (const t of e.s) seen[t] = 1; console.log(c.name, log.length, log.at(-1).s.join(' '));
     }); })); console.log('happened in these fights: ' + Object.keys(seen).join(' '));

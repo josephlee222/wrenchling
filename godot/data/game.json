@@ -1799,6 +1799,766 @@
      }
     }
    }
+  },
+  "foreman": {
+   "name": "Foreman",
+   "plural": "Foremen",
+   "giant": true,
+   "grounded": true,
+   "intro": "The Foreman's cab is too high to reach. Break a front leg to bring it down.",
+   "outro": " That was the last new fight for now. From here they repeat, and keep getting tougher.",
+   "guide": {
+    "up": "Hit a front leg until it breaks.",
+    "down": "The cab is down. Hit it!",
+    "rise": "It is getting back up. Break the other leg!",
+    "fallen": "It can't get up any more. Go for the cab!",
+    "beaten": "Get to the magnet and press [Tear|<tear>]!",
+    "high": "The cab is too high. Break a front leg first."
+   },
+   "hp": {
+    "body": 620,
+    "legL": 215,
+    "legR": 215
+   },
+   "radius": 2.2,
+   "block": 2,
+   "core": "core",
+   "stand": 3.3,
+   "eye": 16773296,
+   "tearAt": [
+    1.25,
+    4.2
+   ],
+   "panel": [
+    "legR",
+    "body",
+    "legL"
+   ],
+   "bodyLabel": "Cab",
+   "shutLabel": "Too high",
+   "cam": {
+    "dist": 3.4,
+    "h": 1,
+    "look": 1.1,
+    "mid": 0.34,
+    "wide": {
+     "dist": 4.4,
+     "h": 0.6,
+     "look": 2.1,
+     "mid": 0.34
+    }
+   },
+   "limbs": {
+    "legL": {
+     "label": "Leg",
+     "leg": true,
+     "breaks": true,
+     "root": "loFL",
+     "tip": "loFL",
+     "mid": "loFL",
+     "side": 1
+    },
+    "legR": {
+     "label": "Leg",
+     "leg": true,
+     "breaks": true,
+     "root": "loFR",
+     "tip": "loFR",
+     "mid": "loFR",
+     "side": -1
+    },
+    "magnet": {
+     "label": "Magnet",
+     "last": true,
+     "drop": "magnet",
+     "root": "magnet",
+     "tip": "magnet",
+     "mid": "magnet",
+     "side": 1,
+     "shrink": 0.22
+    }
+   },
+   "feet": [
+    {
+     "n": "FL",
+     "hip": [
+      1.3,
+      1.1
+     ],
+     "home": [
+      2.6,
+      2.3
+     ],
+     "pair": 0,
+     "limb": "legL"
+    },
+    {
+     "n": "FR",
+     "hip": [
+      -1.3,
+      1.1
+     ],
+     "home": [
+      -2.6,
+      2.3
+     ],
+     "pair": 1,
+     "limb": "legR"
+    },
+    {
+     "n": "BL",
+     "hip": [
+      1.3,
+      -1.1
+     ],
+     "home": [
+      2.5,
+      -2.5
+     ],
+     "pair": 1
+    },
+    {
+     "n": "BR",
+     "hip": [
+      -1.3,
+      -1.1
+     ],
+     "home": [
+      -2.5,
+      -2.5
+     ],
+     "pair": 0
+    }
+   ],
+   "bones": [
+    2.4,
+    2.6
+   ],
+   "ankle": 0.3,
+   "posture": {
+    "up": [
+     3.3,
+     0,
+     0
+    ],
+    "limp": [
+     3.1,
+     0.05,
+     0.1
+    ],
+    "kneel": [
+     1.75,
+     0.3,
+     0.16
+    ],
+    "fallen": [
+     1.65,
+     0.34,
+     0
+    ],
+    "beaten": [
+     1.45,
+     0.4,
+     0.08
+    ]
+   },
+   "hook": {
+    "idle": [
+     0,
+     4.6,
+     3.1
+    ],
+    "down": [
+     0.5,
+     4.6,
+     1
+    ],
+    "beaten": [
+     0,
+     4.2,
+     0.35
+    ],
+    "speed": 5
+   },
+   "downTime": 7,
+   "guard": 0.5,
+   "lame": 0,
+   "leash": 6.5,
+   "wreckScrap": 2,
+   "enter": {
+    "from": [
+     -30,
+     -22
+    ],
+    "near": [
+     -15,
+     -11
+    ],
+    "to": [
+     0,
+     -4
+    ],
+    "time": 5,
+    "quick": 2.4
+   },
+   "looseHp": 1,
+   "scrap": 40,
+   "tornScrap": 10,
+   "smashedScrap": 0,
+   "speed": 1.7,
+   "turn": 1.7,
+   "aimTurn": 2.4,
+   "stop": 3.6,
+   "engage": [
+    99,
+    99
+   ],
+   "rest": [
+    0.5,
+    0.7
+   ],
+   "poise": 1000000000,
+   "stagger": 1,
+   "spacing": 4,
+   "grow": {
+    "hp": 0.03,
+    "power": 0.01,
+    "speed": 0,
+    "haste": 0.008,
+    "fastest": 0.8
+   },
+   "gait": {
+    "walk": 0,
+    "run": 0,
+    "swing": 0,
+    "bend": 0,
+    "bob": 0,
+    "dust": 0,
+    "shake": 0
+   },
+   "joints": [
+    "body",
+    "head"
+   ],
+   "debris": [
+    "head",
+    "body",
+    "boom",
+    "cable",
+    "upFL",
+    "upFR",
+    "upBL",
+    "upBR",
+    "loFL",
+    "loFR",
+    "loBL",
+    "loBR",
+    "footFL",
+    "footFR",
+    "footBL",
+    "footBR"
+   ],
+   "poses": {
+    "idle": {
+     "body": [
+      0.06,
+      0,
+      0
+     ]
+    },
+    "stagger": {
+     "body": [
+      0.2,
+      0,
+      0.1
+     ],
+     "head": [
+      0.1,
+      0,
+      0
+     ]
+    }
+   },
+   "opens": {
+    "1": "toss",
+    "2": "barrage",
+    "3": "spin"
+   },
+   "attacks": {
+    "toss": {
+     "when": [
+      {
+       "phase": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "weight": 1.1,
+     "shape": "circle",
+     "radius": 2.3,
+     "aim": "you",
+     "far": 12,
+     "windup": 1.5,
+     "at": 0.55,
+     "dmg": 18,
+     "push": 1.1,
+     "rest": 0.9,
+     "word": "ガッシャーン",
+     "carry": true,
+     "hook": {
+      "windup": [
+       [
+        0.42,
+        [
+         2.5,
+         4.6,
+         1
+        ]
+       ],
+       [
+        1,
+        [
+         2.1,
+         4.4,
+         5.4
+        ]
+       ]
+      ],
+      "strike": [
+       0.1,
+       4.6,
+       5.2
+      ]
+     },
+     "poses": {
+      "windup": {
+       "body": [
+        -0.1,
+        0.35,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.15,
+        -0.2,
+        0
+       ]
+      }
+     }
+    },
+    "barrage": {
+     "when": [
+      {
+       "phase": [
+        2,
+        3
+       ],
+       "min": 3
+      }
+     ],
+     "weight": 1.2,
+     "shape": "circle",
+     "radius": 2.1,
+     "aim": "you",
+     "far": 12,
+     "windup": 1.2,
+     "at": 0.5,
+     "dmg": 14,
+     "push": 1,
+     "rest": 0.2,
+     "word": "ガシャン",
+     "carry": true,
+     "then": "barrage2",
+     "thenWithin": 99,
+     "hook": {
+      "windup": [
+       [
+        0.42,
+        [
+         2.5,
+         4.6,
+         1
+        ]
+       ],
+       [
+        1,
+        [
+         2.1,
+         4.4,
+         5.2
+        ]
+       ]
+      ],
+      "strike": [
+       0.1,
+       4.6,
+       5
+      ]
+     },
+     "poses": {
+      "windup": {
+       "body": [
+        -0.1,
+        0.35,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.15,
+        -0.2,
+        0
+       ]
+      }
+     }
+    },
+    "stomp": {
+     "when": [
+      {
+       "phase": [
+        1,
+        2
+       ],
+       "max": 5.4
+      }
+     ],
+     "weight": 1.4,
+     "shape": "circle",
+     "radius": 1.9,
+     "aim": "you",
+     "far": 4.4,
+     "windup": 1,
+     "at": 0.1,
+     "dmg": 16,
+     "push": 1.2,
+     "rest": 1.5,
+     "word": "ズシン",
+     "foot": true,
+     "stuck": 1.4,
+     "poses": {
+      "windup": {
+       "body": [
+        0.12,
+        0,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.25,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "sweep": {
+     "when": [
+      {
+       "phase": [
+        1,
+        2,
+        3
+       ],
+       "max": 7.5
+      }
+     ],
+     "weight": 0.8,
+     "shape": "fan",
+     "radius": 6.6,
+     "reach": 6.8,
+     "inner": 2.6,
+     "angle": 1.35,
+     "windup": 1.2,
+     "at": 0.16,
+     "dmg": 16,
+     "push": 1.9,
+     "rest": 1.2,
+     "word": "ブォンッ",
+     "slash": {
+      "color": 16777215,
+      "size": 6.4,
+      "y": 0.9
+     },
+     "hook": {
+      "windup": [
+       [
+        1,
+        [
+         1.75,
+         5.5,
+         1
+        ]
+       ]
+      ],
+      "strike": [
+       -1.75,
+       5.5,
+       0.8
+      ],
+      "swing": 0.34
+     },
+     "poses": {
+      "windup": {
+       "body": [
+        0,
+        0.5,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.1,
+        -0.5,
+        0
+       ]
+      }
+     }
+    },
+    "slam": {
+     "when": [
+      {
+       "phase": [
+        2,
+        3
+       ],
+       "max": 11
+      }
+     ],
+     "weight": 1.5,
+     "shape": "circle",
+     "radius": 2.7,
+     "aim": [
+      4.6,
+      4.6
+     ],
+     "windup": 2,
+     "at": 0.13,
+     "dmg": 22,
+     "push": 1.4,
+     "rest": 1.7,
+     "word": "ドゴォン",
+     "pull": 1.35,
+     "hook": {
+      "windup": [
+       [
+        1,
+        [
+         "over",
+         4.2
+        ]
+       ]
+      ],
+      "strike": [
+       "over",
+       0.2
+      ],
+      "rest": [
+       "over",
+       0.2
+      ]
+     },
+     "poses": {
+      "windup": {
+       "body": [
+        -0.05,
+        0,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.2,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "spin": {
+     "when": [
+      {
+       "phase": [
+        3
+       ],
+       "max": 6
+      }
+     ],
+     "weight": 1.2,
+     "shape": "circle",
+     "radius": 5.6,
+     "aim": "self",
+     "windup": 1.35,
+     "at": 0.2,
+     "dmg": 17,
+     "push": 1.8,
+     "rest": 2.3,
+     "word": "ブォォン",
+     "slash": {
+      "color": 16777215,
+      "size": 5.6,
+      "y": 0.9
+     },
+     "hook": {
+      "windup": [
+       [
+        1,
+        [
+         2.6,
+         4.4,
+         1.2
+        ]
+       ]
+      ],
+      "strike": [
+       -3.6,
+       5,
+       0.8
+      ],
+      "swing": 0.45,
+      "rest": [
+       -3.6,
+       4.6,
+       0.5
+      ]
+     },
+     "poses": {
+      "windup": {
+       "body": [
+        0,
+        0.5,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.1,
+        -0.5,
+        0
+       ]
+      }
+     }
+    },
+    "barrage2": {
+     "when": [],
+     "weight": 0,
+     "shape": "circle",
+     "radius": 2.1,
+     "aim": "you",
+     "far": 12,
+     "windup": 1,
+     "at": 0.5,
+     "dmg": 14,
+     "push": 1,
+     "rest": 0.2,
+     "word": "ガシャン",
+     "carry": true,
+     "then": "barrage3",
+     "thenWithin": 99,
+     "hook": {
+      "windup": [
+       [
+        0.42,
+        [
+         2.5,
+         4.6,
+         1
+        ]
+       ],
+       [
+        1,
+        [
+         2.1,
+         4.4,
+         5.2
+        ]
+       ]
+      ],
+      "strike": [
+       0.1,
+       4.6,
+       5
+      ]
+     },
+     "poses": {
+      "windup": {
+       "body": [
+        -0.1,
+        0.35,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.15,
+        -0.2,
+        0
+       ]
+      }
+     }
+    },
+    "barrage3": {
+     "when": [],
+     "weight": 0,
+     "shape": "circle",
+     "radius": 2.1,
+     "aim": "you",
+     "far": 12,
+     "windup": 1,
+     "at": 0.5,
+     "dmg": 14,
+     "push": 1,
+     "rest": 1.6,
+     "word": "ガシャン",
+     "carry": true,
+     "then": null,
+     "thenWithin": 99,
+     "hook": {
+      "windup": [
+       [
+        0.42,
+        [
+         2.5,
+         4.6,
+         1
+        ]
+       ],
+       [
+        1,
+        [
+         2.1,
+         4.4,
+         5.2
+        ]
+       ]
+      ],
+      "strike": [
+       0.1,
+       4.6,
+       5
+      ]
+     },
+     "poses": {
+      "windup": {
+       "body": [
+        -0.1,
+        0.35,
+        0
+       ]
+      },
+      "strike": {
+       "body": [
+        0.15,
+        -0.2,
+        0
+       ]
+      }
+     }
+    }
+   }
   }
  },
  "arms": {
@@ -2017,6 +2777,58 @@
    "lesson": {
     "text": "Hold [the yellow button|<arm>]. The fourth zap freezes them.",
     "step": 3
+   }
+  },
+  "magnet": {
+   "name": "Magnet",
+   "power": 2,
+   "moves": "magnet",
+   "icon": "magnet",
+   "color": "#ff7d6e",
+   "pro": "Pulls light robots to you, and you to heavy ones. You can tear loose limbs from far away.",
+   "con": "Slow between pulls, and takes 2 power.",
+   "wear": 0.6,
+   "spare": 15,
+   "tear": 7.5,
+   "finisher": [
+    [
+     0,
+     1.5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     2.6
+    ]
+   ],
+   "last": true,
+   "idle": {
+    "arm": [
+     -0.4,
+     0.1,
+     0.2
+    ],
+    "fore": [
+     -0.8
+    ],
+    "breathes": true
+   },
+   "run": {
+    "arm": [
+     0.3,
+     0,
+     0.3
+    ],
+    "fore": [
+     -0.8
+    ]
+   },
+   "lesson": {
+    "text": "Hold [the red button|<arm>]: a pull, then two heavy punches.",
+    "step": 2
    }
   }
  },
@@ -4812,6 +5624,560 @@
     ]
    }
   ],
+  "magnet": [
+   {
+    "d": 0.58,
+    "hit": 0.15,
+    "go": 0.42,
+    "dmg": 9,
+    "reach": 5.6,
+    "lunge": -0.5,
+    "stop": 0.05,
+    "shake": 0.1,
+    "poise": 14,
+    "gain": 8,
+    "word": "ガシッ",
+    "pull": true,
+    "keysR": [
+     [
+      0.08,
+      {
+       "torso": [
+        -0.1,
+        -0.7,
+        0
+       ],
+       "armR": [
+        -1,
+        -0.6,
+        -0.2
+       ],
+       "foreR": [
+        -1.6
+       ]
+      }
+     ],
+     [
+      0.15,
+      {
+       "torso": [
+        0.3,
+        0.6,
+        0
+       ],
+       "armR": [
+        -1.55,
+        0.1,
+        0
+       ],
+       "foreR": [
+        0
+       ]
+      }
+     ],
+     [
+      0.26,
+      {
+       "torso": [
+        0.3,
+        0.6,
+        0
+       ],
+       "armR": [
+        -1.55,
+        0.1,
+        0
+       ],
+       "foreR": [
+        0
+       ]
+      }
+     ],
+     [
+      0.38,
+      {
+       "torso": [
+        -0.15,
+        -0.5,
+        0
+       ],
+       "armR": [
+        -1.1,
+        -0.3,
+        0
+       ],
+       "foreR": [
+        -1.3
+       ]
+      }
+     ],
+     [
+      0.58,
+      null
+     ]
+    ],
+    "keysL": [
+     [
+      0.08,
+      {
+       "torso": [
+        -0.1,
+        0.7,
+        0
+       ],
+       "armL": [
+        -1,
+        0.6,
+        0.2
+       ],
+       "foreL": [
+        -1.6,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.15,
+      {
+       "torso": [
+        0.3,
+        -0.6,
+        0
+       ],
+       "armL": [
+        -1.55,
+        -0.1,
+        0
+       ],
+       "foreL": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.26,
+      {
+       "torso": [
+        0.3,
+        -0.6,
+        0
+       ],
+       "armL": [
+        -1.55,
+        -0.1,
+        0
+       ],
+       "foreL": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.38,
+      {
+       "torso": [
+        -0.15,
+        0.5,
+        0
+       ],
+       "armL": [
+        -1.1,
+        0.3,
+        0
+       ],
+       "foreL": [
+        -1.3,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.58,
+      null
+     ]
+    ]
+   },
+   {
+    "d": 0.44,
+    "hit": 0.14,
+    "go": 0.3,
+    "dmg": 14,
+    "reach": 1.6,
+    "lunge": 1.3,
+    "stop": 0.06,
+    "shake": 0.12,
+    "poise": 13,
+    "gain": 8,
+    "word": "ゴン",
+    "keysR": [
+     [
+      0.08,
+      {
+       "torso": [
+        0.1,
+        -0.8,
+        0
+       ],
+       "armR": [
+        -1,
+        -0.5,
+        -0.2
+       ],
+       "foreR": [
+        -1.8
+       ]
+      }
+     ],
+     [
+      0.15,
+      {
+       "torso": [
+        0.25,
+        0.7,
+        0
+       ],
+       "armR": [
+        -1.6,
+        0.15,
+        0
+       ],
+       "foreR": [
+        0
+       ]
+      }
+     ],
+     [
+      0.26,
+      {
+       "torso": [
+        0.25,
+        0.7,
+        0
+       ],
+       "armR": [
+        -1.55,
+        0.15,
+        0
+       ],
+       "foreR": [
+        0
+       ]
+      }
+     ],
+     [
+      0.44,
+      null
+     ]
+    ],
+    "keysL": [
+     [
+      0.08,
+      {
+       "torso": [
+        0.1,
+        0.8,
+        0
+       ],
+       "armL": [
+        -1,
+        0.5,
+        0.2
+       ],
+       "foreL": [
+        -1.8,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.15,
+      {
+       "torso": [
+        0.25,
+        -0.7,
+        0
+       ],
+       "armL": [
+        -1.6,
+        -0.15,
+        0
+       ],
+       "foreL": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.26,
+      {
+       "torso": [
+        0.25,
+        -0.7,
+        0
+       ],
+       "armL": [
+        -1.55,
+        -0.15,
+        0
+       ],
+       "foreL": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.44,
+      null
+     ]
+    ]
+   },
+   {
+    "d": 0.68,
+    "hit": 0.27,
+    "go": 0.54,
+    "dmg": 24,
+    "reach": 1.8,
+    "lunge": 1.7,
+    "stop": 0.1,
+    "shake": 0.26,
+    "poise": 28,
+    "gain": 13,
+    "word": "ゴォン",
+    "arc": 1.5,
+    "big": true,
+    "keysR": [
+     [
+      0.18,
+      {
+       "torso": [
+        -0.4,
+        -0.4,
+        0
+       ],
+       "armR": [
+        -3,
+        -0.1,
+        0.1
+       ],
+       "foreR": [
+        -0.6
+       ],
+       "hipY": 0.2,
+       "legL": [
+        -0.6
+       ],
+       "shinL": [
+        1
+       ],
+       "shinR": [
+        0.8
+       ]
+      }
+     ],
+     [
+      0.28,
+      {
+       "torso": [
+        0.7,
+        0.4,
+        0
+       ],
+       "armR": [
+        -0.8,
+        0.1,
+        0.1
+       ],
+       "foreR": [
+        0
+       ],
+       "hipY": -0.12,
+       "legL": [
+        -0.7
+       ],
+       "shinL": [
+        0.7
+       ],
+       "legR": [
+        0.6
+       ],
+       "shinR": [
+        0.3
+       ]
+      }
+     ],
+     [
+      0.46,
+      {
+       "torso": [
+        0.7,
+        0.4,
+        0
+       ],
+       "armR": [
+        -0.7,
+        0.1,
+        0.1
+       ],
+       "foreR": [
+        0
+       ],
+       "hipY": -0.12,
+       "legL": [
+        -0.7
+       ],
+       "shinL": [
+        0.7
+       ],
+       "legR": [
+        0.6
+       ],
+       "shinR": [
+        0.3
+       ]
+      }
+     ],
+     [
+      0.68,
+      null
+     ]
+    ],
+    "keysL": [
+     [
+      0.18,
+      {
+       "torso": [
+        -0.4,
+        0.4,
+        0
+       ],
+       "armL": [
+        -3,
+        0.1,
+        -0.1
+       ],
+       "foreL": [
+        -0.6,
+        0,
+        0
+       ],
+       "hipY": 0.2,
+       "legR": [
+        -0.6,
+        0,
+        0
+       ],
+       "shinR": [
+        1,
+        0,
+        0
+       ],
+       "shinL": [
+        0.8,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.28,
+      {
+       "torso": [
+        0.7,
+        -0.4,
+        0
+       ],
+       "armL": [
+        -0.8,
+        -0.1,
+        -0.1
+       ],
+       "foreL": [
+        0,
+        0,
+        0
+       ],
+       "hipY": -0.12,
+       "legR": [
+        -0.7,
+        0,
+        0
+       ],
+       "shinR": [
+        0.7,
+        0,
+        0
+       ],
+       "legL": [
+        0.6,
+        0,
+        0
+       ],
+       "shinL": [
+        0.3,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.46,
+      {
+       "torso": [
+        0.7,
+        -0.4,
+        0
+       ],
+       "armL": [
+        -0.7,
+        -0.1,
+        -0.1
+       ],
+       "foreL": [
+        0,
+        0,
+        0
+       ],
+       "hipY": -0.12,
+       "legR": [
+        -0.7,
+        0,
+        0
+       ],
+       "shinR": [
+        0.7,
+        0,
+        0
+       ],
+       "legL": [
+        0.6,
+        0,
+        0
+       ],
+       "shinL": [
+        0.3,
+        0,
+        0
+       ]
+      }
+     ],
+     [
+      0.68,
+      null
+     ]
+    ]
+   }
+  ],
   "broken": [
    {
     "d": 0.5,
@@ -5066,6 +6432,18 @@
    "starSize": 1.5,
    "hit": "boom",
    "miss": "スカッ"
+  },
+  "magnet": {
+   "trail": 16747130,
+   "trailSize": 1.7,
+   "sparks": [
+    16777215,
+    16747130,
+    16763176
+   ],
+   "word": "#ff8a7a",
+   "swing": "swing",
+   "hit": "clang"
   }
  },
  "poses": {
@@ -5737,6 +7115,11 @@
     "courier",
     "welder"
    ]
+  },
+  {
+   "robots": [
+    "foreman"
+   ]
   }
  ],
  "repeatFrom": 4,
@@ -5750,7 +7133,10 @@
   "The Volt arm freezes robots, but not the Welder. It is made for electricity.",
   "Dodge at the last moment to slow time down.",
   "A robot without its head can't see you. It swings at where it last heard you.",
-  "A robotic head has a power of its own, but no room for robotic eyes and ears."
+  "A robotic head has a power of its own, but no room for robotic eyes and ears.",
+  "The Foreman's magnet only pulls on robotic parts. A human body doesn't feel it.",
+  "When the Foreman stamps, its foot sticks for a moment. Hit that leg.",
+  "Stay close to the Foreman's body and its big swing goes over you."
  ],
  "setups": {
   "shatter": {
@@ -5772,6 +7158,51 @@
    ],
    "tip": "Freeze a robot, then slam or headbutt a limb. It comes loose at once.",
    "cue": "Frozen! Hit a limb hard and it comes loose at once."
+  },
+  "shred": {
+   "name": "Shred!",
+   "when": "pulled",
+   "from": [
+    "magnet"
+   ],
+   "by": [
+    "swift"
+   ],
+   "damage": 2,
+   "gain": 0,
+   "sparks": [
+    9437168,
+    16747130
+   ],
+   "tip": "Pull a robot in, then cut it at once. Swift cuts do double damage.",
+   "cue": "Off balance! Swift cuts do double damage now."
+  },
+  "fling": {
+   "name": "Throw!",
+   "when": "dazed",
+   "from": [
+    "breaker",
+    "breakerHead",
+    "breakerLegs"
+   ],
+   "by": [
+    "magnet"
+   ],
+   "step": 0,
+   "fling": {
+    "damage": 34,
+    "others": 40,
+    "radius": 2.4,
+    "time": 0.5
+   },
+   "ends": true,
+   "gain": 14,
+   "sparks": [
+    16747130,
+    16763176
+   ],
+   "tip": "Knock a robot off balance, then pull it. It flies into the others.",
+   "cue": "It is off balance! Pull it with the magnet to throw it."
   },
   "shortCircuit": {
    "name": "Short circuit!",
@@ -5796,6 +7227,7 @@
   "cuts": 4,
   "time": 5
  },
+ "pulled": 1.1,
  "tuning": {
   "breaker": [
    {
@@ -5979,6 +7411,61 @@
        "hits.last.pass",
        "=",
        0.9
+      ]
+     ]
+    }
+   }
+  ],
+  "magnet": [
+   {
+    "cable": {
+     "name": "Long cable",
+     "text": "Pulls from further away.",
+     "change": [
+      [
+       "hits.0.reach",
+       "*",
+       1.4
+      ]
+     ]
+    },
+    "yank": {
+     "name": "Hard yank",
+     "text": "Pulled robots stay off balance longer.",
+     "change": [
+      [
+       "hits.0.hold",
+       "+",
+       0.7
+      ]
+     ]
+    }
+   },
+   {
+    "fists": {
+     "name": "Iron fist",
+     "text": "Both punches hit a quarter harder.",
+     "change": [
+      [
+       "hits.1.dmg",
+       "*",
+       1.25
+      ],
+      [
+       "hits.2.dmg",
+       "*",
+       1.25
+      ]
+     ]
+    },
+    "claw": {
+     "name": "Long claw",
+     "text": "Tears loose limbs from even further.",
+     "change": [
+      [
+       "tear",
+       "*",
+       1.5
       ]
      ]
     }

@@ -1,7 +1,7 @@
 class_name Setups
 ## Runs the set-ups in the data (site/data/setups.js): one part puts a robot in a bad spot, and another part makes the most of it.
 ## Which one a hit completes, what it does, and how the screen shows it is ready. A port of site/setups.js.
-## The Magnet arm's two, throwing and shredding, come with the Magnet arm: add their states to is_on() then.
+## A new state a robot can be in goes in is_on(), and in clear() if a hit can use it up.
 
 const PADS := {"L": "L", "R": "R", "head": "H"} ## place -> button
 
@@ -9,8 +9,14 @@ const PADS := {"L": "L", "R": "R", "head": "H"} ## place -> button
 static func is_on(state: String, r: Robot, part: String) -> bool: ## is the robot in that state, looking at one part of it
 	match state:
 		"frozen": return r.state == "frozen"
+		"pulled": return r.pulled > Game.time
+		"dazed": return r.state == "stagger" and not r.stun and not r.brief and r.flung <= Game.time
 		"cut": return r.open.get(part, 0.0) > Game.time
 	return false
+
+
+static func clear(state: String, r: Robot) -> void:
+	if state == "dazed": r.flung = Game.time + 4.0 # not again right away
 
 
 static func ready_with(on: Array) -> Array: ## the ones he can do when these parts work
@@ -41,6 +47,42 @@ static func cut_open(r: Robot, part: String, n: float) -> void: ## blades lay th
 		if r.cuts[part].n < Data.cut.cuts: return
 	r.open[part] = Game.time + Data.cut.time
 	r.cuts.erase(part)
+
+
+# ---------- throwing ----------
+static func fling(r: Robot, f: Dictionary, by: String) -> void: ## up in an arc and down on the nearest other robot
+	var to: Robot = null
+	for q: Robot in Game.robots:
+		if q != r and q.ready_to_hit() and not q.d.get("giant", false) and (not to or q.gap_to(r) < to.gap_to(r)): to = q
+	var from := Vector2(r.px, r.pz)
+	var far := to.gap_to(r) if to else 0.0
+	var k := minf(1.0, 9.0 / far) if far else 0.0
+	r.cancel()
+	r.poise = 0.0; r.push_x = 0.0; r.push_z = 0.0
+	r.air = {"from": from, "goal": from.lerp(Vector2(to.px, to.pz), k) if to else from, "high": 1.6 + far * 0.16, "to": to if k == 1.0 else null, "f": f, "by": by}
+	r.enter("thrown")
+	Game.fx.word("ブォンッ", r.crown(), "#ff8a7a", 1.4)
+	Sound.play("hum")
+
+
+static func crash(r: Robot) -> void: ## it comes down
+	var f: Dictionary = r.air.f
+	var by: String = r.air.by
+	var fx: Fx = Game.fx
+	var here := Vector3(r.px, 0, r.pz)
+	r.air = {}
+	r.py = 0.0
+	fx.puff(here, 14, 1, 5)
+	fx.ring(here, f.radius * 1.4, Color("ffd9a0"), 0.4)
+	fx.star(here + Vector3.UP * 0.8, "heavy", 3.6)
+	fx.kick(0.55)
+	Sound.play("boom"); Sound.play("clang")
+	fx.word("ドガシャッ", r.joints.core, "#ffc928", 1.6)
+	Game.stop = 0.08
+	r.enter("stagger")
+	for q: Robot in Game.robots:
+		if q != r and q.ready_to_hit() and q.gap_to(r) - q.d.radius < f.radius: q.hit(q.aim_part("body"), f.others, by, 99.0)
+	r.hit("body", f.damage, by, 0.0)
 
 
 static func update(dt: float) -> void: ## the button that would complete a set-up glows, and bare wires spark

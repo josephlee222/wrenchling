@@ -1,5 +1,5 @@
 extends Node
-## Plays the sounds in sounds/ by name, and the two pieces of music.
+## Plays the sounds in sounds/ by name, and the pieces of music.
 
 var on := true
 var _streams := {}
@@ -11,13 +11,13 @@ var _music := {}
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	for n in ["swing", "punch", "clang", "boom", "charge", "full", "warn", "dodge", "hurt", "loose", "creak", "snap", "fit", "pick", "win", "lose", "tap", "cutair", "cut", "buzz", "zap", "shock", "hum", "ping"]:
+	for n in ["swing", "punch", "clang", "boom", "charge", "full", "warn", "dodge", "hurt", "loose", "creak", "snap", "fit", "pick", "win", "lose", "tap", "cutair", "cut", "buzz", "zap", "shock", "hum", "ping", "horn", "step"]:
 		_streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
-	for n in ["fight", "calm"]:
+	for n in ["fight", "calm", "boss"]:
 		var p := AudioStreamPlayer.new()
 		var s: AudioStreamWAV = load("res://sounds/music_%s.wav" % n)
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -36,7 +36,7 @@ func play(sound: String) -> void:
 	p.play()
 
 
-func music(which: String) -> void: ## "fight", "calm" or "" for silence
+func music(which: String) -> void: ## "fight", "calm", "boss" or "" for silence
 	for n in _music:
 		var p: AudioStreamPlayer = _music[n]
 		if (n == which and on) != p.playing:

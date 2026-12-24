@@ -20,10 +20,12 @@ var finishers: Dictionary
 var tips: Array
 var fights: Array
 var repeat_from: int       ## after the last fight they start again from this one
+var boss := -1             ## which of the fights is the one against a single giant
 var power: float
 var repair: float
 var setups: Dictionary     ## parts that work together. See setups.gd
 var cut: Dictionary        ## how many blade hits lay the wires bare, and for how long
+var pulled: float          ## for how many seconds a pulled robot stays off balance
 var tuning: Dictionary     ## part -> its two steps of upgrades. See tuning.gd
 var tune_cost: Array
 var traits: Dictionary     ## the bonuses a part can come with after a clean tear
@@ -37,8 +39,10 @@ func _init() -> void:
 	robots = d.robots; arms = d.arms; legs = d.legs; broken_legs = d.brokenLegs
 	slots = d.slots; moves = d.moves; charge = d.charge; style = d.style; poses = d.poses
 	finishers = d.finishers; tips = d.tips; power = d.power; repair = d.repair
-	setups = d.setups; cut = d.cut; tuning = d.tuning; tune_cost = d.tuneCost; traits = d.traits; clean = d.clean
+	setups = d.setups; cut = d.cut; pulled = d.pulled; tuning = d.tuning; tune_cost = d.tuneCost; traits = d.traits; clean = d.clean
 	fights = d.fights; repeat_from = int(d.repeatFrom)
+	for i in fights.size():
+		if fights[i].robots.size() == 1 and robots[fights[i].robots[0]].get("giant", false): boss = i
 	lists = {"head": d.heads, "eyes": d.eyes, "ears": d.ears, "R": arms, "L": arms, "legs": legs}
 	for s in slots:
 		for k in lists[s]:

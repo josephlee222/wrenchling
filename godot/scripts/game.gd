@@ -35,6 +35,7 @@ var boy: Boy
 var robots: Array[Robot] = []    ## the ones in this fight
 var foe: Robot                   ## the robot he is going for, and which part of it
 var part := "body"
+var aimed := -9.0                ## when the player last picked that part himself
 var view: View
 var fx: Fx
 var hud: Hud
@@ -190,13 +191,13 @@ func fly(o: Node3D, shrink: float) -> void: ## a torn limb on its way to the boy
 	_flying.append({"o": o, "t": 0.0, "from": o.position, "size": o.scale, "shrink": shrink})
 
 
-func scatter(o: Node3D) -> void: ## a piece of a blown-up robot. The physics engine throws it about
+func scatter(o: Node3D, way := Vector3(randf_range(-4.5, 4.5), randf_range(5, 10), randf_range(-4.5, 4.5))) -> void: ## a piece of a blown-up robot. The physics engine throws it about
 	var body := RigidBody3D.new()
 	body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON # everything else moves once for every picture, not in steps
 	body.mass = 4.0
 	body.position = o.global_position
 	body.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
-	body.linear_velocity = Vector3(randf_range(-4.5, 4.5), randf_range(5, 10), randf_range(-4.5, 4.5))
+	body.linear_velocity = way
 	var box := BoxShape3D.new()
 	var size := AABB()
 	for m: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):

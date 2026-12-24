@@ -66,6 +66,7 @@ func _play(c: Dictionary) -> Array:
 	data.fixed_dice = c.dice
 	game.new_game()
 	game.hints = {"move": true}
+	for h in c.get("hints", []): game.hints[h] = true
 	game.round_no = int(c.round)
 	for k in game.owned: game.owned[k] = true
 	game.worn = c.worn.duplicate()
@@ -81,7 +82,7 @@ func _play(c: Dictionary) -> Array:
 	game.clock = 1.0
 	fight.start_fight()
 	var log_ := []
-	for i in 60 * 40:
+	for i in 60 * int(c.get("time", 40)):
 		_player(c, boy, i)
 		fight.step(1.0 / 60.0)
 		if game.mode not in ["fight", "won", "ko", "down"]: break
@@ -95,7 +96,7 @@ func _play(c: Dictionary) -> Array:
 				for k in r.d.hp: n.append(r.hp[k])
 				var gone: Array = r.gone.keys().filter(func(k: String) -> bool: return r.gone[k])
 				gone.sort()
-				s.append_array([r.state, r.attack if r.attack else "-", "+".join(gone)])
+				s.append_array([r.state, r.attack if r.attack else "-", "phase %d" % r.phase, "+".join(gone)])
 			log_.append({"n": n, "s": s})
 		if game.mode not in ["fight", "won", "ko"]: break
 	_set_stick(Vector2.ZERO)
@@ -112,14 +113,19 @@ func _player(c: Dictionary, boy: Node, i: int) -> void: ## presses the buttons b
 	var alive: Array = game.robots.filter(func(q: Node) -> bool: return q.alive)
 	if game.mode != "fight" or alive.is_empty() or alive[0].state == "drop": return _set_stick(_stick)
 	var r: Node = alive[0]
-	var d: float = r.dist()
-	var to := Vector2(r.px - boy.px, r.pz - boy.pz) / d
+	var plan: Array = c.get("plan", [])
+	var left: Array = plan.filter(func(n: String) -> bool: return not r.gone.get(n, false))
+	var part: String = left[0] if left.size() else "body"
+	var big: bool = r.d.get("giant", false)
+	var at: Vector3 = r.at(r.aim_part(part)) if big else Vector3(r.px, r.pz, 0)
+	var to := Vector2(at.x - boy.px, at.y - boy.pz)
+	var d := to.length()
+	to /= d
 	var cy: float = cos(game.view.yaw)
 	var sy: float = sin(game.view.yaw)
 	var go := func(v: Vector2) -> void: _set_stick(Vector2(v.x * cy - v.y * sy, v.x * sy + v.y * cy))
-	var plan: Array = c.get("plan", [])
 	var idle: bool = c.get("stand", false) or (c.has("far") and plan.all(func(n: String) -> bool: return r.gone.get(n, false)))
-	var stay: float = c.far if idle and c.has("far") else 3.0
+	var stay: float = c.far if idle and c.has("far") else at.z + 1.1 if big else 3.0
 	var walk := func() -> void:
 		if d > stay: go.call(to)
 		elif idle and c.has("far") and d < c.far - 1.0: go.call(-to)
@@ -127,14 +133,13 @@ func _player(c: Dictionary, boy: Node, i: int) -> void: ## presses the buttons b
 	if idle:
 		boy.release("L"); boy.release("R")
 		return walk.call()
-	var left: Array = plan.filter(func(n: String) -> bool: return not r.gone.get(n, false))
-	var part: String = left[0] if left.size() else "body"
 	var hand := "L" if (i / 90) % 2 else "R"
 	var off := "R" if hand == "L" else "L"
 	if not r.loose.get(part, 0.0) > 0.0:
 		game.foe = r
 		game.part = part
-	var danger: Array = game.robots.filter(func(q: Node) -> bool: return q.alive and q.state == "windup" and q.t > 0.72 * q.a.windup * q.fast and q.dist() < 6.0)
+		game.aimed = -9.0
+	var danger: Array = game.robots.filter(func(q: Node) -> bool: return q.alive and q.state == "windup" and q.t > 0.72 * q.a.windup * q.fast and q.dist() < (12.0 if q.d.get("giant", false) else 6.0))
 	if danger.size() and ((boy.dodge_wait <= 0.0 and boy.doing() != "dodge") or (boy.extra > 0 and boy.act and boy.act.t > 0.2)):
 		boy.release("L"); boy.release("R")
 		var e: float = danger[0].dist()
@@ -144,7 +149,7 @@ func _player(c: Dictionary, boy: Node, i: int) -> void: ## presses the buttons b
 	if boy.tearable().size(): boy.tear()
 	elif boy.combo >= 100.0 and d < 4.0:
 		boy.release("L"); boy.release("R"); boy.press("L"); boy.press("R"); boy.release("L"); boy.release("R")
-	elif d < (5.0 if c.worn[hand] == "volt" else 3.8):
+	elif d < (5.5 if c.worn[hand] == "magnet" else 5.0 if c.worn[hand] == "volt" else at.z + 2.4 if big else 3.8):
 		if i % 240 == 0 or r.state == "frozen": boy.press("H")
 		boy.release(off)
 		if c.worn[hand] == "breaker":

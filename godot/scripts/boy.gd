@@ -31,6 +31,8 @@ class Act: ## what he is doing right now
 	var up := 0.0
 	var clean := false
 	var numb := 0.0              ## seconds longer that a shock keeps him from acting
+	var zip := Vector2.ZERO      ## how fast the magnet pulls him to a heavy robot, and until when
+	var zip_until := 0.0
 
 var px := 0.0
 var py := 0.0
@@ -120,8 +122,14 @@ func used_by(side: String) -> String: return Game.worn.head if side == "H" else 
 func moves_of(side: String) -> String: return "broken" if is_broken(side) else Data.sided(arm(side).moves, side)
 
 
-func gap_to(r: Robot) -> float: return Vector2(px - r.px, pz - r.pz).length() - r.d.radius
-func face_to(r: Robot) -> float: return atan2(r.px - px, r.pz - pz)
+func gap_to(r: Robot, part: String) -> float: ## how far he is from the surface of a part
+	var q := r.at(part)
+	return Vector2(px - q.x, pz - q.y).length() - q.z
+
+
+func face_to(r: Robot, part: String) -> float:
+	var q := r.at(part)
+	return atan2(q.x - px, q.y - pz)
 
 
 func aim_at() -> Robot: ## the robot he is going for. Game.part says which part of it
@@ -131,6 +139,8 @@ func aim_at() -> Robot: ## the robot he is going for. Game.part says which part 
 			near.sort_custom(func(x: Robot, y: Robot) -> bool: return x.dist() < y.dist())
 			Game.foe = near[0] if near.size() else null
 		Game.part = "body"
+		Game.aimed = -9.0
+	if Game.foe: Game.part = Game.foe.aim_part(Game.part)
 	return Game.foe
 
 
@@ -182,8 +192,8 @@ func begin(kind: String, side: String, n: int, mult: float, fin := false) -> voi
 	act = x
 	var r := aim_at()
 	if r:
-		yaw = face_to(r)
-		var l := clampf(gap_to(r) - x.m.reach * 0.72, 0.0, 6.0 if fin else x.m.lunge + 1.0)
+		yaw = face_to(r, Game.part)
+		var l := clampf(gap_to(r, Game.part) - x.m.reach * 0.72, 0.0, 6.0 if fin else x.m.lunge + 1.0)
 		x.vx = sin(yaw) * l / (x.m.hit / x.speed)
 		x.vz = cos(yaw) * l / (x.m.hit / x.speed)
 	else:
@@ -211,7 +221,7 @@ func start_attack(side: String) -> void:
 		act = Act.new()
 		act.kind = "charge"; act.side = side; act.from = snap(); act.c = arm(side).charge
 		var r := aim_at()
-		if r: yaw = face_to(r)
+		if r: yaw = face_to(r, Game.part)
 		Sound.play("charge")
 		return
 	var c: Variant = chain[side]
@@ -231,17 +241,20 @@ func land(x: Act) -> void: ## the moment an attack connects
 	var zap: bool = m.get("zap", false)
 	var big: bool = m.get("big", false)
 	if m.has("arc"): fx.slash(here + ahead * 0.5 + Vector3.UP, yaw, m.arc * (-1.0 if x.side == "L" else 1.0), Data.colour(look.trail), look.trailSize + (0.5 if spin else 0.0))
+	var pull: bool = m.get("pull", false)
 	var hand: Vector3 = joints["tip" + x.side].global_position if zap else Vector3.ZERO
-	var in_reach := func(q: Robot) -> bool: return q.ready_to_hit() and gap_to(q) < m.reach + 0.5
+	var in_reach := func(q: Robot, n: String) -> bool: return q.ready_to_hit() and gap_to(q, n) < m.reach + 0.5
 	var slam: bool = m.get("slam", false)
 	if slam:
 		fx.ring(here + ahead * 1.3, 2.4 + x.mult * 1.2 + m.get("wide", 0.0), Color("ffd9a0"), 0.35)
 		fx.puff(here + ahead * 1.3, 10, 0.8, 4 + x.mult)
-	if r and not in_reach.call(r):
-		var others: Array = Game.robots.filter(in_reach)
-		r = others[0] if others.size() else null
-		part = "body"
+	if r and not in_reach.call(r, part):
+		r = null
+		for q: Robot in Game.robots:
+			if not r and in_reach.call(q, q.aim_part("body")): r = q
+		if r: part = r.aim_part("body")
 	if not r:
+		if pull: fx.hookshot(joints["tip" + x.side], here + ahead * m.reach + Vector3.UP * 0.7)
 		if zap:
 			fx.arc(hand, here + ahead * 2.8 + Vector3.UP * 0.1, 0.05)
 			Sound.play("zap")
@@ -253,11 +266,16 @@ func land(x: Act) -> void: ## the moment an attack connects
 	if r.gone.get(part, false): part = "body"
 	var heavy: bool = slam or big
 	var dmg: float = m.dmg * x.mult
+	var u := {} if x.kind == "broken" else Setups.completed(r, part, by, x.step)
+	if pull:
+		fx.hookshot(joints["tip" + x.side], r.part_at(part))
+		if u.has("fling"): Setups.fling(r, u.fling, by)
+		else: _grab(x, r, part)
 	if zap:
 		fx.arc(hand, r.part_at(part), 0.2 if big else 0.1, 0.3 if big else 0.13)
 		if big:
 			for i in 2: fx.arc(hand, r.part_at(part), 0.06, 0.26, 0.7)
-	var p := r.part_at(part).lerp(Vector3(px, 1.1, pz), 0.1 if zap else 0.32)
+	var p := r.part_at(part).lerp(Vector3(px, 1.1, pz), 0.1 if zap or pull else 0.32)
 	fx.star(p, look.get("star", "heavy" if heavy else "hit"), look.starSize * (2.2 if big else 1.0) + (1.0 if spin else 0.0) if look.has("starSize") else 2.6 + x.mult * 0.5 if heavy else 1.7)
 	fx.sparks(p, 18 if heavy else 6, look.sparks, 7.0 if heavy else 4.5)
 	if m.get("word", ""): fx.word_at(m.word, p, look.word, 1.1 + x.mult * 0.22 if heavy else 0.85)
@@ -271,12 +289,11 @@ func land(x: Act) -> void: ## the moment an attack connects
 	if slam:
 		var wide: float = 1.6 + x.mult + m.get("wide", 0.0)
 		for q: Robot in Game.robots:
-			if not q.ready_to_hit() or q.dist() - q.d.radius >= wide: continue
+			if not q.ready_to_hit() or (not q.d.get("giant", false) and q.dist() - q.d.radius >= wide): continue
 			for n in ["body"] + q.limbs:
 				if (q == r and n == part) or q.gone.get(n, false) or q.loose.get(n, 0.0) or (n != "body" and q.d.limbs[n].get("head", false)): continue
-				if gap_to(q) < wide: q.hit(n, dmg * 0.3, by, 0.0)
+				if not q.shut(n) and gap_to(q, n) < wide: q.hit(n, dmg * 0.3, by, 0.0)
 	var first := dmg
-	var u := {} if x.kind == "broken" else Setups.completed(r, part, by, x.step)
 	if not u.is_empty():
 		Setups.announce(u, r, part)
 		var times: float = u.get("damage", 1.0)
@@ -284,6 +301,7 @@ func land(x: Act) -> void: ## the moment an attack connects
 		if u.get("loosen", false) and part != "body":
 			dmg = 0.0 if r.is_loose(part) else 10000.0
 			r.clean = Game.time + Data.clean.shatter
+		if u.get("ends", false): Setups.clear(u.when, r)
 		if not x.fin: combo = minf(100.0, combo + u.gain)
 		Game.hints["setup-" + u.when] = true
 	r.hit(part, dmg, by, m.poise * x.mult)
@@ -292,6 +310,24 @@ func land(x: Act) -> void: ## the moment an attack connects
 		r.shock(m.stun)
 		if m.has("chain"): _jump(r, m, first * m.pass, by)
 	if not x.fin: combo = minf(100.0, combo + m.gain)
+
+
+func _grab(x: Act, r: Robot, part: String) -> void: ## the Magnet arm: light robots come to him, and he flies to heavy ones
+	var q := r.at(part)
+	var to := Vector2(q.x - px, q.y - pz)
+	var far := to.length() if to.length() > 0.0 else 1.0
+	var gap := far - q.z - 1.0
+	var hold: float = x.m.get("hold", 0.0)
+	r.pulled = Game.time + Data.pulled + hold
+	if gap < 0.3: return
+	Sound.play("hum")
+	if r.d.get("giant", false) or r.d.radius > 1.2:
+		x.zip = to / far * gap / 0.17
+		x.zip_until = x.t + 0.17
+	else:
+		r.push_x = -to.x / far * gap * 6.0
+		r.push_z = -to.y / far * gap * 6.0
+		r.tug(hold)
 
 
 func _jump(from: Robot, m: Dictionary, dmg: float, by: String) -> void: ## the shock leaps from robot to robot, always to the closest one left
@@ -339,17 +375,18 @@ func stomp(s: Dictionary) -> void: ## Breaker legs land hard
 	Sound.play("punch")
 	fx.word(s.word, joints.hips, "#ff9a3a", 1)
 	for r: Robot in Game.robots:
-		if not r.ready_to_hit() or gap_to(r) >= s.radius: continue
+		if not r.ready_to_hit() or gap_to(r, r.aim_part("body")) >= s.radius: continue
+		var n := r.aim_part("body")
 		var far := r.dist() if r.dist() > 0.0 else 1.0
 		r.push_x += (r.px - px) / far * 3.0
 		r.push_z += (r.pz - pz) / far * 3.0
-		fx.star(r.part_at("body"), "hit", 1.7)
-		r.hit("body", s.dmg, Game.worn.legs, s.poise)
+		fx.star(r.part_at(n), "hit", 1.7)
+		r.hit(n, s.dmg, Game.worn.legs, s.poise)
 		combo = minf(100.0, combo + 6.0)
 		Game.hints[Game.worn.legs] = true
 
 
-func hurt(dmg: float, r: Robot, push: float, numb := 0.0) -> void: ## numb: extra seconds before he can act again
+func hurt(dmg: float, from: Vector2, push: float, numb := 0.0) -> void: ## from: where it hits him from. numb: extra seconds before he can act again
 	if hp <= 0.0 or Game.mode != "fight" or py > 1.2: return
 	if safe > 0.0:
 		if doing() == "dodge" and perfect:
@@ -397,7 +434,7 @@ func hurt(dmg: float, r: Robot, push: float, numb := 0.0) -> void: ## numb: extr
 		Game.fx.word("ガシッ", joints.hips, "#ff9a3a", 1)
 		return
 	if not hyper:
-		var away := Vector2(px - r.px, pz - r.pz)
+		var away := Vector2(px, pz) - from
 		away /= away.length() if away.length() > 0.0 else 1.0
 		act = Act.new()
 		act.kind = "hurt"; act.vx = away.x * 7.0 * push; act.vz = away.y * 7.0 * push; act.numb = numb; act.from = snap()
@@ -415,9 +452,9 @@ func tearable() -> Array: ## [robot, limb] for the closest loose limb, or nothin
 	var best := []
 	var least := INF
 	for r: Robot in Game.robots:
-		if not r.ready_to_hit(): continue
+		if not r.ready_to_hit() or r.air: continue
 		for n in r.limbs:
-			if not r.is_loose(n) or r.dist() >= tear_reach(): continue
+			if not r.is_loose(n) or r.reach_to(n) >= tear_reach(): continue
 			var far: float = r.joints[r.d.limbs[n].root].global_position.distance_to(Vector3(px, py, pz))
 			if far < least:
 				least = far
@@ -468,8 +505,8 @@ func snap_off(x: Act) -> void: ## the limb comes away
 		fx.word_at("スパッ", p + Vector3.UP * 0.7, "#8ffff0", 1.7)
 		fx.sparks(p, 20, ["#8ffff0", "#ffffff"], 7)
 		Sound.play("full")
-	var more := " Now the %s can't see you. It only hears you." if r.blind else " Now finish the %s."
-	Game.hud.say(Tuning.take(r.d.limbs[x.part].drop, x.clean, more % r.d.name), 5 if x.clean else 4)
+	var more := "" if r.d.limbs[x.part].get("last", false) else " Now the %s can't see you. It only hears you." if r.blind else " Now finish the %s."
+	Game.hud.say(Tuning.take(r.d.limbs[x.part].drop, x.clean, more % r.d.name if more else ""), 5 if x.clean else 4)
 	Game.hints.tear = true
 	Game.save()
 
@@ -488,7 +525,7 @@ func loco() -> Dictionary: ## standing and running poses
 	var a := sin(step)
 	var c := cos(step)
 	var b := sin(Game.time * 3.0) * 0.03
-	var near: bool = Game.foe != null and Game.foe.dist() < 7.0
+	var near: bool = Game.foe != null and Game.foe.dist() < (9.0 if Game.foe.d.get("giant", false) else 7.0)
 	var idle: Dictionary
 	if near: idle = {"torso": [0.14 + b, -0.3, 0], "head": [-0.05, 0.3, 0], "armL": [-0.75, 0.15, 0.15], "foreL": [-1.35], "armR": [-0.4 + b, -0.2, -0.28], "foreR": [-0.75], "legL": [-0.42, 0.1, 0.08], "shinL": [0.45], "legR": [0.3, -0.1, -0.1], "shinR": [0.35], "hipY": -0.05 + b * 0.5}
 	else: idle = {"torso": [0.03 + b, 0, 0], "armL": [-0.08, 0, 0.16], "foreL": [-0.3], "armR": [-0.12, 0, -0.18], "foreR": [-0.4], "legL": [-0.05, 0, 0.06], "shinL": [0.05], "legR": [0.05, 0, -0.06], "shinR": [0.05], "hipY": b * 0.3}
@@ -559,6 +596,8 @@ func update(dt: float) -> void:
 				vx = x.vx; vz = x.vz
 			elif x.m.has("walk") and not x.fin:
 				vx = way.x * x.m.walk; vz = way.y * x.m.walk
+			if x.zip and x.t < x.zip_until:
+				vx = x.zip.x; vz = x.zip.y
 			if not x.did and t >= x.m.hit:
 				x.did = true
 				land(x)
@@ -577,7 +616,7 @@ func update(dt: float) -> void:
 					pose.torso[2] += sin(Game.time * 70.0) * 0.025 * c
 					vx = way.x * x.c.walk; vz = way.y * x.c.walk
 					var r := aim_at()
-					if r: yaw += Data.turn(yaw, face_to(r)) * minf(1.0, dt * 12.0)
+					if r: yaw += Data.turn(yaw, face_to(r, Game.part)) * minf(1.0, dt * 12.0)
 					if randf() < dt * 26.0 * c: fx.sparks(joints["tip" + x.side].global_position, 1, ["#ffc928", "#ffffff"], 2)
 					if c >= 1.0 and not x.full:
 						x.full = true
@@ -614,7 +653,7 @@ func update(dt: float) -> void:
 		yaw += Data.turn(yaw, atan2(vx, vz)) * minf(1.0, dt * 14.0)
 		Game.moved += dt
 	elif Game.foe and live and hp > 0.0 and Game.foe.dist() < 7.0:
-		yaw += Data.turn(yaw, face_to(Game.foe)) * minf(1.0, dt * 8.0)
+		yaw += Data.turn(yaw, face_to(Game.foe, Game.part)) * minf(1.0, dt * 8.0)
 
 	run = Data.damp(run, 0.0 if x else Vector2(vx, vz).length(), 14, dt)
 	var s0 := step
@@ -627,12 +666,13 @@ func update(dt: float) -> void:
 	pz += vz * dt
 	for r: Robot in Game.robots:
 		if not r.ready_to_hit() or (x and x.kind == "tear"): continue
-		var gap := Vector2(px - r.px, pz - r.pz)
-		var far := gap.length() if gap.length() > 0.0 else 1.0
-		var room: float = r.d.block * (0.73 if doing() == "dodge" else 1.0)
-		if far < room:
-			px = r.px + gap.x / far * room
-			pz = r.pz + gap.y / far * room
+		for o: Vector3 in r.solids():
+			var gap := Vector2(px - o.x, pz - o.y)
+			var far := gap.length() if gap.length() > 0.0 else 1.0
+			var room := o.z * (0.73 if doing() == "dodge" else 1.0)
+			if far < room:
+				px = o.x + gap.x / far * room
+				pz = o.y + gap.y / far * room
 	var out := Vector2(px, pz).length()
 	if out > EDGE:
 		px *= EDGE / out
@@ -670,11 +710,13 @@ func _tearing(x: Act, base: Dictionary, dt: float) -> Dictionary:
 		act = null
 		safe = 0.6
 		if x.up: py = 0.0
-		if l.get("leg", false): r.fall(l)
+		if l.get("last", false): safe = 3.0
+		elif l.get("leg", false): r.fall(l)
 		else: r.enter("stagger")
 		if r.alive:
 			Game.foe = r
 			Game.part = "body"
+			Game.aimed = -9.0
 	return pose
 
 

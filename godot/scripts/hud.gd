@@ -7,6 +7,7 @@ signal next_pressed
 signal retry_pressed
 signal title_pressed
 signal skip_pressed
+signal boss_pressed
 
 ## The same action on every kind of control. To change a key, change it here.
 ## The mouse and the keys are the same as in the browser version (site/data/controls.js).
@@ -301,6 +302,8 @@ func update(dt: float) -> void:
 		if not r: continue
 		b.value = maxf(0.0, r.hp[b.part] / r.max_hp[b.part])
 		b.gone = r.gone.get(b.part, false)
+		b.shut = r.shut(b.part)
+		b.label = r.label_of(b.part)
 		b.loose = r.is_loose(b.part)
 		b.aimed = Game.part == b.part
 		b.weak = r.weak == b.part
@@ -334,6 +337,7 @@ func _lesson() -> String: ## teaches one thing at a time
 	var h: Dictionary = Game.hints
 	var r: Robot = Game.foe
 	var worn: Dictionary = Game.worn
+	if r and r.d.get("giant", false): return in_words(r.guide())
 	if not h.has("move"):
 		if Game.moved > 0.5: h.move = true
 		return {"touch": "Drag anywhere on the left to move.", "keys": "Move with W A S D.", "pad": "Move with the left stick."}[uses]
@@ -363,12 +367,12 @@ func _build_foe(r: Robot) -> void: ## one button per part, in the order you see 
 	for b in _foe: b.queue_free()
 	_foe = []
 	var l: Dictionary = r.d.limbs
-	var order: Array = r.arm_names.filter(func(n: String) -> bool: return l[n].side < 0) + ["body"] + r.limbs.filter(func(n: String) -> bool: return l[n].get("head", false)) + r.limbs.filter(func(n: String) -> bool: return l[n].get("leg", false)) + r.arm_names.filter(func(n: String) -> bool: return l[n].side >= 0)
+	var order: Array = r.d.panel if r.d.has("panel") else r.arm_names.filter(func(n: String) -> bool: return l[n].side < 0) + ["body"] + r.limbs.filter(func(n: String) -> bool: return l[n].get("head", false)) + r.limbs.filter(func(n: String) -> bool: return l[n].get("leg", false)) + r.arm_names.filter(func(n: String) -> bool: return l[n].side >= 0)
 	for n in order:
 		var b := Widgets.PartButton.new()
 		b.part = n
-		b.label = "Body" if n == "body" else l[n].label
-		b.color = Color("8fa59b") if n == "body" else Color(Data.parts[l[n].drop].color)
+		b.color = Color("8fa59b") if n == "body" else Color(Data.parts[l[n].drop].color) if l[n].has("drop") else Color("f0ab2c")
+		if n != "body" and l[n].get("breaks", false): b.lost = "Broken"
 		_fight.add_child(b)
 		_foe.append(b)
 	layout()
@@ -405,7 +409,8 @@ func act(what: String, down: bool) -> void:
 
 func _next_limb(way: int) -> void:
 	if not Game.foe: return
-	var o: Array = (["body"] + Game.foe.limbs).filter(func(n: String) -> bool: return not Game.foe.gone.get(n, false))
+	var o: Array = (["body"] + Game.foe.limbs).filter(func(n: String) -> bool: return not Game.foe.gone.get(n, false) and not Game.foe.shut(n))
+	if o.is_empty(): return
 	_aim_at(Game.foe, o[posmod(o.find(Game.part) + way, o.size())])
 
 
@@ -421,6 +426,7 @@ func _aim_at(r: Robot, part: String) -> void:
 	_point = Vector2.ZERO
 	Game.foe = r
 	Game.part = part
+	Game.aimed = Game.time
 	Sound.play("tap")
 
 
@@ -436,7 +442,7 @@ func _point_by(d: Vector2) -> void: ## the mouse is an invisible pointer that re
 	for q: Robot in Game.robots:
 		if not q.ready_to_hit(): continue
 		for n: String in ["body"] + q.limbs:
-			if (q == r and n == Game.part) or q.gone.get(n, false) or Game.view.is_position_behind(q.part_at(n)): continue
+			if (q == r and n == Game.part) or q.gone.get(n, false) or q.shut(n) or Game.view.is_position_behind(q.part_at(n)): continue
 			var there := Game.view.unproject_position(q.part_at(n))
 			if there.distance_to(at) < least:
 				least = there.distance_to(at)
@@ -529,6 +535,7 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 	for b: Widgets.PartButton in _foe:
 		if b.visible and not b.gone and Rect2(b.position, b.size).grow(3).has_point(p):
 			Game.part = b.part
+			Game.aimed = Game.time
 			Sound.play("tap")
 			return
 	for k in ["H", "dodge", "L", "R"]:
@@ -559,7 +566,7 @@ func _pick(p: Vector2) -> void: ## a tap aims at the closest limb, with generous
 	for r: Robot in Game.robots:
 		if not r.ready_to_hit(): continue
 		for n in ["body"] + r.limbs:
-			if r.gone.get(n, false) or Game.view.is_position_behind(r.part_at(n)): continue
+			if r.gone.get(n, false) or (n != "body" and r.shut(n)) or Game.view.is_position_behind(r.part_at(n)): continue
 			var spots := [r.part_at(n)]
 			if n != "body" and not r.d.limbs[n].has("lift"): spots.append(r.joints[r.d.limbs[n].mid].global_position)
 			for s in spots:
@@ -568,7 +575,9 @@ func _pick(p: Vector2) -> void: ## a tap aims at the closest limb, with generous
 					least = far
 					Game.foe = r
 					Game.part = n
-	if least < 95.0: Sound.play("tap")
+	if least < 95.0:
+		Game.aimed = Game.time
+		Sound.play("tap")
 
 
 func _notification(what: int) -> void:
@@ -689,6 +698,7 @@ func pause(on: bool) -> void:
 				show_rate = not show_rate
 				layout()),
 			_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit()),
+			] + ([] if Data.boss < 0 or Game.robots[0].d.get("giant", false) else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
 			_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
 	elif not on and Game.mode == "pause":
 		Game.mode = _paused_mode

@@ -48,13 +48,17 @@ func update(dt: float, cut := false) -> void:
 	else:
 		var tearing := boy.doing() == "tear"
 		var r: Robot = boy.act.robot if tearing else Game.foe
+		var big: Dictionary = r.d.get("cam", {}) if r else {} # giants are seen from further away
+		if wide: big = big.get("wide", big)
+		var mid: float = big.get("mid", 0.42)
 		var want := yaw
 		var dist := 6.2 if wide else 7.6
 		var high := 2.7 if wide else 3.6
 		if r:
 			var gap := Vector2(boy.px - r.px, boy.pz - r.pz)
 			if gap.length() > 1.0: want = atan2(gap.x, gap.y) - 0.3
-			dist += clampf((gap.length() - 3.0) * 0.32, 0.0, 3.0)
+			dist += big.get("dist", 0.0) * (0.5 if tearing else 1.0) + clampf((gap.length() - 3.0) * 0.32, 0.0, 3.0)
+			high += big.get("h", 0.0)
 			if tearing:
 				dist = 4.6 if wide else 5.8
 				high = 1.9
@@ -68,7 +72,7 @@ func update(dt: float, cut := false) -> void:
 		_d = dist if cut else Data.damp(_d, dist, 4, dt)
 		_h = high if cut else Data.damp(_h, high, 4, dt)
 		to = Vector3(boy.px, 1.25, boy.pz)
-		if r: to = Vector3(lerpf(boy.px, r.px, 0.42), 1.45 + minf(1.5, r.py * 0.15), lerpf(boy.pz, r.pz, 0.42))
+		if r: to = Vector3(lerpf(boy.px, r.px, mid), 1.45 + minf(1.5, r.py * 0.15) + big.get("look", 0.0) * (0.3 if r.low() else 1.0), lerpf(boy.pz, r.pz, mid))
 		at = Vector3(boy.px + sin(yaw) * _d, _h, boy.pz + cos(yaw) * _d)
 		var q := Vector2(at.x, at.z).length()
 		if q > 16.5: at = Vector3(at.x * 16.5 / q, at.y + (q - 16.5) * 0.35, at.z * 16.5 / q)

@@ -266,6 +266,8 @@ class PartButton extends Control: ## one part of the robot: its condition, and a
 	var weak := false            ## its weak spot, for eyes that can find one
 	var loose := false
 	var gone := false
+	var lost := "Gone"           ## what it says then
+	var shut := false            ## out of reach right now
 	var blink := false
 
 	func _init() -> void:
@@ -278,6 +280,7 @@ class PartButton extends Control: ## one part of the robot: its condition, and a
 		if not gone:
 			var w := (size.x - 6.0) * (1.0 if loose else value)
 			var c := Color("fff0c0") if loose and blink else YELLOW if loose else color
+			if shut: c = c.darkened(0.45)
 			if w > 1.0:
 				draw_rect(Rect2(3, 3, w, size.y - 6), c)
 				draw_rect(Rect2(3, 3, w, size.y / 2.0 - 3), Color(1, 1, 1, 0.25))
@@ -286,7 +289,7 @@ class PartButton extends Control: ## one part of the robot: its condition, and a
 			draw_style_box(_edge(GREEN, 4), all.grow(-3))
 			draw_colored_polygon(Widgets.diamond(Vector2(size.x - 9, 9), 8), INK)
 			draw_colored_polygon(Widgets.diamond(Vector2(size.x - 9, 9), 5), GREEN)
-		var t := "Gone" if gone else "Loose" if loose else label
+		var t := lost if gone else "Loose" if loose else label
 		var y := size.y / 2.0 + 5.0
 		draw_string_outline(PLAIN, Vector2(0, y), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, 6, INK)
 		draw_string(PLAIN, Vector2(0, y), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color.WHITE)
