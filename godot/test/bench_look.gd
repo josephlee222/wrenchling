@@ -34,7 +34,9 @@ func shot(n: String) -> void:
 	if bench._last:
 		var rows: Control = bench._sheet.get_child(0)
 		var over: float = rows.get_global_rect().position.y + rows.get_combined_minimum_size().y - bench._last.get_global_rect().position.y
-		if over > 0.0: print("%s-%s: the list covers the buttons under it by %d" % [tag, n, over])
+		var gap: float = bench._sheet.get_global_rect().end.y - bench._last.get_global_rect().end.y
+		if gap < 18.0: print("%s-%s: the buttons are only %d from the edge of the sheet" % [tag, n, gap])
+		if over > -6.0: print("%s-%s: the list ends only %d above the buttons under it" % [tag, n, -over])
 
 
 func _run() -> void:
