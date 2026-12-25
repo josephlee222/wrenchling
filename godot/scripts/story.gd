@@ -150,6 +150,8 @@ func play(s: Dictionary, then := Callable()) -> void:
 	him.from_him()
 	if _cast.has("nine") and not s.get("stays", false): _cast.nine.visible = false
 	if s.has("spot"): _spot = _spot_near(s.spot)
+	for q: Dictionary in s.steps: # everyone gets ready now, or the picture would stand still when they come in
+		if q.has("put") and not _cast.has(q.put): actor(q.put).visible = false
 	_next()
 
 

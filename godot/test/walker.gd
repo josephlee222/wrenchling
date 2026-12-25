@@ -9,6 +9,7 @@ var problems := {}
 var failed := 0
 var kos := 0
 var tale := false                ## with the story
+var told := {}                   ## the scenes he saw
 var watch := Callable()          ## called after every frame
 
 
@@ -63,6 +64,9 @@ func stand() -> void: game.hud._pad_stick = Vector2.ZERO
 
 func tick() -> void:
 	fight.step(1.0 / 60.0)
+	if tale and game.mode == "talk": # somebody talks: he reads it all
+		game.hud.talk.press()
+		if yard.story._scene.has("id"): told[yard.story._scene.id] = true
 	if yard and game.yard and not yard.on and boy.py < 0.1 and boy.doing() != "climb":
 		var g: float = yard.ground.gap(boy.px, boy.pz)
 		if g > 0.1: problem("outside by %.2f at %.1f,%.1f" % [g, boy.px, boy.pz])
@@ -76,7 +80,7 @@ func walk(x: float, z: float, most := 14.0, near := 0.5) -> bool:
 		if Vector2(x - boy.px, z - boy.pz).length() < near: break
 		steer(x - boy.px, z - boy.pz)
 		tick()
-		t += 1
+		if game.mode != "talk": t += 1
 	stand()
 	return t < most * 60
 
