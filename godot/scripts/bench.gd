@@ -23,6 +23,7 @@ var _bubble: PanelContainer
 var _purse: Control
 var _last: Control               ## desk: repairs and the next fight, at the foot of the sheet
 var _width := 0.0                ## of the sheet
+var _pad := 14.0                 ## from the edge of the sheet to what is on it
 var _details: VBoxContainer
 var _near := ""                  ## the place on his body under the mouse
 
@@ -294,6 +295,7 @@ func rebuild() -> void:
 	_wide = _room.x > _room.y
 	_desk = not Game.hud.phone and _room.x >= 960.0 and _room.y >= 600.0
 	_width = clampf(_room.x * 0.38, SHEET, 520.0) if _desk else minf(_room.x * 0.52, 540.0) if _wide else _room.x - 2.0 * EDGE
+	_pad = 20.0 if _desk else 14.0
 	_last = null
 	if not was.begins_with("step"): _looking = ""
 	_tags = {}
@@ -307,7 +309,7 @@ func rebuild() -> void:
 		_tags[s] = _button(t, "place " + s, choose.bind(s))
 		add_child(t)
 	_sheet = PanelContainer.new()
-	_sheet.add_theme_stylebox_override("panel", Widgets.box(Widgets.PAPER, 4, 20, 14))
+	_sheet.add_theme_stylebox_override("panel", Widgets.box(Widgets.PAPER, 4, 20, int(_pad)))
 	add_child(_sheet)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8 if _desk else 6 if _wide else 10)
@@ -358,12 +360,12 @@ func _header() -> void:
 
 func _place() -> void: ## where everything goes, once the sheet knows how big it is
 	var e: Vector2 = Game.hud.edge
-	_sheet.custom_minimum_size = Vector2(_width, _room.y - 24.0 if _desk else _room.y if _wide else 0.0)
+	_sheet.custom_minimum_size = Vector2(_width, _room.y - 16.0 if _desk else _room.y if _wide else 0.0)
 	_sheet.reset_size()
-	_sheet.position = Vector2(_room.x - _width - 12.0, 12) if _desk else Vector2(_room.x - _width, 0) if _wide else Vector2(EDGE, _room.y - _sheet.size.y - EDGE - Game.hud.foot)
+	_sheet.position = Vector2(_room.x - _width - 8.0, 8) if _desk else Vector2(_room.x - _width, 0) if _wide else Vector2(EDGE, _room.y - _sheet.size.y - EDGE - Game.hud.foot)
 	if _last:
-		_last.size = Vector2(_width - 28.0, 57)
-		_last.position = _sheet.position + Vector2(14, _room.y - 24.0 - 73.0)
+		_last.size = Vector2(_width - 2.0 * _pad, 0) # as tall as its words need, and as far from the bottom as from the sides
+		_last.position = _sheet.position + Vector2(_pad, _sheet.custom_minimum_size.y - _pad - _last.size.y)
 	var free := _free()
 	_purse.position = Vector2(free.end.x - _purse.size.x - (18.0 if _desk else 12.0), (20.0 if _desk else 10.0) + e.y)
 	var most := minf(free.size.x - 24.0 - e.x, 560.0)
@@ -413,7 +415,7 @@ func _title_row(t: String) -> Control:
 func _fill_desk(v: VBoxContainer) -> void:
 	var place := Game.slot
 	v.add_child(_title_row(Data.slots[place].name))
-	var tall: float = {2: 66.0, 3: 60.0, 4: 52.0}.get(Game.choices(place).size(), 41.0)
+	var tall: float = {2: 66.0, 3: 60.0, 4: 48.0}.get(Game.choices(place).size(), 38.0)
 	for k: String in Game.choices(place):
 		var row := Row.new(_part(k, place), tall)
 		v.add_child(_button(row, "part " + k, pick.bind(k)))
@@ -551,7 +553,7 @@ func _point(t: String, good: bool, size_: int) -> Control: ## a plus or a minus,
 
 
 func _words(t: String, size_: int, less := 0.0, color := Widgets.INK) -> Label: ## text as wide as the sheet, less what stands beside it
-	return Widgets.text(Widgets.wrap(t, Widgets.PLAIN, size_, _width - 32.0 - less), size_, Widgets.PLAIN, color, 0)
+	return Widgets.text(Widgets.wrap(t, Widgets.PLAIN, size_, _width - 2.0 * _pad - 4.0 - less), size_, Widgets.PLAIN, color, 0)
 
 
 func _question() -> Array: ## what he gives up for good. A tap is not enough to say yes: the button has to be held
@@ -562,7 +564,7 @@ func _question() -> Array: ## what he gives up for good. A tap is not enough to 
 	if p.off.size(): text += " This also switches off: %s." % " and ".join(p.off)
 	var title := "Gone for good: %s" % own
 	var size_ := 17
-	while size_ > 12 and Widgets.SHOW.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > _width - 32.0: size_ -= 1
+	while size_ > 12 and Widgets.SHOW.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > _width - 2.0 * _pad - 4.0: size_ -= 1
 	var out: Array = [Widgets.text(title, size_, Widgets.SHOW, Color("b3202a"), 0), _words(text, 14)]
 	var row := _pair()
 	var no := _button(_slim(Widgets.button("Keep %s" % ("them" if lost.size() > 1 or Data.slots[Game.slot].get("many", false) or Data.slots[Game.slot].get("pair", false) else "it")), 15, 54), "keep", keep_own)
@@ -650,6 +652,10 @@ func _last_row(size_: int, tall: float) -> Control: ## repairs, and on to the ne
 	fix.size_flags_stretch_ratio = 0.62
 	row.add_child(_button(fix, "repair", _repair))
 	row.add_child(_next_button(tall, size_))
+	if _desk: # two lines of large words, so less paper above and under them
+		for b: Button in [fix, row.get_child(1)]:
+			for k in ["normal", "hover", "pressed", "disabled", "focus"]:
+				for side in [SIDE_TOP, SIDE_BOTTOM]: b.get_theme_stylebox(k).set_content_margin(side, 6)
 	return row
 
 
@@ -665,7 +671,7 @@ func _next_button(tall: float, size_ := 16) -> Button:
 
 func _start_button(big: String, small: String, tall: float, size_: int) -> Button:
 	var t := "%s\n%s" % [big, small]
-	var free := (_width - 38.0) * (0.55 if _tuning and not _desk else 1.0 / 1.62) - 22.0
+	var free := (_width - 2.0 * _pad - 10.0) * (0.55 if _tuning and not _desk else 1.0 / 1.62) - 22.0
 	while size_ > 11 and Widgets.PLAIN.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > free: size_ -= 1
 	return _button(_slim(Widgets.button(t, true), size_, tall), "start", func() -> void: Game.hud.next_pressed.emit())
 

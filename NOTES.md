@@ -426,6 +426,16 @@ Known:
 
 Next: the rail hub, where chapter one ends up (a proposal in the concept doc).
 
+## Version 0.9.1: room round the workbench buttons (25 December 2026)
+
+Reported by the director on his PC: the two buttons at the foot of the workbench sat on the edge of the panel.
+
+- Cause: the place for them was worked out for buttons 57 high, but two lines of text make them taller, so they hung over the edge. Now they are placed by their real height, as far from the bottom as from the sides (`_place` in `bench.gd`).
+- On a big window everything in the panel stands 20 from the edge instead of 14. To make up for that the panel is a little taller and the rows for four or five parts are a little lower.
+- `test/bench_look.gd` now says so if the buttons come too close to the edge or to the list above them.
+
+Checked by script and pictures: the workbench in every state at three window sizes and on a phone, upright and sideways. Not checked: a real PC.
+
 ## Putting a new version online
 
 - Push to `main` on GitHub. Coolify builds the Godot version from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and the build log prints the same one. A version built on another computer can get another number.
