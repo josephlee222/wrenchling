@@ -8,6 +8,7 @@
 //   data/game.json   robots, arms, legs, heads, moves and poses, straight from site/data. Both versions share these numbers
 //   sounds/*.wav     every sound and both pieces of music
 //   icons/*.svg      the icons on the buttons
+//   models/suzu.glb, nine.glb, story.glb   who and what only the story in the Godot version has. They are built in tools/cast.js
 //   data/check/*.json what the browser game does in a set of scripted fights, for test/parity.gd to compare with
 //   data/walks/*.json the same for scripted walks through the scrapyard, for test/yard.gd
 'use strict';
@@ -197,7 +198,7 @@ function walked([c, PLAIN]) {
 }
 
 (async () => {
-  const [what, ...names] = process.argv.slice(2); // nothing for everything, or only one of 'models', 'yard' (the models and the data of the scrapyard), 'fights', 'walks'. After the last two: the names of the only ones to do again
+  const [what, ...names] = process.argv.slice(2); // nothing for everything, or only one of 'models', 'yard' (the models and the data of the scrapyard), 'cast' (the story), 'fights', 'walks'. After the last two: the names of the only ones to do again
   const yard = async p => { const { out, textures, data } = await p.evaluate(scrapyard); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); for (const k in out) put(`models/${k}.glb`, glb(out[k])); put('data/yard.json', JSON.stringify(data, null, 1)); };
   if (what === 'yard') await run({ w: 412, h: 780 }, async p => { await p.evaluate(collect); await p.evaluate(models); await yard(p); });
   if (!what || what === 'models') {
@@ -209,6 +210,9 @@ function walked([c, PLAIN]) {
     });
     for (const f of ['DelaGothicOne-Regular.woff2', 'DelaGothicOne-OFL.txt', 'MPLUSRounded1c-ExtraBold.woff2', 'MPLUSRounded1c-OFL.txt']) put('fonts/' + f, fs.readFileSync(path.join(OUT, '../site/fonts', f))); put('icon.png', fs.readFileSync(path.join(OUT, '../site/icons/icon-512.png')));
   }
+  if (!what || what === 'cast') await run({ w: 412, h: 780 }, async p => { // who and what only the story has: tools/cast.js
+    await p.evaluate(collect); await p.addScriptTag({ path: path.join(__dirname, 'cast.js') }); const { out, textures } = await p.evaluate(() => castModels()); for (const k in textures) put(`textures/${k}.png`, Buffer.from(textures[k].split(',')[1], 'base64')); for (const k in out) put(`models/${k}.glb`, glb(out[k]));
+  });
   if (!what || what === 'fights') { // four at a time
     if (!names.length) fs.rmSync(path.join(OUT, 'data/check'), { recursive: true, force: true }); const left = CASES.filter(c => !names.length || names.includes(c.name)), seen = {};
     await Promise.all([1, 2, 3, 4].map(async () => { for (let c; (c = left.shift());) await run({ w: 412, h: 780 }, async p => {
