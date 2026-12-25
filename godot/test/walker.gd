@@ -8,6 +8,7 @@ var yard: Node
 var problems := {}
 var failed := 0
 var kos := 0
+var tale := false                ## with the story
 var watch := Callable()          ## called after every frame
 
 
@@ -44,6 +45,7 @@ func report(n: String, t: Variant) -> void:
 
 
 func enter(fresh := true) -> void:
+	load("res://scripts/story.gd").on = tale
 	fight.enter_yard(fresh)
 	yard = game.yard
 

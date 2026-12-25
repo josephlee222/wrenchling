@@ -58,7 +58,7 @@ func _ready() -> void:
 	Game.hud.explore_pressed.connect(func(fresh: bool) -> void:
 		if _yard: enter_yard(fresh)
 		else: Game.hud.wait("Opening the scrapyard…", enter_yard.bind(fresh))) # the first time takes a moment
-	Game.hud.use_pressed.connect(func() -> void: Game.yard.use_bench())
+	Game.hud.use_pressed.connect(func() -> void: Game.yard.use())
 	Game.hud.keep_pressed.connect(func() -> void: Game.yard.keep_exploring())
 	Game.hud.back_pressed.connect(stop_trying)
 	Game.hud.title_pressed.connect(func() -> void:
@@ -81,7 +81,7 @@ func _ready() -> void:
 		if Game.mode == "title": Game.hud.layout())
 	Page.bring_saves()
 	Game.load_save()
-	_dress()
+	dress()
 	show_title()
 	_last = Time.get_ticks_usec()
 
@@ -90,7 +90,7 @@ func _tone_down() -> void: ## this renderer can't show anything brighter than wh
 	$Air.environment.glow_enabled = false
 
 
-func _dress() -> void: ## shows the parts he wears
+func dress() -> void: ## shows the parts he wears
 	for s in Game.worn: Game.boy.wear(s, Game.worn[s])
 	Game.hud.pads()
 
@@ -137,7 +137,7 @@ func enter_yard(fresh: bool) -> void: ## fresh: from the beginning
 	Game.hints = {"move": true} if s else {}
 	Game.yard = _yard
 	_yard.unpack(s.get("yard", {}))
-	_dress()
+	dress()
 	_show_yard(true)
 	if s: _yard.at_bench()
 	else: _yard.start()
@@ -170,6 +170,17 @@ func stand_up(x: float, z: float) -> void: ## he is in the scrapyard, rested and
 	_settle()
 
 
+func stand(x: float, z: float, yaw: float, y := 0.0) -> void: ## a scene is over: he goes on from here
+	var boy := Game.boy
+	boy.px = x; boy.py = y; boy.pz = z; boy.yaw = yaw
+	boy.act = null; boy.run = 0.0; boy.safe = 1.0; boy.buffer = ""; boy.queue = []
+	dress()
+	Game.view.yaw = yaw + PI
+	Game.view.behind()
+	Game.yard.look_round()
+	_settle()
+
+
 func _settle() -> void: ## his scarf and the camera are where they belong at once
 	Game.boy.place()
 	Game.boy.force_update_transform()
@@ -194,7 +205,7 @@ func show_title() -> void:
 		_away = null
 		Game.new_game()
 		Game.load_save()
-		_dress()
+		dress()
 	_show_yard(false)
 	Game.mode = "title"
 	Game.foe = null
@@ -344,11 +355,14 @@ func step(real: float) -> void: ## real: seconds since the last frame
 			_turn = Data.damp(_turn, s.turn, 6, dt)
 			boy.rotation.y = boy.yaw + _turn + sin(Game.time * 0.6) * 0.06
 			boy.apply_pose(Data.poses[s.look], 8, dt)
+		elif Game.mode == "talk":
+			Game.yard.story.step(dt)
+			Game.update_flying(dt)
 		elif Game.mode not in ["down", "done"]:
 			if Game.yard: Game.yard.update(dt)
 			for r: Robot in Game.robots.duplicate():
 				if r.awake or r.visible: r.update(dt)
-			boy.update(dt)
+			if Game.mode != "talk": boy.update(dt)
 			Game.update_flying(dt)
 		for i in Game.fx.update(dt, Vector3(boy.px, 0.9, boy.pz)):
 			Game.scrap += 1
@@ -376,7 +390,7 @@ func step(real: float) -> void: ## real: seconds since the last frame
 	if dt > 0.0 and Game.mode in ["fight", "won"]: Setups.update(dt)
 	Game.hud.update(short)
 	var boss := Game.robots.any(func(r: Robot) -> bool: return r.d.get("giant", false))
-	Sound.music("calm" if Game.mode != "fight" or (Game.yard and not Game.yard.hot) else "boss" if boss else "fight")
+	Sound.music("" if Game.mode == "talk" and Game.yard.story.hush else "calm" if Game.mode != "fight" or (Game.yard and not Game.yard.hot) else "boss" if boss else "fight")
 
 
 func _keep_up(real: float) -> void: ## draws a little less finely when the phone can't keep up, as the browser version does

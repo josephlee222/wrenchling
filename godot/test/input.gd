@@ -219,6 +219,7 @@ func _run() -> void:
 
 	print("The scrapyard")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://yard.json"))
+	load("res://scripts/story.gd").on = false # story.gd tests that
 	fight.enter_yard(true)
 	var yard: Node = game.yard
 	go(1.5)

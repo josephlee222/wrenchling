@@ -111,25 +111,25 @@ func inside(p: Vector2) -> Vector2: ## back into the yard, if it is outside
 
 
 func push(p: Vector2, room: float, high: float, things: Array[Thing]) -> Vector2: ## out of anything solid
-	for q in bumps: p = _round(p, Vector2(q.x, q.y), q.z + room)
+	for q in bumps: p = away(p, Vector2(q.x, q.y), q.z + room)
 	for s in shelters: p = _boxed(p, s, room)
 	for l: Ledge in ledges.values():
 		if high <= l.h - 0.25: p = _boxed(p, l, room)
 	for q in things:
 		if not q.blocks() or q.kind == "plate" or q.block == 0.0: continue
 		if not q.width:
-			p = _round(p, Vector2(q.px, q.pz), q.block + room - WIDE)
+			p = away(p, Vector2(q.px, q.pz), q.block + room - WIDE)
 			continue
 		var m := q.along(p.x, p.y)
 		var r := 0.55 + room
 		if p.distance_to(m) >= r: continue
 		if p.distance_to(m) < 0.05: # right in the middle of a gate
 			p += Vector2(sin(q.yaw), cos(q.yaw)) * r * (-1.0 if sin(q.yaw) * (p.x - m.x) + cos(q.yaw) * (p.y - m.y) < 0.0 else 1.0)
-		else: p = _round(p, m, r)
+		else: p = away(p, m, r)
 	return p
 
 
-func _round(p: Vector2, middle: Vector2, r: float) -> Vector2:
+func away(p: Vector2, middle: Vector2, r: float) -> Vector2:
 	var far := p.distance_to(middle)
 	if far >= r: return p
 	return middle + (p - middle) / (far if far > 0.0 else 0.001) * r

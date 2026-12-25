@@ -130,7 +130,7 @@ function train() { // three carriages with lit windows. It stands on the rails a
     for (const z of [-3.6, 3.6]) for (const s of [-1, 1]) for (const d of [-.7, .7]) b.cyl(.34, .34, .14, COL.steel, s * .62, .34, z + d, 0, 0, Math.PI / 2); for (const z of [-2, 2]) b.pl(1.1, .26, .9, .05, COL.dark, 0, 3.12, z); if (i) b.pl(.9, 1.6, .7, .04, COL.black, 0, 1.5, -L / 2 - .2);
     for (const z of [-3.6, 3.6]) b.pl(.6, .1, 2.6, .03, COL.tealDark, -.85, 1.62, z).pl(.1, .5, 2.6, .03, COL.tealDark, -1.12, 1.85, z);
     if (front) { for (const s of [-1, 1]) b.cyl(.17, .17, .1, COL.steel, s * .85, 1.05, -L / 2 - .02, Math.PI / 2, 0, 0); b.pl(1.3, .34, .08, .02, COL.black, 0, 2.72, -L / 2 + .02); const lamps = new Builder(); for (const s of [-1, 1]) lamps.cyl(.13, .13, .06, 0xfff3c4, s * .85, 1.05, -L / 2 - .08, Math.PI / 2, 0, 0); c.add(new THREE.Mesh(lamps.geo(), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }))); }
-    glass.box(.03, 1.05, L - .3, COL.pane, w / 2 - .3, 2.1, 0); c.add(b.mesh(storyMat, ink)); c.add(new THREE.Mesh(glass.geo(), new THREE.MeshBasicMaterial({ color: COL.pane }))); g.add(c); // light behind the windows. The side that faces the yard (+x) stays open to look in
+    glass.box(.03, 1.05, L - .3, COL.pane, -.1, 2.1, 0); c.add(b.mesh(storyMat, ink)); c.add(new THREE.Mesh(glass.geo(), new THREE.MeshBasicMaterial({ color: COL.pane }))); g.add(c); // light behind the windows. It is in the middle, so somebody can stand in front of it on either side
   }
   return g;
 }

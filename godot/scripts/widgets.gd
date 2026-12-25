@@ -333,6 +333,20 @@ class Weak extends Control: ## the green mark on a robot's weak spot
 			for v: Vector2 in [Vector2.RIGHT, Vector2.DOWN]: draw_line(c - v * 8.0, c + v * 8.0, e[0], e[1], true)
 
 
+class Call extends Control: ## somebody has something to tell him
+	func _init() -> void:
+		size = Vector2.ONE * 34
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		for e in [[INK, 17.0, 27.0], [YELLOW, 13.5, 21.5]]:
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-7, 9), c + Vector2(7, 9), c + Vector2(0, e[2])]), e[0])
+			draw_circle(c, e[1], e[0], true, -1.0, true)
+		draw_line(c + Vector2(0, -8), c + Vector2(0, 2), INK, 4.5, true)
+		draw_circle(c + Vector2(0, 7.5), 2.7, INK, true, -1.0, true)
+
+
 class Sensor extends Control: ## robotic eyes or ears that he wears: a small round sign that empties as they wear out
 	var icon: Texture2D
 	var fill := PAPER
