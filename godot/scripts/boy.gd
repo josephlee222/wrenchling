@@ -61,6 +61,7 @@ var flash_time := 0.0
 var blink := 2.0
 var fit := {"head": 0.0, "eyes": 0.0, "ears": 0.0, "R": 0.0, "L": 0.0, "legs": 0.0} ## 1 when a new part starts to slide into place
 var glad_until := 0.0
+var mood := ""                   ## the face he makes in a scene of the story
 
 var joints := {}
 var rot := {}
@@ -100,8 +101,7 @@ func wear(slot: String, part: String) -> void: ## shows one part in a place on h
 			for j in ["arm", "fore", "tip"]: joints[j + slot] = node.call("%s_%s%s" % [part, j, slot])
 			if slot == "R":
 				var tool_: bool = Data.arms[part].get("holdsTool", false)
-				node.call("wrench_hand").visible = tool_
-				node.call("wrench_back").visible = not tool_
+				show_wrench("hand" if tool_ else "back")
 		"legs":
 			for k in Data.legs:
 				for s in ["L", "R"]:
@@ -114,6 +114,10 @@ func wear(slot: String, part: String) -> void: ## shows one part in a place on h
 			if slot == "head":
 				_head = part
 				for s in ["eyes", "ears"]: _seat(s)
+
+
+func show_wrench(where: String) -> void: ## in his "hand", on his "back", or nowhere
+	for n in ["hand", "back"]: model.find_child("wrench_" + n, true, false).visible = n == where
 
 
 func _seat(slot: String, off := Vector3.ZERO, size := Vector3.ONE) -> void: ## all heads have their eyes and ears in the same places (site/data/fit.js). 'mount' in data/rules.json can move them on a head that is different. off and size are while they slide in
@@ -793,15 +797,15 @@ func apply_pose(pose: Dictionary, k: float, dt: float) -> void:
 	joints.hips.position.y = Data.damp(joints.hips.position.y, 0.64 + pose.get("hipY", 0.0), k, dt)
 	for s in fit: _slide_in(s, dt)
 	for s in ["L", "R"]:
-		if arm(s).get("crackle", false) and not is_broken(s) and randf() < dt * 5.0: Game.fx.crackle(joints["tip" + s].global_position, 0.11, 0.014)
+		if Game.mode != "talk" and arm(s).get("crackle", false) and not is_broken(s) and randf() < dt * 5.0: Game.fx.crackle(joints["tip" + s].global_position, 0.11, 0.014)
 	blink -= dt
 	var shut := blink < 0.0 or doing() in ["hurt", "ko"]
 	if blink < -0.11: blink = randf_range(1.6, 4.6)
 	joints.lamps.scale.y = 0.15 if shut else 1.0
-	var mood := "hurt" if doing() in ["hurt", "ko"] else "grit" if act and doing() not in ["dodge", "climb"] else "shut" if shut else "glad" if Game.mode == "won" or (Game.mode == "bench" and Game.time < glad_until) else "calm"
-	if mood != _mood:
-		_mood = mood
-		_face.set_shader_parameter("map", _faces[mood])
+	var now := ("shut" if shut and mood == "calm" else mood) if Game.mode == "talk" and mood else "hurt" if doing() in ["hurt", "ko"] else "grit" if act and doing() not in ["dodge", "climb"] else "shut" if shut else "glad" if Game.mode == "won" or (Game.mode == "bench" and Game.time < glad_until) else "calm"
+	if now != _mood:
+		_mood = now
+		_face.set_shader_parameter("map", _faces[now])
 	for m in skin: m.set_shader_parameter("flash", Color("ff5a4a") if flash_time > 0.0 else Color.BLACK)
 
 

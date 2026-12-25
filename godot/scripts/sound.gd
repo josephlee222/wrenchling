@@ -11,7 +11,7 @@ var _music := {}
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	for n in ["swing", "punch", "clang", "boom", "charge", "full", "warn", "dodge", "hurt", "loose", "creak", "snap", "fit", "pick", "win", "lose", "tap", "cutair", "cut", "buzz", "zap", "shock", "hum", "ping", "horn", "step"]:
+	for n in ["swing", "punch", "clang", "boom", "charge", "full", "warn", "dodge", "hurt", "loose", "creak", "snap", "fit", "pick", "win", "lose", "tap", "cutair", "cut", "buzz", "zap", "shock", "hum", "ping", "horn", "step", "chime", "talk", "train"]:
 		_streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
@@ -34,6 +34,10 @@ func play(sound: String, pitch := 1.0) -> void:
 	p.stream = _streams[sound]
 	p.pitch_scale = randf_range(0.97, 1.03) if sound in ["clang", "punch", "pick"] else pitch
 	p.play()
+
+
+func stop(sound: String) -> void:
+	for p in _players: if p.playing and p.stream == _streams[sound]: p.stop()
 
 
 func music(which: String) -> void: ## "fight", "calm", "boss" or "" for silence

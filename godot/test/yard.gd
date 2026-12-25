@@ -1,10 +1,10 @@
 extends "res://test/walker.gd"
 ## Plays the whole scrapyard with a script: walks it, fights in it, opens every gate, climbs, and leaves.
-## godot --headless --path godot --script res://test/yard.gd -- [route rules wander]
+## godot --headless --path godot --script res://test/yard.gd -- [route rules wander tale]
 
 
 func run(args: PackedStringArray) -> void:
-	for part in (args if args.size() else PackedStringArray(["route", "rules", "wander"])): call(part)
+	for part in (args if args.size() else PackedStringArray(["route", "rules", "wander", "tale"])): call("_story" if part == "tale" else part)
 
 
 func route() -> void: ## the way through, only with parts he can still swap: both arms
@@ -65,6 +65,7 @@ func route() -> void: ## the way through, only with parts he can still swap: bot
 		steer(-l.s, -l.c)
 		tick()
 	stand()
+	while game.mode == "talk": tick()
 	report("leave", game.mode)
 	if game.mode != "done": problem("not out")
 	game.hud.keep_pressed.emit()
@@ -72,7 +73,7 @@ func route() -> void: ## the way through, only with parts he can still swap: bot
 	walk(-7, 4)
 	rest(1.0)
 	tour([[1, 6], [2, 11], [3.4, 32.5], [4, 42], [-5, 46.5], [-13.5, 53.5], [-18, 56]])
-	report("patrol", win("patrol", [[-13.5, 53.5], [-18, 56]]))
+	report("patrol", win("patrol", [[1, 6], [2, 11], [3.4, 32.5], [4, 42], [-5, 46.5], [-13.5, 53.5], [-18, 56]]))
 	walk(-17, 62.5)
 	_up()
 	for p in yard.picks:
@@ -97,6 +98,14 @@ func route() -> void: ## the way through, only with parts he can still swap: bot
 	enter(false)
 	report("saved and loaded again", "the same" if JSON.stringify(game.pack()) == before else before + "\n" + JSON.stringify(game.pack()))
 	if JSON.stringify(game.pack()) != before: problem("not the same after loading")
+
+
+func _story() -> void: ## the same way through, with the story in it
+	tale = true
+	route()
+	rest(8.0)
+	tale = false
+	say("the story on the way", told.keys() == ["opening", "first_part", "nine", "foreman", "order", "train", "depot"], ", ".join(told.keys()))
 
 
 func _gate() -> Node: return yard.things.filter(func(q: Node) -> bool: return q.id == "gate")[0]

@@ -30,7 +30,8 @@
   "kinds": {
    "shutter": {"arm": {"breakerHead": 1, "breaker": 0.1}, "hint": "A jammed shutter. A Breaker arm could beat it down, or a Breaker head in one go.", "say": "It only rattles. This needs a Breaker arm or head."}
   },
-  "goals": ["breaker", "wall", "swift", "cables", "volt", "gate", "boss", "done",
+  "goals": ["breaker", "wall", "swift", "cables", "volt", "gate", "boss",
+   {"until": "order", "text": "Look at the loudspeaker that the Foreman lost on the quay.", "at": [0, -2.6]}, "done",
    {"until": "shutter", "text": "Fit the Breaker arm, then beat down the jammed shutter in the home yard.", "wear": "breaker", "at": [-14.9, 90.2]},
    {"until": "battery2", "text": "Look round the dark depot behind the shutter.", "at": [0, 88]},
    "swiftEars", "voltEyes",

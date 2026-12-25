@@ -49,6 +49,7 @@ func _run() -> void:
 	fight.automatic = false
 	root.add_child(fight)
 	await process_frame
+	load("res://scripts/story.gd").on = false # story.gd tests that
 	fight.enter_yard(false)
 	check("the scrapyard goes on: gates, robots, finds", game.yard.open.has("wall") and game.yard.cleared.has("first") and game.yard.found.has("battery") and game.yard.scrapped == 5 and game.cells == 1)
 	fight.show_title()
@@ -75,6 +76,7 @@ func _run() -> void:
 	page.bring_saves(read)
 	game.new_game()
 	check("a save that is half broken keeps what can be read", game.load_save() and game.round_no == 3 and game.scrap == 0 and game.worn.head == data.starter("head"))
+	load("res://scripts/story.gd").on = false # story.gd tests that
 	fight.enter_yard(false)
 	check("in the scrapyard too", game.worn.L == data.starter("L") and game.yard.bench == "home")
 	fight.show_title()

@@ -397,6 +397,35 @@ Known: the Windows program is still version 0.7. The Android app is at 0.8. Colo
 
 Next: the first chapter of the story with the rail hub (a proposal in the concept doc).
 
+## Version 0.9: the story, chapter one (25 December 2026)
+
+Asked by the director: chapter one inside the scrapyard he already has, with the suggested names and story. The rail hub is a later step.
+
+Done:
+- **Seven scenes along the way, and one for all the tin robots.** The opening: Tetta stays out past the five o'clock chime, and a Loader carries off his sister Suzu, who came to look for him. Then: his first robotic part, freeing the Courier Nine, meeting the Foreman, the order hidden in the chime, the depot, and Suzu's train at the exit. After that comes "End of chapter one".
+- **Suzu's eight notes**, one in each hidden tin robot. All of them can be read again: Pause, "Suzu's notes".
+- **Nine** joins him after the Courier. It waits at the workbenches, and "Talk to Nine" gives a hint about what comes next.
+- **The chime** plays in the scenes. The tune is our own and made in code (`godot/tools/sounds.js`).
+- One tap goes on, and Skip ends a scene. It works by touch, mouse, keys, gamepad and the Android back button. While somebody talks, no robot moves and no time passes.
+- **Games already in progress lose nothing.** The opening plays once as a memory, and scenes about things that are already behind him are left out or caught up with.
+- A goal was added after the Foreman: look at the control panel. The way out opens as before.
+
+How it is built:
+- All words, scenes, notes, poses and places are data, in `godot/data/story.json`. The first line of that file explains it.
+- `story.gd` runs the scenes, `actor.gd` moves everyone who isn't being played, `talk.gd` draws speech bubbles, captions and notes.
+- Models: `godot/tools/cast.js` (Suzu, Nine, Grandmother's furniture, the speaker, the railway, the train). `node godot/tools/export.js cast` carries them over.
+
+Checked by script: every scene read and skipped, in a new game and in games saved at the start, halfway, past the boss and finished; the notes, Nine, all ways to press on (`test/story.gd`); the whole scrapyard from start to finish with the story (`test/yard.gd -- tale`). Everything from before: 4,913 of 4,913 moments in the fights, 595 of 595 in the walks, all 48 combinations of parts, the scrapyard without the story, saves, controls, and in a test browser offline play, updates, a spoiled download and the takeover from the first game. Pictures of every line at phone and PC size (`test/story_look.gd`).
+
+Not checked: a real phone or PC, how it feels, how fast it runs, and the sounds by ear.
+
+Known:
+- Nobody has a voice. Each speaker has a short sound of their own.
+- Nine waits at the workbenches and doesn't walk along with him.
+- Who the Collector is, the twist and the endings are not settled by this chapter. They are still proposals in the concept doc.
+
+Next: the rail hub, where chapter one ends up (a proposal in the concept doc).
+
 ## Putting a new version online
 
 - Push to `main` on GitHub. Coolify builds the Godot version from the `Dockerfile` by itself. `https://wrench.cat2.link/version.txt` shows which version is live, and the build log prints the same one. A version built on another computer can get another number.
@@ -470,12 +499,17 @@ Next: the first chapter of the story with the rail hub (a proposal in the concep
 - `node heavy.js` in `test/` says how much there is to draw. Keep the busiest view near 300,000 triangles.
 - `node seams.js` in `test/` says whether a new part joins up with all the others. Then carry the models over with `node godot/tools/export.js models`.
 - `test/ext.js` adds a robot and an arm from data only, as a working example.
+- New story scene: an entry in `scenes` in `godot/data/story.json`. `when` says what has to be true (`_is` in `story.gd`), and `steps` is a list with one verb each (the functions that begin with `_do_`). A new speaker is an entry in `cast`. A new note is an entry in `notes`, with the id of the find it is in.
+- To see a scene as pictures, line by line: `godot --path godot --rendering-method gl_compatibility --resolution 412x898 --script res://test/story_look.gd -- <folder> <scene>`.
 
 ## Run it
 
 Playable link: https://wrench.cat2.link (the older https://claude.ai/artifact/DHFh46ssZqpQSCdGgDKQMn stays at step 7.2)
 On a computer: `cd site && python3 -m http.server`, then open http://localhost:8000.
 Tests: `cd test && npm install && node b.js` (full first fight), `node offline.js` (no connection, updates, bad downloads, the title on six screens; add `offline`, `update`, `spoiled`, `stale`, `layout` or `fonts` for one part), `node c.js` (arms, bench, losing), `node d.js` (layouts and the live loop), `node bal.js` (fight length by arm), `node pc.js` (real mouse and keys: every control, aiming, pausing, the workbench, six window sizes, switching to touch and back), `node setups.js` (every set-up on the robots it should and shouldn't work on), `node tuning.js` (every upgrade, buying and undoing with real taps, clean tears, odd saves, and does it fit on seven screens), `node ext.js` (new robot and arm from data only), `node e.js` (stills of the worn arms), `node cour.js` (the Courier fight), `node k.js` (stills of the Courier), `node legs.js` (tearing and wearing legs), `node legs-look.js` (stills of the legs), `node stumps.js` (a robot with nothing left), `node bench.js` (the workbench in four screen shapes), `node welder.js` (stills of the Welder and who each attack hits), `node volt.js` (tearing, wearing and using the Volt arm, and old saves), `node volt-look.js` (stills of the Volt arm), `node foreman.js` (who the boss hits, whole boss fights, losing and retrying), `node foreman-look.js` (stills of the boss), `node magnet.js` (the Magnet arm, and saves that meet the boss), `node magnet-look.js` (stills of the arm and the entrance), `node swipe.js` (swiping the workbench cards by touch), `node skip.js` (pause, skip and a mixed fight), `node same.js <old site> <new site>` (did a refactor change behaviour), `node joints.js <old site> <new site>` (are all the joints still where they were). The scrapyard: `node yard.js` (plays it from start to finish, checks every gate, saves, and running about at random; add `route`, `rules` or `wander` for one part), `node yard-touch.js` (real touches and reloading), `node yard-look.js` and `node yard-ui.js` (stills). `node yard-boss.js` and `node yard-pack.js` repeat its hardest fights, and `node heavy.js` counts what there is to draw. Heads, eyes and ears: `node heads.js` (tearing heads, every power, the workbench rules, old saves), `node yard-heads.js` (plays every new secret from a finished save, and the rules round them), `node heads-ui.js` (do the buttons and tags fit on six screens), `node heads-look.js`, `node heads-pics.js` and `node heads-card.js` (stills). The boy: `node boy-look.js` (from every side, every face, every part) and `node boy-play.js` (in the game). `node seams.js` (do all worn parts join). The robots: `node robot-look.js` (from every side; add `foreman` or `heads`).
+
+The Godot version: `godot --headless --path godot --script res://test/<name>.gd`, with `parity` (the fights), `walks`, `yard` (add `-- route`, `rules`, `wander` or `tale` for one part), `story`, `saves`, `input` or `fits`. They share the saved games, so give each its own `HOME` and `XDG_DATA_HOME` to run them at the same time.
+`KEYSTORE=<the signing key> godot/tools/build.sh` makes the browser, Android and Windows versions. It needs Godot's export templates (`web_nothreads_release.zip`, `android_release.apk`, `windows_release_x86_64.exe`), and for Android the Google packages named under step 1 of the move, and Java, both set in the Godot editor settings.
 
 ## Decisions
 
@@ -492,3 +526,4 @@ Tests: `cd test && npm install && node b.js` (full first fight), `node offline.j
 - Holding a button to confirm, trying a part first, and switching parts off are proposals, still open to change (24 December 2026).
 - All robotic parts, now and later, go with one another. Asked by the director (25 December 2026). Read as: any part for a place goes with any part in the other places. A part still only fits its own kind of place.
 - All robotic parts he wears share one frame, so that any mix joins seamlessly. Asked by the director (25 December 2026). That each kind keeps its own colours is a proposal, still open to change.
+- The first chapter plays in the scrapyard, with the suggested names and story. Chosen by the director (25 December 2026). How the scenes are told (speech bubbles, no voices, the chime, Nine at the workbenches, the opening as a memory in older games) is a proposal, still open to change.

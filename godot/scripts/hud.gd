@@ -31,6 +31,7 @@ var clicked := false             ## his last attack came from a mouse button
 var words := Control.new()
 var _ui := Control.new()
 var _fight := Control.new()
+var talk := Talk.new()               ## the words of the story
 var _panel_holder := Control.new()
 var _panel: Control
 var _pads := {}
@@ -62,6 +63,7 @@ var _weak := Widgets.Weak.new()
 var _sensors := {"eyes": Widgets.Sensor.new(), "ears": Widgets.Sensor.new()}
 var _tear := Widgets.button("Tear!", false, Widgets.YELLOW)
 var _use := Widgets.button("Workbench", false, Widgets.YELLOW)
+var _call := Widgets.Call.new()
 var _dark := ColorRect.new()
 var _both := Widgets.text("Press both!", 15)
 var _pause := Widgets.button("II")
@@ -88,10 +90,10 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	uses = "touch" if phone else "keys"
 	add_child(_ui)
-	for c in [_ui, words, _fight, _panel_holder, _flash, _ouch, _lines]:
+	for c in [_ui, words, _fight, talk, _panel_holder, _flash, _ouch, _lines]:
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for c in [_lines, _fight, words, _ouch, _flash, _banner, _panel_holder]: _ui.add_child(c)
+	for c in [_lines, _fight, words, talk, _ouch, _flash, _banner, _panel_holder]: _ui.add_child(c)
 	var g := Gradient.new()
 	g.colors = PackedColorArray([Color(Widgets.RED, 0), Color(Widgets.RED, 0), Color(Widgets.RED, 0.9)])
 	g.offsets = PackedFloat32Array([0, 0.55, 1])
@@ -124,7 +126,7 @@ func _ready() -> void:
 	for b in [_tear, _use, _pause]:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.focus_mode = Control.FOCUS_NONE
-	for c in [_dark, _weak, _aim, _sensors.eyes, _sensors.ears, _me, _combo, _meta, _hint, _stick, _pads.dodge, _pads.L, _pads.R, _pads.H, _tear, _use, _both, _pause]: _fight.add_child(c)
+	for c in [_dark, _call, _weak, _aim, _sensors.eyes, _sensors.ears, _me, _combo, _meta, _hint, _stick, _pads.dodge, _pads.L, _pads.R, _pads.H, _tear, _use, _both, _pause]: _fight.add_child(c)
 	_both.add_theme_color_override("font_color", Widgets.YELLOW)
 	Game.fx.use_layer(words)
 	get_window().size_changed.connect(layout)
@@ -358,8 +360,12 @@ func update(dt: float) -> void:
 			Widgets.paint(_tear, Color("8ffff0") if clean else Widgets.YELLOW)
 			_tear.add_theme_font_size_override("font_size", (16 if phone else 19) if clean else 25)
 	_tear.scale = Vector2.ONE * (1.0 + 0.09 * absf(sin(Game.clock * TAU)))
-	_use.visible = Game.yard != null and Game.yard.near_bench != "" and not Game.yard.hot
-	if _use.visible: _use.text = "Workbench" + keys.get("tear", "")
+	var nine: bool = Game.yard != null and Game.yard.story.near_nine()
+	_use.visible = Game.yard != null and (Game.yard.near_bench != "" or nine) and not Game.yard.hot
+	if _use.visible: _use.text = ("Talk to Nine" if nine else "Workbench") + keys.get("tear", "")
+	var from: Variant = Game.yard.story.calls() if Game.yard else null
+	_call.visible = from != null and not Game.view.is_position_behind(from)
+	if _call.visible: _call.position = Game.view.unproject_position(from) - _call.size / 2.0 + Vector2(0, sin(Game.clock * 5.0) * 3.0)
 	_say_time -= dt
 	if _say_time <= 0.0: _set_hint(in_words(_lesson()) if Game.mode == "fight" else "")
 
@@ -419,6 +425,11 @@ func _move() -> Vector2:
 
 
 func act(what: String, down: bool) -> void:
+	if Game.mode == "talk":
+		if not down: return
+		if what == "pause": talk.skip.emit()
+		elif what in ["dodge", "tear", "L", "R"]: talk.press()
+		return
 	if what == "pause":
 		if down and Time.get_ticks_msec() / 1000.0 - _lost_at > 0.3: pause(Game.mode != "pause")
 		return
@@ -498,12 +509,13 @@ func _point_by(d: Vector2) -> void: ## the mouse is an invisible pointer that re
 func _hold_mouse(dt: float) -> void: ## hides the mouse and keeps it in the window during a fight
 	_point *= exp(-POINT.settle * dt)
 	if _pad_look and Game.yard and Game.mode == "fight" and not Game.foe: Game.view.look(_pad_look.x * LOOK.pad * dt, _pad_look.y * LOOK.pad * 0.5 * dt, LOOK.follow)
-	var want: bool = uses != "touch" and Game.mode in ["fight", "won", "ko"]
+	var want: bool = uses != "touch" and Game.mode in ["fight", "won", "ko", "talk"]
 	var has := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if want and _held and not has and OS.has_feature("web"): # Esc in a browser frees the mouse, and the game never sees the key
 		_held = false
 		_lost_at = Time.get_ticks_msec() / 1000.0
 		if Game.mode == "fight": pause(true)
+		elif Game.mode == "talk": talk.skip.emit() # that was Esc
 	elif want and not has and _tries > 0 and Game.mode != "ko" and Time.get_ticks_msec() / 1000.0 > _try_at:
 		_tries -= 1 # a browser can refuse, and wants a moment after Esc
 		_try_at = Time.get_ticks_msec() / 1000.0 + 0.5
@@ -522,11 +534,12 @@ func _input(e: InputEvent) -> void:
 			else: _keys_down.erase(k)
 		if e.pressed and (WALK.has(k) or KEYS.has(k)): uses = "keys"
 		if _bench_key(e): return
+		if Game.mode == "talk" and k in [KEY_ENTER, KEY_KP_ENTER] and e.pressed: talk.press()
 		if k == KEY_F11 and e.pressed and not Page.here(): full_screen()
 		if KEYS.has(k):
 			if e.pressed: clicked = false
 			act(KEYS[k], e.pressed)
-			if Game.mode == "fight": get_viewport().set_input_as_handled()
+			if Game.mode in ["fight", "talk"]: get_viewport().set_input_as_handled()
 	elif e is InputEventJoypadButton and GAMEPAD.has(e.button_index):
 		uses = "pad"
 		clicked = false
@@ -540,6 +553,11 @@ func _input(e: InputEvent) -> void:
 		if maxf(_pad_stick.length(), _pad_look.length()) > 0.3: uses = "pad"
 	elif e is InputEventMouseButton:
 		if e.pressed: uses = "keys"
+		if Game.mode == "talk":
+			get_viewport().set_input_as_handled()
+			_tries = maxi(_tries, 1)
+			if e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _tell_on(e.position)
+			return
 		if not MOUSE.has(e.button_index) or not Game.mode in ["fight", "won", "ko"]:
 			if not e.pressed and MOUSE.has(e.button_index): act(MOUSE[e.button_index], false)
 			return
@@ -559,6 +577,18 @@ func _input(e: InputEvent) -> void:
 			Game.view.look(by.x, by.y * 0.7, LOOK.follow, true)
 	elif e is InputEventScreenTouch: _touch(e.index, e.position, e.pressed)
 	elif e is InputEventScreenDrag: _drag(e.index, e.position)
+
+
+func _tell_on(p: Vector2) -> void: ## a tap or a click while somebody talks
+	if talk.on_skip(p) and not _held: talk.skip.emit()
+	else: talk.press()
+
+
+func talk_begins() -> void:
+	_let_go()
+	_pad_stick = Vector2.ZERO
+	_banner.text = ""
+	quiet()
 
 
 func _bench_key(e: InputEvent) -> bool:
@@ -581,6 +611,9 @@ func _touch(finger: int, p: Vector2, down: bool) -> void:
 			_taps.erase(finger)
 			if not tap.moved and Game.clock - tap.t < 0.32 and Game.mode == "fight": _pick(p)
 		return
+	if Game.mode == "talk":
+		uses = "touch"
+		return _tell_on(p)
 	if not Game.mode in ["fight", "won"]: return
 	uses = "touch"
 	clicked = false
@@ -647,6 +680,7 @@ func _notification(what: int) -> void:
 		if Game.mode == "fight" and Game.hud == self: pause(true)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if Game.mode == "fight": pause(true)
+		elif Game.mode == "talk": talk.skip.emit()
 		else: get_tree().quit()
 
 
@@ -836,7 +870,7 @@ func down(tip: String) -> void:
 
 
 func finished(lines_: Array) -> void: ## he found the way out of the scrapyard
-	_open(func() -> Control: return _middle("Out of the scrapyard", ["You made it over the wall. The rail hub is next, in a later version."] + lines_, [_press(Widgets.button("Keep exploring", true), func() -> void: keep_pressed.emit(), true), _press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
+	_open(func() -> Control: return _middle("End of chapter one" if Story.on else "Out of the scrapyard", ["Suzu's train is on its way to the rail hub. That is where the story goes on, in a later version." if Story.on else "You made it over the wall. The rail hub is next, in a later version."] + lines_, [_press(Widgets.button("Keep exploring", true), func() -> void: keep_pressed.emit(), true), _press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())]))
 
 
 func darkness(power: float, sees: bool, at: Vector3) -> void: ## at: him, the only thing there is light for
@@ -845,31 +879,42 @@ func darkness(power: float, sees: bool, at: Vector3) -> void: ## at: him, the on
 	for p in [["power", power * (0.5 if sees else 1.0)], ["sees", sees], ["room", _room], ["at", Game.view.unproject_position(at)]]: _dark.material.set_shader_parameter(p[0], p[1])
 
 
+func notes(at := 0) -> void: ## Suzu's notes, to read again
+	var all: Array = Game.yard.story.notes()
+	_open(func() -> Control: return _middle("Suzu's notes", ["%d of %d" % [at + 1, all.size()], Game.yard.story.d.notes[all[at]]],
+		([] if all.size() < 2 else [_press(Widgets.button("Back one"), func() -> void: notes(posmod(at - 1, all.size()))), _press(Widgets.button("Next note"), func() -> void: notes((at + 1) % all.size()))])
+		+ [_press(Widgets.button("Done", true), _menu, true)]))
+
+
 func pause(on: bool) -> void:
 	if on and Game.mode in ["fight", "won"]:
 		_paused_mode = Game.mode
 		Game.mode = "pause"
-		var how: Array = {"touch": ["Drag on the left: move%s. Arm buttons: attack, or hold." % (", on the right: look round" if Game.yard else ""), "Blue button: dodge. Tap a limb, or its bar at the top: aim.", "Both arms when the yellow bar is full: finisher."],
-			"keys": ["W A S D: move. Move the mouse: %saim. The wheel: next limb." % ("look round, and in a fight " if Game.yard else ""), "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head. Q: next robot.", "Both buttons, or R, when the yellow bar is full: finisher."],
-			"pad": ["Left stick: move%s. X and Y: left and right arm, or hold." % (", right stick: look round" if Game.yard else ""), "A: dodge. B: tear. RB: aim. LB: a robotic head. D-pad right: next robot.", "X and Y together when the yellow bar is full: finisher."]}[uses]
-		if Game.yard: how.push_front(Game.yard.text())
-		for u in Setups.ready_with(Game.parts_on()): how.append("%s %s" % [u.name, u.tip])
-		_open(func() -> Control: return _middle("Paused", how, [
-			_press(Widgets.button("Keep going" if Game.yard else "Keep fighting", true), func() -> void: pause(false), true),
-			_press(Widgets.button("Sound is on" if Sound.on else "Sound is off"), func() -> void:
-				Sound.mute(Sound.on)
-				Prefs.put("sound", Sound.on)
-				layout()),
-			_press(Widgets.button("Hide the frame rate" if Prefs.now.rate else "Show the frame rate"), func() -> void:
-				Prefs.put("rate", not Prefs.now.rate)
-				layout()),
-			] + ([] if not (Page.has("full") if Page.here() else not phone) else [_press(Widgets.button("Leave full screen" if not Page.here() and is_full() else "Full screen"), func() -> void:
-				full_screen()
-				layout())]) + ([_press(Widgets.button("Back to the workbench"), func() -> void: back_pressed.emit())] if Game.trying else [] if Game.yard else [_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit())]) + ([] if not _boss_ahead() else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
-			_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())] + ([] if uses != "keys" else [_mouse_speed()])))
+		_menu()
 	elif not on and Game.mode == "pause":
 		Game.mode = _paused_mode
 		close()
+
+
+func _menu() -> void: ## what the pause button brings
+	var how: Array = {"touch": ["Drag on the left: move%s. Arm buttons: attack, or hold." % (", on the right: look round" if Game.yard else ""), "Blue button: dodge. Tap a limb, or its bar at the top: aim.", "Both arms when the yellow bar is full: finisher."],
+		"keys": ["W A S D: move. Move the mouse: %saim. The wheel: next limb." % ("look round, and in a fight " if Game.yard else ""), "Left and right click: left and right arm, or hold.", "Space: dodge. E: tear a loose limb. F: a robotic head. Q: next robot.", "Both buttons, or R, when the yellow bar is full: finisher."],
+		"pad": ["Left stick: move%s. X and Y: left and right arm, or hold." % (", right stick: look round" if Game.yard else ""), "A: dodge. B: tear. RB: aim. LB: a robotic head. D-pad right: next robot.", "X and Y together when the yellow bar is full: finisher."]}[uses]
+	if Game.yard: how.push_front(Game.yard.text())
+	for u in Setups.ready_with(Game.parts_on()): how.append("%s %s" % [u.name, u.tip])
+	_open(func() -> Control: return _middle("Paused", how, [
+		_press(Widgets.button("Keep going" if Game.yard else "Keep fighting", true), func() -> void: pause(false), true),
+		_press(Widgets.button("Sound is on" if Sound.on else "Sound is off"), func() -> void:
+			Sound.mute(Sound.on)
+			Prefs.put("sound", Sound.on)
+			layout()),
+		_press(Widgets.button("Hide the frame rate" if Prefs.now.rate else "Show the frame rate"), func() -> void:
+			Prefs.put("rate", not Prefs.now.rate)
+			layout()),
+		] + ([] if not Game.yard or Game.yard.story.notes().is_empty() or not Story.on else [_press(Widgets.button("Suzu's notes"), func() -> void: notes())]) + ([] if not (Page.has("full") if Page.here() else not phone) else [_press(Widgets.button("Leave full screen" if not Page.here() and is_full() else "Full screen"), func() -> void:
+			full_screen()
+			layout())]) + ([_press(Widgets.button("Back to the workbench"), func() -> void: back_pressed.emit())] if Game.trying else [] if Game.yard else [_press(Widgets.button("Skip this fight"), func() -> void: skip_pressed.emit())]) + ([] if not _boss_ahead() else [_press(Widgets.button("Skip to the boss"), func() -> void: boss_pressed.emit())]) + [
+		_press(Widgets.button("Title screen"), func() -> void: title_pressed.emit())] + ([] if uses != "keys" else [_mouse_speed()])))
 
 
 func _boss_ahead() -> bool:

@@ -57,6 +57,8 @@ var _shelters: Array[Shelter] = []
 var _models: Node3D
 var _arrow := Node3D.new()
 var _life: Life
+var story := Story.new()          ## what happens here, and who talks to him. See story.gd
+var fell := {}                   ## group -> where the last of its robots blew up
 var _ring := Shapes.sector(0.52, PI, 0.42, 24)
 
 
@@ -96,6 +98,8 @@ func build(fight: Fight) -> void:
 		m.material_override.render_priority = 3 if e[2] == 0.0 else 2
 		_arrow.add_child(m)
 	add_child(_arrow)
+	add_child(story)
+	story.build(self, fight)
 
 
 func model_of(n: String) -> Node3D:
@@ -105,7 +109,7 @@ func model_of(n: String) -> Node3D:
 
 
 # ---------- the saved game ----------
-func pack() -> Dictionary: return {"open": open, "cleared": cleared, "found": found, "bench": bench, "done": done, "time": roundf(clock), "scrapped": scrapped}
+func pack() -> Dictionary: return {"open": open, "cleared": cleared, "found": found, "bench": bench, "done": done, "time": roundf(clock), "scrapped": scrapped, "story": story.pack()}
 
 
 func unpack(s: Dictionary) -> void:
@@ -118,6 +122,8 @@ func unpack(s: Dictionary) -> void:
 	_seen = {}; _place = ""; _moves = []; _said = null; _say_in = 2.5
 	Game.cells = batteries()
 	Game.keep_to_limit()
+	fell = {}
+	story.unpack(s)
 
 
 # ---------- finds ----------
@@ -152,6 +158,7 @@ func _take(p: Pick) -> void:
 		Game.boy.hp = minf(100.0, Game.boy.hp + 45.0)
 		return Game.fx.word_at("ゴクゴク", at, "#8ffff0", 1.2)
 	found[p.id] = true
+	story.found(p.id)
 	Game.fx.word_at("ゲット！", at, "#ffc928", 1.6)
 	match p.kind:
 		"part":
@@ -226,6 +233,7 @@ func wake(id: String) -> void:
 func beaten(r: Robot) -> void: ## a robot blew up
 	scrapped += 1
 	var id := r.group
+	fell[id] = Vector2(r.px, r.pz)
 	if not live.has(id) or live[id].robots.any(func(q: Robot) -> bool: return q.alive): return
 	var l: Group = live[id]
 	l.over = 3.0
@@ -258,6 +266,7 @@ func after(id: String) -> void: ## a gate is open or a group is beaten: what doe
 # ---------- what to do next ----------
 func _reached(what: String) -> bool:
 	if what == "done": return done
+	if what == "order": return story.reached(what)
 	if Game.owned.has(what): return Game.owned[what] or d.goals.any(func(g: Dictionary) -> bool: return g.get("wear") == what and open.has(g.until))
 	return open.has(what) or cleared.has(what) or found.has(what)
 
@@ -303,7 +312,7 @@ func meta() -> String:
 
 
 func hint() -> String: ## when nothing is going on
-	if near_bench and not hot: return ""
+	if (near_bench or story.near_nine()) and not hot: return ""
 	var boy: Boy = Game.boy
 	var q := near_thing
 	if q:
@@ -361,6 +370,7 @@ func walk(dt: float) -> void: ## keeps him inside the yard, out of things, and o
 	var p := ground.push(Vector2(boy.px, boy.pz), Terrain.WIDE, boy.py, things)
 	p = ground.inside(ground.inside(p))
 	p = ground.push(p, Terrain.WIDE, boy.py, things)
+	if boy.py < 1.0: p = story.push(p, Terrain.WIDE)
 	boy.px = p.x; boy.pz = p.y
 
 
@@ -408,6 +418,7 @@ func update(dt: float) -> void:
 	if on and on.way_out and on.inner(boy.px, boy.pz).y < -9.0: _finish()
 	_show_near()
 	_point()
+	story.update(dt)
 
 
 func _robots(dt: float) -> void: ## who has seen him, and who gives up
@@ -447,7 +458,7 @@ func _arrivals() -> void:
 	for id in d.groups:
 		var g: Dictionary = d.groups[id]
 		if g.get("drop", false) and calm > 1.5 and _ready_for(id) and _from(d.places[g.at].x, d.places[g.at].z) < d.places[g.at].r - 2.0: after(g.after) # an ambush he ran from, or lost to, is still waiting
-		if g.get("boss", false) and _ready_for(id) and open.has("gate") and _from(0, 0) < 8.5:
+		if g.get("boss", false) and _ready_for(id) and open.has("gate") and _from(0, 0) < 8.5 and not story.boss_waits():
 			_spawn(id)
 			_fight.sleeper()
 			Game.hud.banner("Boss")
@@ -562,6 +573,30 @@ func start() -> void: stand_up(d.start.x, d.start.z)
 func at_bench() -> void: stand_up(d.benches[bench][0], d.benches[bench][1])
 
 
+func use() -> void: ## what the button at the bottom offers: a word with Nine, or the workbench
+	if Game.mode != "fight": return
+	if story.near_nine(): story.talk_to_nine()
+	else: use_bench()
+
+
+func hide_all() -> void: ## for a scene of the story: no robots he could fight, and no arrow
+	_arrow.visible = false
+	for l: Group in live.values():
+		for r in l.robots:
+			r.visible = false
+			r.hide_warnings()
+
+
+func look_round() -> void: _show_near()
+
+
+func told() -> void: ## a scene is over, and may have changed what comes next
+	var next := goal()
+	if next:
+		_said = next
+		_say_in = 0.8
+
+
 func use_bench() -> void:
 	if not near_bench or Game.mode != "fight": return
 	bench = near_bench
@@ -590,6 +625,11 @@ func _finish() -> void:
 	if Game.mode != "fight": return
 	done = true
 	Game.save()
+	if story.reached("train"): _over()
+	else: story.play(story.scene("train"), _over)
+
+
+func _over() -> void:
 	Game.mode = "done"
 	Sound.play("win")
 	Game.hud.finished(["Time: %d minutes %d seconds" % [int(clock / 60.0), int(fmod(clock, 60.0))], "Robots scrapped: %d" % scrapped, "Tin robots found: %d of %d" % [toys(), toys_all],

@@ -61,6 +61,7 @@ func _initialize() -> void:
 	await shot("down")
 
 	fight.show_title()
+	load("res://scripts/story.gd").on = false # story.gd tests that
 	fight.enter_yard(true)
 	steps(60)
 	await create_timer(2.5).timeout

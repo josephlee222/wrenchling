@@ -50,6 +50,13 @@ func update(dt: float, cut := false) -> void:
 		to = bench + Vector3(0, high, 0)
 		k = 5.0
 		aside = Vector2(size.x / 2.0 - free.get_center().x, free.get_center().y - size.y / 2.0) / size.y
+	elif Game.mode == "talk" and Game.yard.story.eye: # the story shows him something. The picture is moved up, because the words are below it
+		var s: Dictionary = Game.yard.story.shot()
+		at = s.from
+		to = s.at
+		angle = clampf(s.angle * 1.12, 12.0, 72.0)
+		aside = Vector2(0, -0.11 if wide else -0.12)
+		cut = true
 	else:
 		var tearing := boy.doing() == "tear"
 		var r: Robot = boy.act.robot if tearing else Game.foe
